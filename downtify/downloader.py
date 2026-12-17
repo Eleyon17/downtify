@@ -238,12 +238,12 @@ def _sanitize(text: str) -> str:
 # clients: `mweb` needs a PO Token too, and `tv` is affected by a DRM
 # experiment (yt-dlp #12563), but including them costs nothing.
 _DEFAULT_YT_PLAYER_CLIENTS = (
+    'web',
+    'tv',
     'ios',
     'android',
     'web_embedded',
     'mweb',
-    'web',
-    'tv',
 )
 
 # Warning substrings emitted by yt-dlp that are known-harmless: they mean

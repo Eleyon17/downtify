@@ -8,13 +8,15 @@
 //
 // Shared by TrackDownPlay (the artist page's Top songs) and SongPlayCell
 // (the number cell of the selectable lists), so both behave the same.
-import { computed } from 'vue'
+import { computed, onBeforeUnmount } from 'vue'
 
 import { useLibrary } from '/src/model/library'
 import { usePlayer } from '/src/model/player'
 import { isStreamingSong, playStream, resolvingFor } from '/src/model/stream'
 import {
+  MAX_STREAM_SECONDS,
   directVideoId,
+  prefetchHover,
   rowKey,
   songArtist,
   songTitle,
@@ -168,6 +170,12 @@ export function useSongPlay(props) {
     })
   }
 
+  function prefetch() {
+    if (track.value || !playable.value) return
+    if ((Number(props.song?.duration) || 0) > MAX_STREAM_SECONDS) return
+    prefetchHover(props.song)
+  }
+
   return {
     track,
     isCurrent,
@@ -177,5 +185,25 @@ export function useSongPlay(props) {
     playLabel,
     toggle,
     ensurePlaying,
+    prefetch,
   }
+}
+
+export function useHoverPrefetch(play, delayMs = 150) {
+  let timer = null
+  function cancelHoverPrefetch() {
+    if (timer !== null) {
+      clearTimeout(timer)
+      timer = null
+    }
+  }
+  function onHoverPrefetch() {
+    cancelHoverPrefetch()
+    timer = setTimeout(() => {
+      timer = null
+      play.prefetch()
+    }, delayMs)
+  }
+  onBeforeUnmount(cancelHoverPrefetch)
+  return { onHoverPrefetch, cancelHoverPrefetch }
 }

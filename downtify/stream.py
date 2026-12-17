@@ -24,6 +24,9 @@ import asyncio
 import contextlib
 import os
 import re
+import threading
+import time
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Optional
 
@@ -45,6 +48,12 @@ from .downloader import (
 VIDEO_ID_RE = re.compile(r'^[A-Za-z0-9_-]{11}$')
 
 _TIMEOUT = 30
+_URL_CACHE_TTL_SECONDS = 60.0
+_URL_CACHE_MAX = 128
+_URL_CACHE_LOCK = threading.Lock()
+_URL_CACHE: OrderedDict[tuple[str, str], tuple[float, dict[str, Any]]] = (
+    OrderedDict()
+)
 
 
 def clean_video_id(video_id: str) -> str:
@@ -125,6 +134,31 @@ def stream_url_for_video(
         'Stream URL resolved for videoId={} ext={!r}', vid, info.get('ext')
     )
     return {'url': direct, 'ext': str(info.get('ext') or '')}
+
+
+def resolve_stream_url_cached(
+    video_id: str, *, cookies_file: str = ''
+) -> dict[str, Any]:
+    """Resolve *video_id* direct audio URL with a 60s in-memory cache."""
+    vid = clean_video_id(video_id)
+    key = (vid, str(cookies_file or '').strip())
+    now = time.monotonic()
+    with _URL_CACHE_LOCK:
+        hit = _URL_CACHE.get(key)
+        if hit is not None:
+            ts, payload = hit
+            if now - ts < _URL_CACHE_TTL_SECONDS:
+                _URL_CACHE.move_to_end(key)
+                return dict(payload)
+            del _URL_CACHE[key]
+
+    resolved = stream_url_for_video(vid, cookies_file=cookies_file)
+    with _URL_CACHE_LOCK:
+        _URL_CACHE[key] = (time.monotonic(), dict(resolved))
+        _URL_CACHE.move_to_end(key)
+        while len(_URL_CACHE) > _URL_CACHE_MAX:
+            _URL_CACHE.popitem(last=False)
+    return dict(resolved)
 
 
 def resolve_cookies_file(store: Optional[Any]) -> str:

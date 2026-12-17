@@ -1,6 +1,8 @@
 <template>
   <div
     class="group flex h-16 items-center gap-3 rounded-[12px] px-3 transition-colors hover:bg-surface"
+    @mouseenter="onHoverPrefetch"
+    @mouseleave="cancelHoverPrefetch"
   >
     <span
       v-if="index !== null"
@@ -98,7 +100,7 @@ import API from '/src/model/api'
 import { useDownloadManager } from '/src/model/download'
 import { useLibrary } from '/src/model/library'
 import { usePlayer } from '/src/model/player'
-import { useSongPlay } from '/src/model/songPlay'
+import { useHoverPrefetch, useSongPlay } from '/src/model/songPlay'
 import { useUi } from '/src/model/ui'
 import { useI18n } from '/src/i18n'
 
@@ -135,6 +137,7 @@ const firstArtist = computed(
 // goes in whole so a new song object for the row stays reactive;
 // useSongPlay only reads song/queue/context.
 const play = useSongPlay(props)
+const { onHoverPrefetch, cancelHoverPrefetch } = useHoverPrefetch(play)
 const overlayIcon = computed(() =>
   play.isCurrent.value && player.isPlaying.value ? 'pause' : 'play'
 )

@@ -3,6 +3,8 @@
     class="group flex h-16 items-center gap-3 rounded-[12px] px-3 transition-colors hover:bg-surface"
     @click="onRowClick"
     @dblclick="ensurePlaying"
+    @mouseenter="onHoverPrefetch"
+    @mouseleave="cancelHoverPrefetch"
   >
     <span
       v-if="index !== null"
@@ -91,7 +93,7 @@ import CoverArt from '../ui/CoverArt.vue'
 import DownloadState from './DownloadState.vue'
 import SimilarButton from '../similar/SimilarButton.vue'
 import { formatDuration } from '/src/lib/format'
-import { useSongPlay } from '/src/model/songPlay'
+import { useHoverPrefetch, useSongPlay } from '/src/model/songPlay'
 import { usePlayer } from '/src/model/player'
 import { useI18n } from '/src/i18n'
 
@@ -108,6 +110,7 @@ const player = usePlayer()
 // Playing works like every other track row: a downloaded song plays in
 // full through the built-in player, anything else streams in full.
 const play = useSongPlay(props)
+const { onHoverPrefetch, cancelHoverPrefetch } = useHoverPrefetch(play)
 const overlayIcon = computed(() =>
   play.isCurrent.value && player.isPlaying.value ? 'pause' : 'play'
 )

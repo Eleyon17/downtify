@@ -1,6 +1,8 @@
 <template>
   <div
     class="group flex h-16 items-center gap-3 rounded-[12px] px-3 transition-colors hover:bg-surface-2/60"
+    @mouseenter="onHoverPrefetch"
+    @mouseleave="cancelHoverPrefetch"
   >
     <button
       type="button"
@@ -107,7 +109,7 @@ import { computed, ref } from 'vue'
 import AppIcon from '/src/components/ui/AppIcon.vue'
 import CoverArt from '/src/components/ui/CoverArt.vue'
 import { formatDuration } from '/src/lib/format'
-import { useSongPlay } from '/src/model/songPlay'
+import { useHoverPrefetch, useSongPlay } from '/src/model/songPlay'
 import { usePlayer } from '/src/model/player'
 import { useLibrary } from '/src/model/library'
 import { useDownloadManager } from '/src/model/download'
@@ -140,6 +142,7 @@ const artistName = computed(
 )
 
 const play = useSongPlay(props)
+const { onHoverPrefetch, cancelHoverPrefetch } = useHoverPrefetch(play)
 const overlayIcon = computed(() =>
   play.isCurrent.value && player.isPlaying.value ? 'pause' : 'play'
 )

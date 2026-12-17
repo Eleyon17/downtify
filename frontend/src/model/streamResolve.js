@@ -86,3 +86,17 @@ export async function warmServerCache(videoId) {
     // The advance resolves again and reports failures itself.
   }
 }
+
+const MAX_HOVER_PREFETCH = 120
+const hoverPrefetched = new Set()
+
+/** Prefetch a track's stream once per hovered row (never throws). */
+export async function prefetchHover(track) {
+  const key = rowKey(track)
+  if (!key || hoverPrefetched.has(key)) return
+  hoverPrefetched.add(key)
+  if (hoverPrefetched.size > MAX_HOVER_PREFETCH) {
+    hoverPrefetched.delete(hoverPrefetched.values().next().value)
+  }
+  await prefetchServerCache(track)
+}

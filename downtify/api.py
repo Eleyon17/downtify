@@ -327,7 +327,11 @@ from fastapi import (
     WebSocket,
     WebSocketDisconnect,
 )
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import (
+    FileResponse,
+    RedirectResponse,
+    StreamingResponse,
+)
 from loguru import logger
 
 from . import (
@@ -9184,12 +9188,68 @@ async def stream_endpoint(
     return {'url': resolved['url']}
 
 
+_STREAM_PROXY_CLIENT: Optional[httpx.AsyncClient] = None
+
+
+def _stream_proxy_client() -> httpx.AsyncClient:
+    global _STREAM_PROXY_CLIENT
+    if _STREAM_PROXY_CLIENT is None:
+        _STREAM_PROXY_CLIENT = httpx.AsyncClient(
+            follow_redirects=True,
+            timeout=httpx.Timeout(20.0, read=60.0),
+        )
+    return _STREAM_PROXY_CLIENT
+
+
+async def _proxy_direct_stream(
+    request: Request,
+    direct_url: str,
+    ext: str,
+) -> StreamingResponse:
+    req_headers = {'User-Agent': _COVER_USER_AGENT}
+    range_hdr = request.headers.get('range')
+    if range_hdr:
+        req_headers['Range'] = range_hdr
+
+    client = _stream_proxy_client()
+    req = client.build_request('GET', direct_url, headers=req_headers)
+    upstream = await client.send(req, stream=True)
+    if upstream.status_code >= 400:
+        await upstream.aclose()
+        raise ValueError(f'Upstream stream HTTP {upstream.status_code}')
+
+    resp_headers: dict[str, str] = {'Accept-Ranges': 'bytes'}
+    for hdr in ('content-length', 'content-range', 'etag', 'last-modified'):
+        val = upstream.headers.get(hdr)
+        if val:
+            resp_headers[hdr.title()] = val
+    media_type = (
+        stream.media_type_for(Path(f'track.{ext}'))
+        if ext
+        else (upstream.headers.get('content-type') or 'audio/mp4')
+    )
+
+    async def _iter_chunks():
+        try:
+            async for chunk in upstream.aiter_bytes(65536):
+                yield chunk
+        finally:
+            await upstream.aclose()
+
+    return StreamingResponse(
+        _iter_chunks(),
+        status_code=upstream.status_code,
+        media_type=media_type,
+        headers=resp_headers,
+    )
+
+
 @router.get('/api/stream/file')
 async def stream_file_endpoint(
     request: Request,
     video_id: str = Query(..., min_length=1, max_length=64),
     duration: float = Query(0, ge=0),
-) -> FileResponse:
+) -> Response:
     """A track's full audio, downloaded once and served from this server.
 
     ``GET /api/stream/file?video_id=`` is what the web player behind a
@@ -9219,6 +9279,37 @@ async def stream_file_endpoint(
             status_code=503, detail='Streaming is not ready yet'
         )
     cookies = stream.resolve_cookies_file(state.cookies_store)
+    if isinstance(cache, StreamCache):
+        try:
+            cached = await asyncio.to_thread(
+                cache.streamable_path, vid, limit
+            )
+        except TrackTooLongError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if cached is not None:
+            return FileResponse(
+                str(cached),
+                media_type=stream.media_type_for(cached),
+                filename=f'{vid}{cached.suffix}',
+            )
+
+        spawn_task(
+            _prefetch_stream_video(cache, vid, cookies, max_seconds=limit),
+            name=f'stream-prefetch-{vid}',
+        )
+        try:
+            resolved = await asyncio.to_thread(
+                stream.resolve_stream_url_cached, vid, cookies_file=cookies
+            )
+            return await _proxy_direct_stream(
+                request, resolved['url'], resolved.get('ext', '')
+            )
+        except Exception:
+            logger.debug(
+                'Direct stream proxy fallback to full cache for videoId={}',
+                vid,
+            )
+
     was_cached = await asyncio.to_thread(cache.cached_path, vid) is not None
     try:
         path = await cache.get(vid, cookies_file=cookies, max_seconds=limit)
