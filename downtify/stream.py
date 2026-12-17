@@ -75,7 +75,11 @@ def _ydl_options() -> dict[str, Any]:
     """
 
     opts: dict[str, Any] = {
-        'format': 'bestaudio[ext=m4a]/bestaudio/best',
+        'format': (
+            'bestaudio[protocol=https][ext=m4a]/'
+            'bestaudio[protocol=https]/'
+            'bestaudio[ext=m4a]/bestaudio/best'
+        ),
         'quiet': True,
         'noprogress': True,
         'logger': _YtdlpLogger(),
@@ -130,8 +134,20 @@ def stream_url_for_video(
     if not isinstance(info, dict) or not info.get('url'):
         raise ValueError('YouTube answered with an unreadable reply')
     direct = str(info['url'])
+    proto = str(info.get('protocol') or '').lower()
+    if (
+        'm3u8' in proto
+        or '.m3u8' in direct
+        or 'manifest.googlevideo.com' in direct
+    ):
+        raise ValueError(
+            f'YouTube returned a manifest stream ({proto or "m3u8"})'
+        )
     logger.info(
-        'Stream URL resolved for videoId={} ext={!r}', vid, info.get('ext')
+        'Stream URL resolved for videoId={} ext={!r} proto={!r}',
+        vid,
+        info.get('ext'),
+        proto,
     )
     return {'url': direct, 'ext': str(info.get('ext') or '')}
 

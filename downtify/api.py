@@ -9213,10 +9213,20 @@ async def _proxy_direct_stream(
 
     client = _stream_proxy_client()
     req = client.build_request('GET', direct_url, headers=req_headers)
+    if '.m3u8' in direct_url or 'manifest.googlevideo.com' in direct_url:
+        raise ValueError('Cannot direct-proxy HLS manifest URL')
+
     upstream = await client.send(req, stream=True)
-    if upstream.status_code >= 400:
+    ctype = (upstream.headers.get('content-type') or '').lower()
+    if (
+        upstream.status_code >= 400
+        or 'mpegurl' in ctype
+        or ctype.startswith('text/')
+    ):
         await upstream.aclose()
-        raise ValueError(f'Upstream stream HTTP {upstream.status_code}')
+        raise ValueError(
+            f'Upstream stream unusable (HTTP {upstream.status_code} {ctype})'
+        )
 
     resp_headers: dict[str, str] = {'Accept-Ranges': 'bytes'}
     for hdr in ('content-length', 'content-range', 'etag', 'last-modified'):
