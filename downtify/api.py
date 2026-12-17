@@ -6829,9 +6829,7 @@ def _fetch_remote_cover_image(
 
 
 @router.get('/api/cover')
-def library_cover_art_route(
-    file: str, request: Optional[Request] = None
-) -> Response:
+def library_cover_art_route(file: str, request: Request) -> Response:
     """Serve embedded cover art for an audio track (alias for /cover)."""
     ctx = library_context()
     full = resolve_library_file(file, ctx)
