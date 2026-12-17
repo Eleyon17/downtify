@@ -8,6 +8,7 @@ WORKDIR /build
 COPY requirements.txt .
 
 RUN pip install --no-cache-dir --root-user-action ignore -r requirements.txt && \
+    pip install --no-cache-dir --root-user-action ignore --upgrade "yt-dlp[default]>=2026.12.12" && \
     pip uninstall --root-user-action ignore -y pip
 
 # Build the Vue frontend so the image is self-contained and never ships a

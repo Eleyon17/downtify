@@ -13,7 +13,7 @@ dependencies = [
     "mutagen>=1.48.1",
     "uvicorn>=0.54.0",
     "websockets>=17.1",
-    "yt-dlp>=2026.8.19",
+    "yt-dlp[default]>=2026.12.12",
     "ytmusicapi>=1.12.3",
     "zeroconf>=0.151.5",
 ]
