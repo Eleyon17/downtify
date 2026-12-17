@@ -35,6 +35,7 @@ from mutagen.oggvorbis import OggVorbis
 
 from .library_paths import library_stored_path
 from .lyrics_cache import song_key
+from .lyrics_translation import get_or_translate_lyrics
 
 LRCLIB_BASE = 'https://lrclib.net/api'
 NETEASE_BASE = 'https://music.163.com/api'
@@ -627,7 +628,6 @@ def read_track_lyrics(
     if not target_lang or (not synced and not plain):
         return base
 
-    from .lyrics_translation import get_or_translate_lyrics
     try:
         return get_or_translate_lyrics(path, synced, plain, target_lang)
     except Exception:
@@ -686,7 +686,6 @@ def write_to_file(
     text = lyrics.plain or _strip_lrc_timestamps(lyrics.synced or '')
     if text and (target_lang or os.environ.get('DOWNTIFY_UI_LANGUAGE')):
         try:
-            from .lyrics_translation import get_or_translate_lyrics
             lang = target_lang or os.environ.get('DOWNTIFY_UI_LANGUAGE') or 'en'
             get_or_translate_lyrics(path, lyrics.synced, text, lang)
         except Exception:

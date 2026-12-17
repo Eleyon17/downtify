@@ -97,6 +97,38 @@ def describe_user_agent(user_agent: str) -> str:
     return browser or system
 
 
+def _clip_json_values(value: Any, str_limit: int) -> Any:
+    if isinstance(value, str):
+        return value[:str_limit]
+    if isinstance(value, dict):
+        return {
+            str(k)[:64]: _clip_json_values(v, str_limit)
+            for k, v in list(value.items())[:40]
+        }
+    if isinstance(value, (list, tuple)):
+        return [_clip_json_values(v, str_limit) for v in value[:40]]
+    return value
+
+
+def _dump_detail_json(
+    detail: Optional[dict[str, Any]], max_chars: int = 4000
+) -> str:
+    """Serialize *detail* within *max_chars* without slicing into invalid JSON."""
+    payload = detail or {}
+    raw = json.dumps(payload)
+    if len(raw) <= max_chars:
+        return raw
+    for limit in (256, 64, 16):
+        clipped = json.dumps(_clip_json_values(payload, limit))
+        if len(clipped) <= max_chars:
+            return clipped
+    fallback: dict[str, Any] = {}
+    for key in ('listened_seconds', 'position', 'skipped'):
+        if key in payload:
+            fallback[key] = payload[key]
+    return json.dumps(fallback)
+
+
 def track_label(track: dict[str, Any]) -> str:
     """``Artist - Title`` (or whichever of the two is known)."""
 
@@ -163,7 +195,7 @@ class ActivityLog:
                     _clip(username, 64),
                     _clip(kind, 32),
                     _clip(summary, 300),
-                    json.dumps(detail or {})[:4000],
+                    _dump_detail_json(detail),
                     _clip(client, 100),
                     _clip(ip, 64),
                 ),
@@ -216,7 +248,7 @@ class ActivityLog:
                 detail['track'] = existing_track
             conn.execute(
                 'UPDATE activity SET detail_json = ? WHERE id = ?',
-                (json.dumps(detail)[:4000], int(entry_id)),
+                (_dump_detail_json(detail), int(entry_id)),
             )
 
     def delete_entry(self, entry_id: int) -> int:
@@ -307,6 +339,43 @@ class ActivityLog:
                 (cutoff,),
             ).rowcount
 
+    def load_playback_rows(
+        self,
+        *,
+        user_id: int = 0,
+        include_legacy_unowned: bool = False,
+    ) -> list[tuple[str, str, dict[str, Any]]]:
+        """Fetch and decode all lifetime playback rows once for multi-window stats."""
+        where = ["kind = 'playback'"]
+        args: list[Any] = []
+        if user_id:
+            if include_legacy_unowned:
+                where.append('user_id IN (?, 0)')
+                args.append(int(user_id))
+            else:
+                where.append('user_id = ?')
+                args.append(int(user_id))
+        with self._connect() as conn:
+            rows = conn.execute(
+                f'SELECT at, summary, detail_json FROM activity '
+                f'WHERE {" AND ".join(where)} ORDER BY at ASC',
+                args,
+            ).fetchall()
+        decoded: list[tuple[str, str, dict[str, Any]]] = []
+        for row in rows:
+            try:
+                detail = json.loads(row['detail_json'])
+            except Exception:
+                detail = {}
+            if not isinstance(detail, dict):
+                detail = {}
+            decoded.append((
+                str(row['at'] or ''),
+                str(row['summary'] or ''),
+                detail,
+            ))
+        return decoded
+
     def stats(
         self,
         *,
@@ -319,32 +388,54 @@ class ActivityLog:
         discover_listens: Optional[list[dict[str, Any]]] = None,
         library_totals: Optional[dict[str, int]] = None,
         include_legacy_unowned: bool = False,
+        preloaded_rows: Optional[list[tuple[str, str, dict[str, Any]]]] = None,
     ) -> dict[str, Any]:
         """Aggregate listening statistics from playback activity:
         by genre, artist, album, day, weekday, hour, top tracks, streaks, and recent plays.
         When *days* <= 0, computes Lifetime (all-time) statistics; otherwise computes
         Rolling statistics over the last *days* days."""
-        where = ["kind = 'playback'"]
-        args: list[Any] = []
-        if user_id:
-            if include_legacy_unowned:
-                where.append('user_id IN (?, 0)')
-                args.append(int(user_id))
-            else:
-                where.append('user_id = ?')
-                args.append(int(user_id))
         now_dt = _now()
-        if days > 0:
-            cutoff = (now_dt - timedelta(days=days)).isoformat()
-            where.append('at >= ?')
-            args.append(cutoff)
-
-        with self._connect() as conn:
-            rows = conn.execute(
-                f'SELECT at, summary, detail_json FROM activity WHERE {" AND ".join(where)} '
-                'ORDER BY at ASC',
-                args,
-            ).fetchall()
+        cutoff = (
+            (now_dt - timedelta(days=days)).isoformat() if days > 0 else ''
+        )
+        if preloaded_rows is not None:
+            decoded_rows = (
+                [item for item in preloaded_rows if item[0] >= cutoff]
+                if cutoff
+                else preloaded_rows
+            )
+        else:
+            where = ["kind = 'playback'"]
+            args: list[Any] = []
+            if user_id:
+                if include_legacy_unowned:
+                    where.append('user_id IN (?, 0)')
+                    args.append(int(user_id))
+                else:
+                    where.append('user_id = ?')
+                    args.append(int(user_id))
+            if cutoff:
+                where.append('at >= ?')
+                args.append(cutoff)
+            with self._connect() as conn:
+                raw_rows = conn.execute(
+                    f'SELECT at, summary, detail_json FROM activity '
+                    f'WHERE {" AND ".join(where)} ORDER BY at ASC',
+                    args,
+                ).fetchall()
+            decoded_rows = []
+            for row in raw_rows:
+                try:
+                    detail = json.loads(row['detail_json'])
+                except Exception:
+                    detail = {}
+                if not isinstance(detail, dict):
+                    detail = {}
+                decoded_rows.append((
+                    str(row['at'] or ''),
+                    str(row['summary'] or ''),
+                    detail,
+                ))
 
         genre_map = genre_map or {}
         artist_genre_map = artist_genre_map or {}
@@ -379,13 +470,7 @@ class ActivityLog:
         def _strip_ext(p: str) -> str:
             return re.sub(r'\.[^./\\]+$', '', p)
 
-        for row in rows:
-            dt_str = str(row['at'] or '')
-
-            try:
-                detail = json.loads(row['detail_json'])
-            except Exception:
-                detail = {}
+        for dt_str, raw_summary, detail in decoded_rows:
             if detail.get('skipped'):
                 continue
             track = detail.get('track') or {}
@@ -397,7 +482,7 @@ class ActivityLog:
             stem_file = _strip_ext(norm_file).lower() if norm_file else ''
             base_stem = Path(norm_file).stem.lower() if norm_file else ''
 
-            summary = str(row['summary'] or '').strip()
+            summary = raw_summary.strip()
             if not artist and ' - ' in summary:
                 artist = summary.split(' - ')[0].strip()
             if not title and ' - ' in summary:

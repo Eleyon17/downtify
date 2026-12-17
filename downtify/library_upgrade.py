@@ -42,21 +42,19 @@ from typing import Any, Callable, Optional
 from loguru import logger
 from mutagen import File as MutagenFile
 
-from . import cover_sources, providers, spotify
+from . import cover_sources, itunes, providers, spotify
 from . import lyrics as lyrics_mod
-from .downloader import embed_lyrics, embed_metadata
-from .providers import find_match_youtube_music_only
-from .slskd_provider import download_from_slskd
-
-_ORIG_PROVIDERS_FIND_MATCH = providers.find_match
-_ORIG_FIND_MATCH_YTM_ONLY = find_match_youtube_music_only
+from .downloader import Downloader, embed_lyrics, embed_metadata
 from .library_cache_keys import file_content_key
 from .library_catalog import (
     UPGRADE_STAGING_MARKER,
     LibraryContext,
+    drop_library_listing_files,
     list_library_entries,
+    merge_library_listing_file,
 )
 from .library_paths import locate_library_file
+from .library_paths_cache import invalidate_library_paths_cache
 from .library_upgrade_db import (
     JOB_DONE,
     JOB_FAILED,
@@ -70,7 +68,13 @@ from .library_upgrade_db import (
     LibraryUpgradeDB,
     check_is_fresh,
 )
-from .lyrics import read_track_lyrics
+from .lyrics import Lyrics, read_track_lyrics
+from .m3u import iter_m3u_files
+from .providers import find_match_youtube_music_only
+from .slskd_provider import download_from_slskd
+
+_ORIG_PROVIDERS_FIND_MATCH = providers.find_match
+_ORIG_FIND_MATCH_YTM_ONLY = find_match_youtube_music_only
 
 #: The name an upgrade writes its working copy under. The extension is
 #: kept because the tag writers dispatch on it, and
@@ -422,8 +426,6 @@ def song_for_track(
             )
     if _metadata_gaps_for_song(song):
         try:
-            from . import itunes
-
             itunes_meta = itunes.fetch_track_metadata(song)
             if itunes_meta:
                 song = _merge_remote(song, itunes_meta)
@@ -779,8 +781,6 @@ def upgrade_track(
     if format_needed:
         downloader = deps.downloader() if deps.downloader is not None else None
         if downloader is None:
-            from .downloader import Downloader
-
             downloader = Downloader(
                 ctx.download_dir,
                 audio_format=options.target_format,
@@ -905,11 +905,11 @@ def upgrade_track(
                                 find_match_youtube_music_only(song)
                             )
                         else:
-                            video_id, ytm_match = (
+                            video_id, _ytm_match = (
                                 find_match_youtube_music_only(song)
                             )
                             if not video_id:
-                                video_id, ytm_match = providers.find_match(
+                                video_id, _ytm_match = providers.find_match(
                                     song
                                 )
                         if video_id:
@@ -1020,8 +1020,6 @@ def upgrade_track(
                 )
                 eff_lyrics = new_lyrics
                 if eff_lyrics is None:
-                    from .lyrics import Lyrics, read_track_lyrics
-
                     ex = read_track_lyrics(full)
                     if ex.get('synced') or ex.get('plain'):
                         eff_lyrics = Lyrics(
@@ -1097,8 +1095,6 @@ def upgrade_track(
 
                 if new_stored != old_stored and ctx.download_dir:
                     try:
-                        from .m3u import iter_m3u_files
-
                         for m3u_path in iter_m3u_files(ctx.download_dir):
                             try:
                                 text = m3u_path.read_text(encoding='utf-8')
@@ -1149,11 +1145,6 @@ def upgrade_track(
                         pass
 
                 try:
-                    from .library_catalog import (
-                        drop_library_listing_files,
-                        merge_library_listing_file,
-                    )
-
                     drop_library_listing_files(ctx, [old_stored])
                     merge_library_listing_file(ctx, new_stored)
                 except Exception:
@@ -1162,10 +1153,6 @@ def upgrade_track(
                     )
 
                 try:
-                    from .library_paths_cache import (
-                        invalidate_library_paths_cache,
-                    )
-
                     invalidate_library_paths_cache(
                         drop_entries=False, notify=False
                     )
@@ -1289,11 +1276,6 @@ def upgrade_track(
         except Exception:
             pass
     try:
-        from .library_catalog import (
-            drop_library_listing_files,
-            merge_library_listing_file,
-        )
-
         drop_library_listing_files(ctx, [stored_path])
         merge_library_listing_file(ctx, stored_path)
     except Exception:
@@ -1665,16 +1647,11 @@ class LibraryUpgradeRunner:
             self.db.requeue_running(run_id)
             self.db.set_state(run_id, state)
         try:
-            from .library_catalog import list_library_entries
-            from .library_paths_cache import invalidate_library_paths_cache
-
             invalidate_library_paths_cache(drop_entries=True, notify=False)
             list_library_entries(self.deps.context())
             invalidate_library_paths_cache(drop_entries=False, notify=True)
         except Exception:
             try:
-                from .library_paths_cache import invalidate_library_paths_cache
-
                 invalidate_library_paths_cache(drop_entries=False, notify=True)
             except Exception:
                 pass

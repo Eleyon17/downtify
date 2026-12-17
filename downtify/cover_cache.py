@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 from typing import Any, Optional
 
@@ -21,9 +22,27 @@ class CoverArtCache:
     def __init__(self, cache_dir: Path) -> None:
         self._dir = cache_dir
         self._dir.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+        self._keys_by_filename: Optional[dict[str, set[str]]] = None
 
     def _paths(self, key: str) -> tuple[Path, Path]:
         return self._dir / f'{key}.meta', self._dir / f'{key}.bin'
+
+    def _ensure_index_locked(self) -> dict[str, set[str]]:
+        if self._keys_by_filename is not None:
+            return self._keys_by_filename
+        index: dict[str, set[str]] = {}
+        for meta_file in self._dir.glob('*.meta'):
+            try:
+                meta = json.loads(meta_file.read_text(encoding='utf-8'))
+            except (OSError, json.JSONDecodeError):
+                continue
+            fname = _norm_filename(str(meta.get('filename') or ''))
+            ck = str(meta.get('content_key') or '')
+            if fname and ck:
+                index.setdefault(fname, set()).add(ck)
+        self._keys_by_filename = index
+        return index
 
     def lookup(
         self, stored_path: str, full_path: Path
@@ -93,6 +112,9 @@ class CoverArtCache:
             )
         except OSError:
             return
+        with self._lock:
+            if self._keys_by_filename is not None:
+                self._keys_by_filename.setdefault(name, set()).add(ck)
 
     def refresh(self, stored_path: str, full_path: Path) -> None:
         data, mime = extract_cover_art(full_path)
@@ -118,16 +140,10 @@ class CoverArtCache:
         name = _norm_filename(stored_path)
         if not name:
             return
-        for meta_file in self._dir.glob('*.meta'):
-            try:
-                meta = json.loads(meta_file.read_text(encoding='utf-8'))
-            except (OSError, json.JSONDecodeError):
-                continue
-            if str(meta.get('filename') or '') != name:
-                continue
-            ck = str(meta.get('content_key') or '')
-            if not ck:
-                continue
+        with self._lock:
+            index = self._ensure_index_locked()
+            cks = list(index.pop(name, ()))
+        for ck in cks:
             meta_path, data_path = self._paths(ck)
             for path in (meta_path, data_path):
                 try:
@@ -152,6 +168,16 @@ class CoverArtCache:
                 path.unlink(missing_ok=True)
             except OSError:
                 pass
+        name = _norm_filename(filename)
+        if name:
+            with self._lock:
+                if (
+                    self._keys_by_filename is not None
+                    and name in self._keys_by_filename
+                ):
+                    self._keys_by_filename[name].discard(ck)
+                    if not self._keys_by_filename[name]:
+                        del self._keys_by_filename[name]
 
     @staticmethod
     def _file_stat(full_path: Path) -> tuple[int, int]:

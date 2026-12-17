@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 import main
 from downtify import api
+from downtify.library_catalog import LibraryContext
 from downtify.shares import ShareStore
 
 
@@ -91,7 +93,6 @@ def test_public_share_endpoints(app, tmp_path, monkeypatch):
     api.state.shares = store
 
     # Mock library context
-    from downtify.library_catalog import LibraryContext
     ctx = LibraryContext(download_dir=dl_dir, slskd_dir=None, extra_dirs=[])
     monkeypatch.setattr(api, 'library_context', lambda: ctx)
 
@@ -241,9 +242,6 @@ def test_resolve_downtify_share_url(app, tmp_path, monkeypatch):
                 ],
             }
 
-    import requests
-    import httpx
-    monkeypatch.setattr(requests, 'get', lambda url, **kwargs: MockRemoteResponse())
     monkeypatch.setattr(httpx, 'get', lambda url, **kwargs: MockRemoteResponse())
 
     res = client.get('/api/url/resolve', params={'url': 'https://remote-downtify.org/share/abc12345'})

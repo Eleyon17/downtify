@@ -1,17 +1,15 @@
 """Tests for playlist suggestions and adding tracks to playlists."""
 
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import pytest
-
+from downtify import api
+from downtify.library_catalog import LibraryContext
 from downtify.playlist_suggestions import (
     _normalize,
     _sample_seed_tracks,
-    resolve_playlist_tracks,
     get_playlist_suggestions,
+    resolve_playlist_tracks,
 )
-from downtify.library_catalog import LibraryContext
 
 
 def test_normalize():
@@ -19,7 +17,7 @@ def test_normalize():
     assert _normalize('Hotel California - 2013 Remaster') == 'hotel california'
     assert _normalize('Song Name (Deluxe Edition)') == 'song name'
     assert _normalize('Clean Title') == 'clean title'
-    assert _normalize('') == ''
+    assert not _normalize('')
 
 
 def test_sample_seed_tracks():
@@ -150,9 +148,6 @@ def test_get_playlist_suggestions_filtering(tmp_path):
 
 
 def test_add_track_to_playlist_internal_sync(tmp_path):
-    from downtify import api
-    from downtify.library_catalog import LibraryContext
-
     dl_dir = tmp_path / 'downloads'
     dl_dir.mkdir()
     pl_dir = dl_dir / 'Playlists'

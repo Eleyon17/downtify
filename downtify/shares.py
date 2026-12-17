@@ -7,22 +7,18 @@ shared content.
 
 from __future__ import annotations
 
+import mimetypes
 import secrets
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-from loguru import logger
-
 from .sqlite_utils import connect_sqlite
 
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
-
-
-import mimetypes
 
 _AUDIO_TYPES = {
     '.mp3': 'audio/mpeg',

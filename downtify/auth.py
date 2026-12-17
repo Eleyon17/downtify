@@ -65,6 +65,7 @@ from typing import Any, Optional
 from urllib.parse import parse_qsl, urlencode
 
 from loguru import logger
+from starlette.requests import cookie_parser
 
 from .sqlite_utils import connect_sqlite
 from .users import ROLE_ADMIN, UserStore, public_user
@@ -1027,7 +1028,6 @@ def _cookie(scope: MutableMapping[str, Any], name: str) -> str:
     if not raw:
         return ''
     try:
-        from starlette.requests import cookie_parser
         val = cookie_parser(raw).get(name)
         if val is not None:
             return val

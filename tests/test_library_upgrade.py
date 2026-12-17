@@ -14,6 +14,7 @@ from downtify.library_catalog import LibraryContext
 from downtify.library_metadata_cache import LibraryMetadataCache
 from downtify.library_upgrade import (
     CATEGORY_ARTWORK,
+    CATEGORY_FORMAT,
     CATEGORY_LYRICS,
     CATEGORY_METADATA,
     LibraryUpgradeRunner,
@@ -22,10 +23,12 @@ from downtify.library_upgrade import (
     song_for_track,
     staging_path,
     track_findings,
+    track_format_improper,
     upgrade_track,
 )
 from downtify.library_upgrade_db import (
     JOB_DONE,
+    JOB_FAILED,
     JOB_QUEUED,
     JOB_SKIPPED,
     STATE_DONE,
@@ -893,8 +896,6 @@ def test_options_are_clamped() -> None:
 
 
 def test_track_format_improper(tmp_path: Path) -> None:
-    from downtify.library_upgrade import CATEGORY_FORMAT, track_format_improper
-
     # An MP3 at 128 kbps
     mp3_file = _write_track(tmp_path / 'song.mp3')
     entry = {'file': 'song.mp3', 'bitrate': 128000}
@@ -926,8 +927,6 @@ def test_track_format_improper(tmp_path: Path) -> None:
 def test_track_findings_checks_format_only_when_requested(
     tmp_path: Path,
 ) -> None:
-    from downtify.library_upgrade import CATEGORY_FORMAT
-
     mp3_file = _write_track(tmp_path / 'song.mp3', cover_px=800)
     entry = {
         'file': 'song.mp3',
@@ -965,8 +964,6 @@ def test_track_findings_checks_format_only_when_requested(
 def test_format_upgrade_requires_verified_match(
     tmp_path: Path, monkeypatch: Any
 ) -> None:
-    from downtify.library_upgrade import CATEGORY_FORMAT, JOB_FAILED
-
     ctx = _context(tmp_path)
     track = _write_track(ctx.download_dir / 'track.mp3')
     orig_content = track.read_bytes()
@@ -1001,8 +998,6 @@ def test_format_upgrade_requires_verified_match(
 def test_format_upgrade_downloads_and_replaces_safely(
     tmp_path: Path, monkeypatch: Any
 ) -> None:
-    from downtify.library_upgrade import CATEGORY_FORMAT, JOB_DONE
-
     ctx = _context(tmp_path)
     track = _write_track(ctx.download_dir / 'track.mp3')
 
@@ -1044,8 +1039,6 @@ def test_format_upgrade_downloads_and_replaces_safely(
 def test_format_upgrade_extension_change_and_hooks(
     tmp_path: Path, monkeypatch: Any
 ) -> None:
-    from downtify.library_upgrade import CATEGORY_FORMAT, JOB_DONE
-
     ctx = _context(tmp_path)
     old_track = _write_track(ctx.download_dir / 'track.mp3')
 
@@ -1099,8 +1092,6 @@ def test_format_upgrade_extension_change_and_hooks(
 
 
 def test_track_format_improper_with_source_targets(tmp_path: Path) -> None:
-    from downtify.library_upgrade import track_format_improper
-
     mp3_file = _write_track(tmp_path / 'song.mp3')
     entry = {'file': 'song.mp3', 'bitrate': 320000}
 
@@ -1124,8 +1115,6 @@ def test_track_format_improper_with_source_targets(tmp_path: Path) -> None:
 def test_format_upgrade_with_slskd_source(
     tmp_path: Path, monkeypatch: Any
 ) -> None:
-    from downtify.library_upgrade import CATEGORY_FORMAT, JOB_DONE
-
     ctx = _context(tmp_path)
     old_track = _write_track(ctx.download_dir / 'track.mp3')
 
@@ -1169,10 +1158,8 @@ def test_format_upgrade_with_slskd_source(
 def test_format_upgrade_slskd_fails_falls_back_to_ytm(
     tmp_path: Path, monkeypatch: Any
 ) -> None:
-    from downtify.library_upgrade import CATEGORY_FORMAT, JOB_DONE
-
     ctx = _context(tmp_path)
-    old_track = _write_track(ctx.download_dir / 'track.mp3')
+    _write_track(ctx.download_dir / 'track.mp3')
 
     monkeypatch.setattr(
         'downtify.library_upgrade.download_from_slskd',
@@ -1222,8 +1209,6 @@ def test_format_upgrade_slskd_fails_falls_back_to_ytm(
 def test_format_upgrade_with_existing_lyrics(
     tmp_path: Path, monkeypatch: Any
 ) -> None:
-    from downtify.library_upgrade import CATEGORY_FORMAT, JOB_DONE
-
     ctx = _context(tmp_path)
     old_track = _write_track(ctx.download_dir / 'track.mp3')
     # Existing LRC sidecar
@@ -1286,8 +1271,6 @@ def test_format_upgrade_with_existing_lyrics(
 def test_format_upgrade_flac_to_opus_with_ytm(
     tmp_path: Path, monkeypatch: Any
 ) -> None:
-    from downtify.library_upgrade import CATEGORY_FORMAT, JOB_DONE
-
     ctx = _context(tmp_path)
     ctx.download_dir.mkdir(parents=True, exist_ok=True)
     # Existing track on disk is FLAC
@@ -1352,8 +1335,6 @@ def test_format_already_satisfied_on_fallback_proceeds_to_artwork(
     """When primary provider (slskd FLAC) is unavailable and fallback (ytm MP3 128)
     is already satisfied by the existing file, upgrade_track must not raise
     ValueError/UnboundLocalError and must proceed to upgrade artwork."""
-    from downtify.library_upgrade import CATEGORY_FORMAT, JOB_DONE
-
     ctx = _context(tmp_path)
     track = _write_track(ctx.download_dir / 'track.mp3', cover_px=300)
     _stub_cover(monkeypatch, 1200)

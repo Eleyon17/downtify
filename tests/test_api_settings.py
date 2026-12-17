@@ -14,7 +14,6 @@ from starlette.requests import Request
 from downtify import api
 from downtify.api import (
     DEFAULT_SETTINGS,
-    DEFAULT_SOURCE_TARGETS,
     MAX_COVER_RESOLUTION,
     MAX_DOWNLOAD_DELAY_SECONDS,
     MAX_PARALLEL_DOWNLOADS,

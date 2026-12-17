@@ -500,6 +500,53 @@ export default {
     removed: 'Image supprimée',
     removeFailed: 'Impossible de supprimer cette image',
   },
+  albumArt: {
+    title: 'Choisir la pochette de l’album',
+    changeArt: 'Modifier la pochette de l’album',
+    replaceArt: 'Remplacer la pochette de l’album',
+    searchPlaceholder:
+      'Rechercher un titre d’album ou coller l’URL d’une image...',
+    lockLabel: 'Verrouiller la pochette contre les mises à niveau',
+    lockHint:
+      'L’amélioration de la bibliothèque ne modifiera jamais cette pochette d’album.',
+    unlock: 'Déverrouiller',
+    unlocked:
+      'Pochette déverrouillée. Les prochaines améliorations pourront la remplacer.',
+    appliedAndLocked: 'Pochette de l’album mise à jour et verrouillée.',
+    applied: 'Pochette de l’album mise à jour.',
+    lockedBadge: 'Pochette verrouillée',
+    apply: 'Appliquer et verrouiller',
+    noResults: 'Aucune pochette d’album trouvée',
+    noResultsHint:
+      'Essayez de chercher l’artiste et l’album ci-dessus, ou collez directement une URL.',
+    zoomTitle: 'Aperçu de la pochette',
+    viewFullSize: 'Cliquer pour afficher en taille réelle',
+    currentArt: 'Actuelle',
+    newArt: 'Nouvelle sélection',
+  },
+  trackArt: {
+    title: 'Choisir la pochette du morceau',
+    changeArt: 'Modifier la pochette du morceau',
+    replaceArt: 'Remplacer la pochette du morceau',
+    searchPlaceholder: 'Rechercher un morceau ou coller l’URL d’une image...',
+    lockLabel: 'Verrouiller la pochette contre les mises à niveau',
+    lockHint:
+      'L’amélioration de la bibliothèque ne modifiera jamais la pochette de ce morceau.',
+    unlock: 'Déverrouiller',
+    unlocked:
+      'Pochette du morceau déverrouillée. Les prochaines améliorations pourront la remplacer.',
+    appliedAndLocked: 'Pochette du morceau mise à jour et verrouillée.',
+    applied: 'Pochette du morceau mise à jour.',
+    lockedBadge: 'Pochette verrouillée',
+    apply: 'Appliquer au morceau et verrouiller',
+    noResults: 'Aucune pochette trouvée pour ce morceau',
+    noResultsHint:
+      'Essayez de chercher l’artiste et le titre ci-dessus, ou collez directement une URL.',
+    zoomTitle: 'Aperçu de la pochette',
+    viewFullSize: 'Cliquer pour afficher en taille réelle',
+    currentArt: 'Actuelle',
+    newArt: 'Nouvelle sélection',
+  },
   artistBio: {
     title: 'Biographie',
     fetchAppleMusic: 'Récupérer depuis Apple Music',

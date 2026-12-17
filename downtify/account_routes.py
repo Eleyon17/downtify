@@ -15,12 +15,15 @@ only check *whose* data it is. Stores: :mod:`downtify.users`,
 from __future__ import annotations
 
 import asyncio
+import threading
+import time
+from collections import OrderedDict
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from loguru import logger
 
-from . import api
+from . import api, artist_profile
 from .activity import KINDS, clean_track, track_label
 from .auth import SESSION_COOKIE, AuthStore, Principal, session_cookie
 from .library_catalog import entry_content_key, listing_for_request
@@ -28,6 +31,40 @@ from .monitor import delete_user_watches
 from .users import ROLE_USER, UserError, UserStore
 
 router = APIRouter()
+
+_PROFILE_GENRE_TTL = 60.0
+_PROFILE_GENRE_MAX = 2048
+_PROFILE_GENRE_LOCK = threading.Lock()
+_PROFILE_GENRE_CACHE: OrderedDict[tuple[str, str], tuple[float, str]] = (
+    OrderedDict()
+)
+
+
+def _cached_artist_profile_genre(download_dir: Any, artist_name: str) -> str:
+    key = (str(download_dir), artist_name.strip().lower())
+    now = time.monotonic()
+    with _PROFILE_GENRE_LOCK:
+        hit = _PROFILE_GENRE_CACHE.get(key)
+        if hit is not None:
+            ts, genre = hit
+            if now - ts < _PROFILE_GENRE_TTL:
+                _PROFILE_GENRE_CACHE.move_to_end(key)
+                return genre
+            del _PROFILE_GENRE_CACHE[key]
+    genre = ''
+    try:
+        prof = artist_profile.load_profile(download_dir, artist_name)
+        pg = str(prof.get('genre') or '').strip()
+        if pg and pg.lower() != 'unknown':
+            genre = pg
+    except Exception:
+        genre = ''
+    with _PROFILE_GENRE_LOCK:
+        _PROFILE_GENRE_CACHE[key] = (now, genre)
+        _PROFILE_GENRE_CACHE.move_to_end(key)
+        while len(_PROFILE_GENRE_CACHE) > _PROFILE_GENRE_MAX:
+            _PROFILE_GENRE_CACHE.popitem(last=False)
+    return genre
 
 
 def _store() -> AuthStore:
@@ -646,8 +683,6 @@ def _build_stats_context() -> dict[str, Any]:
         pass
 
     try:
-        from . import artist_profile  # noqa: PLC0415
-
         download_dir = api._artist_profile_download_dir()
         seen_artists: set[str] = set()
         for e in entries:
@@ -655,13 +690,9 @@ def _build_stats_context() -> dict[str, Any]:
             art_l = art.lower()
             if art and art_l not in seen_artists and art_l not in artist_genre_map:
                 seen_artists.add(art_l)
-                try:
-                    prof = artist_profile.load_profile(download_dir, art)
-                    pg = str(prof.get('genre') or '').strip()
-                    if pg and pg.lower() != 'unknown':
-                        artist_genre_map[art_l] = pg
-                except Exception:
-                    pass
+                pg = _cached_artist_profile_genre(download_dir, art)
+                if pg:
+                    artist_genre_map[art_l] = pg
     except Exception:
         pass
 
@@ -708,6 +739,16 @@ def _compute_full_stats(
         'library_totals': ctx['library_totals'],
         'include_legacy_unowned': include_legacy_unowned,
     }
+    preloaded = (
+        log.load_playback_rows(
+            user_id=user_id,
+            include_legacy_unowned=include_legacy_unowned,
+        )
+        if hasattr(log, 'load_playback_rows')
+        else None
+    )
+    if preloaded is not None:
+        common_kwargs['preloaded_rows'] = preloaded
     rolling_stats = log.stats(days=30, **common_kwargs)
     lifetime_stats = log.stats(days=0, **common_kwargs)
     if days == 30:

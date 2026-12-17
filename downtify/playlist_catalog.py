@@ -430,24 +430,68 @@ class PlaylistCatalog:
                 (new,),
             ).fetchall()
             if not rows and old_stem and old != new:
-                if ck:
-                    conn.execute(
-                        """UPDATE playlist_tracks
-                           SET filename = ?, content_key = ?
-                           WHERE filename LIKE ?""",
-                        (new, ck, f'%{old_stem}.%'),
-                    )
-                else:
-                    conn.execute(
-                        """UPDATE playlist_tracks SET filename = ?
-                           WHERE filename LIKE ?""",
-                        (new, f'%{old_stem}.%'),
-                    )
-                rows = conn.execute(
-                    """SELECT DISTINCT playlist_name FROM playlist_tracks
-                       WHERE filename = ?""",
-                    (new,),
+                esc = (
+                    old_stem.replace('\\', '\\\\')
+                    .replace('%', '\\%')
+                    .replace('_', '\\_')
+                )
+                candidates = conn.execute(
+                    """SELECT rowid, filename FROM playlist_tracks
+                       WHERE filename LIKE ? ESCAPE '\\'
+                          OR filename LIKE ? ESCAPE '\\'
+                          OR filename LIKE ? ESCAPE '\\'""",
+                    (f'{esc}.%', f'%/{esc}.%', f'%\\{esc}.%'),
                 ).fetchall()
+                old_rel_stem = str(Path(old).with_suffix('')).replace(
+                    '\\', '/'
+                ).casefold()
+                old_parent = old.rpartition('/')[0].casefold()
+                old_stem_cf = old_stem.casefold()
+                has_artist_prefix = ' - ' in old_stem
+
+                exact_rel_ids: list[int] = []
+                basename_ids: list[int] = []
+                for cand in candidates:
+                    c_norm = _norm_path(str(cand['filename'] or ''))
+                    if Path(c_norm).stem.casefold() != old_stem_cf:
+                        continue
+                    c_rel_stem = str(Path(c_norm).with_suffix('')).replace(
+                        '\\', '/'
+                    ).casefold()
+                    rid = int(cand['rowid'])
+                    if c_rel_stem == old_rel_stem:
+                        exact_rel_ids.append(rid)
+                    else:
+                        c_parent = c_norm.rpartition('/')[0].casefold()
+                        if (
+                            has_artist_prefix
+                            or not old_parent
+                            or not c_parent
+                            or old_parent == c_parent
+                        ):
+                            basename_ids.append(rid)
+
+                target_ids = exact_rel_ids or basename_ids
+                if target_ids:
+                    marks = ','.join('?' * len(target_ids))
+                    if ck:
+                        conn.execute(
+                            f'UPDATE playlist_tracks '
+                            f'SET filename = ?, content_key = ? '
+                            f'WHERE rowid IN ({marks})',
+                            (new, ck, *target_ids),
+                        )
+                    else:
+                        conn.execute(
+                            f'UPDATE playlist_tracks SET filename = ? '
+                            f'WHERE rowid IN ({marks})',
+                            (new, *target_ids),
+                        )
+                    rows = conn.execute(
+                        """SELECT DISTINCT playlist_name FROM playlist_tracks
+                           WHERE filename = ?""",
+                        (new,),
+                    ).fetchall()
         return [str(row['playlist_name']) for row in rows]
 
     def playlists_by_content_keys(
@@ -628,16 +672,42 @@ class PlaylistCatalog:
         if not old_clean or not new_clean or old_clean == new_clean:
             return
         with self._connect() as conn:
-            conn.execute('PRAGMA foreign_keys = OFF')
+            old_row = conn.execute(
+                'SELECT spotify_id, updated_at, user_id '
+                'FROM playlists WHERE name = ?',
+                (old_clean,),
+            ).fetchone()
+            track_count = conn.execute(
+                'SELECT COUNT(*) FROM playlist_tracks WHERE playlist_name = ?',
+                (old_clean,),
+            ).fetchone()[0]
+            if old_row is not None or track_count:
+                sid = old_row['spotify_id'] if old_row is not None else None
+                updated = (
+                    old_row['updated_at']
+                    if old_row is not None
+                    else _now_iso()
+                )
+                uid = int(old_row['user_id'] or 0) if old_row is not None else 0
+                conn.execute(
+                    """INSERT INTO playlists (name, spotify_id, updated_at, user_id)
+                       VALUES (?, ?, ?, ?)
+                       ON CONFLICT(name) DO UPDATE SET
+                       spotify_id=COALESCE(playlists.spotify_id, excluded.spotify_id),
+                       updated_at=excluded.updated_at,
+                       user_id=CASE WHEN playlists.user_id = 0
+                           THEN excluded.user_id ELSE playlists.user_id END""",
+                    (new_clean, sid, updated, uid),
+                )
             conn.execute(
-                'UPDATE playlists SET name = ? WHERE name = ?',
+                'UPDATE OR REPLACE playlist_tracks '
+                'SET playlist_name = ? WHERE playlist_name = ?',
                 (new_clean, old_clean),
             )
             conn.execute(
-                'UPDATE playlist_tracks SET playlist_name = ? WHERE playlist_name = ?',
-                (new_clean, old_clean),
+                'DELETE FROM playlists WHERE name = ?',
+                (old_clean,),
             )
-            conn.execute('PRAGMA foreign_keys = ON')
 
 
 class ManualPlaylistOwners:

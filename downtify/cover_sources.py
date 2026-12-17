@@ -13,6 +13,8 @@ whether a candidate is worth embedding.
 from __future__ import annotations
 
 import re
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
@@ -21,7 +23,7 @@ from urllib.parse import quote_plus
 import httpx
 from loguru import logger
 
-from . import itunes, providers, spotify
+from . import deezer, itunes, providers, spotify
 from .cover_art import extract_cover_art
 from .image_size import image_short_side
 
@@ -53,6 +55,27 @@ _SPOTIFY_SIZE_PREFIXES = ('ab67616d00001e02', 'ab67616d00004851')
 _SPOTIFY_LARGEST_PREFIX = 'ab67616d0000b273'
 _SPOTIFY_IMAGE_HOST = 'i.scdn.co/image/'
 
+_USER_AGENT = (
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+    '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+)
+
+_CLIENT_LOCK = threading.Lock()
+_HTTP_CLIENT: Optional[httpx.Client] = None
+
+
+def _http_client() -> httpx.Client:
+    global _HTTP_CLIENT
+    if _HTTP_CLIENT is None:
+        with _CLIENT_LOCK:
+            if _HTTP_CLIENT is None:
+                _HTTP_CLIENT = httpx.Client(
+                    timeout=_TIMEOUT,
+                    follow_redirects=True,
+                    headers={'User-Agent': _USER_AGENT},
+                )
+    return _HTTP_CLIENT
+
 
 @dataclass(frozen=True)
 class CoverCandidate:
@@ -79,22 +102,11 @@ def spotify_upgrade_url(url: str) -> str:
     return url
 
 
-_USER_AGENT = (
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-    '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-)
-
-
 def _fetch(url: str) -> Optional[bytes]:
     if not url:
         return None
     try:
-        resp = httpx.get(
-            url,
-            timeout=_TIMEOUT,
-            follow_redirects=True,
-            headers={'User-Agent': _USER_AGENT},
-        )
+        resp = _http_client().get(url, timeout=_TIMEOUT)
         resp.raise_for_status()
     except Exception:
         logger.debug('Cover fetch failed: {}', url[:120])
@@ -160,24 +172,46 @@ def current_cover(path: Path) -> Optional[CoverCandidate]:
     )
 
 
+def _collect_single_source(
+    song: dict[str, Any], source: str
+) -> Optional[CoverCandidate]:
+    if source == SOURCE_SPOTIFY:
+        url = _spotify_cover_url(song)
+    elif source == SOURCE_ITUNES:
+        url = itunes.fetch_artwork_url(song, size=ITUNES_REQUEST_PX)
+    elif source == SOURCE_YOUTUBE:
+        url = _youtube_cover_url(song)
+    else:
+        return None
+    return _candidate(source, url)
+
+
 def collect_candidates(
     song: dict[str, Any], *, sources: tuple[str, ...]
 ) -> list[CoverCandidate]:
     """Fetch and measure one cover per requested source, in order."""
 
+    valid_sources = [
+        s
+        for s in sources
+        if s in {SOURCE_SPOTIFY, SOURCE_ITUNES, SOURCE_YOUTUBE}
+    ]
+    if not valid_sources:
+        return []
+    if len(valid_sources) == 1:
+        cand = _collect_single_source(song, valid_sources[0])
+        return [cand] if cand is not None else []
+
     found: list[CoverCandidate] = []
-    for source in sources:
-        if source == SOURCE_SPOTIFY:
-            url = _spotify_cover_url(song)
-        elif source == SOURCE_ITUNES:
-            url = itunes.fetch_artwork_url(song, size=ITUNES_REQUEST_PX)
-        elif source == SOURCE_YOUTUBE:
-            url = _youtube_cover_url(song)
-        else:
-            continue
-        candidate = _candidate(source, url)
-        if candidate is not None:
-            found.append(candidate)
+    with ThreadPoolExecutor(max_workers=len(valid_sources)) as pool:
+        futures = [
+            pool.submit(_collect_single_source, song, src)
+            for src in valid_sources
+        ]
+        for fut in futures:
+            cand = fut.result()
+            if cand is not None:
+                found.append(cand)
     return found
 
 
@@ -232,7 +266,7 @@ def search_cover_options(
     query_override: Optional[str] = None,
 ) -> list[dict[str, Any]]:
     """Gather high-resolution cover options from iTunes, Deezer, Spotify, and YouTube Music."""
-
+    _ = file_path
     candidates: list[dict[str, Any]] = []
     seen_urls: set[str] = set()
 
@@ -246,19 +280,20 @@ def search_cover_options(
     else:
         search_query = f'{clean_artist} {clean_album}'.strip()
 
+    source_labels = {
+        'itunes': 'iTunes',
+        'deezer': 'Deezer',
+        'spotify': 'Spotify',
+        'youtube-music': 'YouTube Music',
+        'current': 'Current Artwork',
+    }
+
     def add_candidate(
         source: str, url: str, width: int, title: str = '', subtitle: str = ''
     ) -> None:
         if not url or url in seen_urls:
             return
         seen_urls.add(url)
-        source_labels = {
-            'itunes': 'iTunes',
-            'deezer': 'Deezer',
-            'spotify': 'Spotify',
-            'youtube-music': 'YouTube Music',
-            'current': 'Current Artwork',
-        }
         preview_url = (
             f'/api/cover/proxy?url={quote_plus(url)}'
             if url.startswith(('http://', 'https://'))
@@ -275,17 +310,20 @@ def search_cover_options(
             'artist': subtitle or clean_artist,
         })
 
-    # 1. iTunes Search (offers up to 1400x1400)
-    if search_query:
+    def _from_itunes() -> list[tuple[str, str, int, str, str]]:
+        rows: list[tuple[str, str, int, str, str]] = []
+        if not search_query:
+            return rows
         try:
+            client = _http_client()
             itunes_albums: list[dict[str, Any]] = []
             for entity in ('album', 'song'):
-                params = f'term={quote_plus(search_query)}&entity={entity}&limit=5'
+                params = (
+                    f'term={quote_plus(search_query)}&entity={entity}&limit=5'
+                )
                 url = f'https://itunes.apple.com/search?{params}'
                 try:
-                    resp = httpx.get(
-                        url, timeout=10, headers={'User-Agent': _USER_AGENT}
-                    )
+                    resp = client.get(url, timeout=10)
                     if resp.status_code == 200:
                         itunes_albums.extend(
                             (resp.json() or {}).get('results') or []
@@ -307,84 +345,106 @@ def search_cover_options(
                     or clean_album
                 )
                 item_artist = str(item.get('artistName') or clean_artist)
-                add_candidate('itunes', hi_res, 1400, item_title, item_artist)
-                add_candidate('itunes', med_res, 1000, item_title, item_artist)
+                rows.append(('itunes', hi_res, 1400, item_title, item_artist))
+                rows.append(('itunes', med_res, 1000, item_title, item_artist))
         except Exception:
             logger.opt(exception=True).debug(
                 'iTunes cover options search failed'
             )
+        return rows
 
-    # 2. Deezer Search (offers cover_xl 1000x1000 and cover_big 500x500)
-    try:
-        from . import deezer
+    def _from_deezer() -> list[tuple[str, str, int, str, str]]:
+        rows: list[tuple[str, str, int, str, str]] = []
+        try:
+            deezer_rows = (
+                deezer.search_albums_by(clean_artist, clean_album)
+                if clean_artist and clean_album
+                else []
+            )
+            if not deezer_rows and search_query:
+                q = f'{clean_artist} {clean_album}'.strip() or search_query
+                try:
+                    deezer_data = (
+                        deezer._get_json(
+                            f'{deezer._FINDER_SEARCH_URL}/album', q=q, limit=5
+                        ).get('data')
+                        or []
+                    )
+                    deezer_rows = deezer._map_rows(
+                        deezer_data, deezer._finder_album_row
+                    )
+                except Exception:
+                    deezer_rows = []
 
-        deezer_rows = (
-            deezer.search_albums_by(clean_artist, clean_album)
-            if clean_artist and clean_album
-            else []
-        )
-        if not deezer_rows and search_query:
-            q = f'{clean_artist} {clean_album}'.strip() or search_query
-            try:
-                deezer_data = (
-                    deezer._get_json(
-                        f'{deezer._FINDER_SEARCH_URL}/album', q=q, limit=5
-                    ).get('data')
-                    or []
-                )
-                deezer_rows = deezer._map_rows(
-                    deezer_data, deezer._finder_album_row
-                )
-            except Exception:
-                deezer_rows = []
+            for row in deezer_rows:
+                c_url = str(row.get('cover_url') or '')
+                if c_url:
+                    rows.append((
+                        'deezer',
+                        c_url,
+                        1000,
+                        str(row.get('title') or clean_album),
+                        str(row.get('artist') or clean_artist),
+                    ))
+        except Exception:
+            logger.opt(exception=True).debug(
+                'Deezer cover options search failed'
+            )
+        return rows
 
-        for row in deezer_rows:
-            c_url = str(row.get('cover_url') or '')
-            if c_url:
-                add_candidate(
-                    'deezer',
-                    c_url,
-                    1000,
-                    str(row.get('title') or clean_album),
-                    str(row.get('artist') or clean_artist),
-                )
-    except Exception:
-        logger.opt(exception=True).debug('Deezer cover options search failed')
+    def _from_spotify() -> list[tuple[str, str, int, str, str]]:
+        rows: list[tuple[str, str, int, str, str]] = []
+        if not search_query:
+            return rows
+        try:
+            sp_results = spotify.search(search_query)
+            for alb in sp_results.get('albums') or []:
+                sp_url = spotify_upgrade_url(str(alb.get('cover_url') or ''))
+                if sp_url:
+                    rows.append((
+                        'spotify',
+                        sp_url,
+                        640,
+                        str(
+                            alb.get('name') or alb.get('title') or clean_album
+                        ),
+                        str(alb.get('artist') or clean_artist),
+                    ))
+        except Exception:
+            logger.opt(exception=True).debug(
+                'Spotify cover options search failed'
+            )
+        return rows
 
-    # 3. Spotify Search (offers 640x640)
-    try:
-        sp_results = spotify.search(search_query)
-        for alb in sp_results.get('albums') or []:
-            sp_url = spotify_upgrade_url(str(alb.get('cover_url') or ''))
-            if sp_url:
-                add_candidate(
-                    'spotify',
-                    sp_url,
-                    640,
-                    str(alb.get('name') or alb.get('title') or clean_album),
-                    str(alb.get('artist') or clean_artist),
-                )
-    except Exception:
-        logger.opt(exception=True).debug('Spotify cover options search failed')
+    def _from_ytm() -> list[tuple[str, str, int, str, str]]:
+        rows: list[tuple[str, str, int, str, str]] = []
+        if not search_query:
+            return rows
+        try:
+            ytm_songs = providers.search_songs(search_query, limit=3)
+            for s in ytm_songs:
+                ytm_url = str(s.get('cover_url') or '')
+                if ytm_url:
+                    upscaled = re.sub(r'=w\d+-h\d+', '=w800-h800', ytm_url)
+                    rows.append((
+                        'youtube-music',
+                        upscaled,
+                        800,
+                        str(s.get('name') or clean_album),
+                        str((s.get('artists') or [clean_artist])[0]),
+                    ))
+        except Exception:
+            logger.opt(exception=True).debug(
+                'YouTube Music cover options search failed'
+            )
+        return rows
 
-    # 4. YouTube Music Search
-    try:
-        ytm_songs = providers.search_songs(search_query, limit=3)
-        for s in ytm_songs:
-            ytm_url = str(s.get('cover_url') or '')
-            if ytm_url:
-                upscaled = re.sub(r'=w\d+-h\d+', '=w800-h800', ytm_url)
-                add_candidate(
-                    'youtube-music',
-                    upscaled,
-                    800,
-                    str(s.get('name') or clean_album),
-                    str((s.get('artists') or [clean_artist])[0]),
-                )
-    except Exception:
-        logger.opt(exception=True).debug(
-            'YouTube Music cover options search failed'
-        )
+    fetchers = (_from_itunes, _from_deezer, _from_spotify, _from_ytm)
+    with ThreadPoolExecutor(max_workers=len(fetchers)) as pool:
+        futures = [pool.submit(fn) for fn in fetchers]
+        for fut in futures:
+            for src, c_url, width, title, sub in fut.result():
+                add_candidate(src, c_url, width, title, sub)
 
     # Sort candidates by resolution descending (largest first)
     candidates.sort(key=lambda c: int(c.get('width') or 0), reverse=True)

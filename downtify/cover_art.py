@@ -10,7 +10,7 @@ from pathlib import Path
 from loguru import logger
 from mutagen import File as MutagenFile
 from mutagen.flac import FLAC, Picture
-from mutagen.id3 import ID3, APIC, ID3NoHeaderError
+from mutagen.id3 import APIC, ID3
 from mutagen.mp4 import MP4, MP4Cover
 from mutagen.oggopus import OggOpus
 from mutagen.oggvorbis import OggVorbis

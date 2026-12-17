@@ -70,7 +70,11 @@ from downtify.library_paths_cache import (
     set_listing_refresh_gate,
 )
 from downtify.library_sync import LibrarySync
-from downtify.library_upgrade import LibraryUpgradeRunner, UpgradeDeps
+from downtify.library_upgrade import (
+    LibraryUpgradeRunner,
+    UpgradeDeps,
+    auto_upgrade_loop,
+)
 from downtify.library_upgrade_db import LibraryUpgradeDB
 from downtify.likes import LikedTracks
 from downtify.lyrics import read_track_lyrics
@@ -88,7 +92,6 @@ from downtify.playlist_spotify_cache import (
 )
 from downtify.podcasts import PodcastStore
 from downtify.server_identity import ServerIdentity
-from downtify.shares import ShareStore
 from downtify.server_port import (
     DEFAULT_PORT,
     resolve_port,
@@ -96,6 +99,7 @@ from downtify.server_port import (
     set_restart_handler,
     write_runtime_port,
 )
+from downtify.shares import ShareStore
 from downtify.stream import stream_cache_from_env
 from downtify.telemetry import redact_url_secrets
 from downtify.track_index import TrackIndex
@@ -548,7 +552,6 @@ def build_app() -> FastAPI:
                 api.state.upgrade_runner.resume_after_restart()
             except Exception:
                 logger.exception('Library upgrade: could not resume')
-            from downtify.library_upgrade import auto_upgrade_loop
             api.spawn_task(
                 auto_upgrade_loop(
                     get_runner=lambda: api.state.upgrade_runner,
@@ -996,8 +999,13 @@ def build_app() -> FastAPI:
         if full is None:
             raise HTTPException(status_code=404, detail='File not found')
 
-        mtime = int(full.stat().st_mtime)
-        etag = f'"{mtime}"'
+        try:
+            st = full.stat()
+        except OSError as exc:
+            raise HTTPException(
+                status_code=404, detail='File not found'
+            ) from exc
+        etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
         if_none_match = request.headers.get('if-none-match')
         if if_none_match and if_none_match.strip() == etag:
             return Response(

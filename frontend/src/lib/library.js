@@ -91,8 +91,8 @@ export function normalizeTrack(row) {
     hasCover: raw.has_cover !== false,
     playlists: Array.isArray(raw.playlists) ? raw.playlists : [],
     format: fileFormat(file),
-    url: fileURL(file, Number(raw.added) || 0),
-    cover: coverURL(file, Number(raw.added) || 0),
+    url: fileURL(file),
+    cover: coverURL(file),
   }
 }
 
@@ -204,7 +204,8 @@ export function buildPlaylists(playlists, tracksByFile, batches = []) {
   const batchByName = new Map(
     batches.map((batch) => [String(batch.playlist_name || ''), batch])
   )
-  // Index tracks by file stem and basename so upgraded tracks with changed extensions (.mp3 -> .flac) resolve
+  // Index tracks by stem and basename so upgraded tracks (.mp3 -> .flac)
+  // still resolve against existing M3U entries.
   const tracksByStem = new Map()
   const tracksByBaseName = new Map()
   for (const [filePath, track] of tracksByFile.entries()) {
@@ -228,8 +229,7 @@ export function buildPlaylists(playlists, tracksByFile, batches = []) {
           tracksByFile.get(file) ||
           tracksByFile.get(norm) ||
           tracksByStem.get(stem) ||
-          tracksByBaseName.get(base) ||
-          normalizeTrack(norm)
+          tracksByBaseName.get(base)
         )
       })
       .filter(Boolean)

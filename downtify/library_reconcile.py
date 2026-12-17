@@ -21,7 +21,11 @@ from .library_delete import (
     TagMismatchDeleteContext,
     delete_if_spotify_tag_mismatch,
 )
-from .library_paths import library_stored_path, locate_library_file
+from .library_paths import (
+    library_stored_path,
+    locate_library_file,
+    playlist_track_dedup_key,
+)
 from .library_paths_cache import invalidate_library_paths_cache
 from .navidrome import (
     _effective_navidrome_settings,
@@ -454,7 +458,7 @@ def refresh_playlists_after_moves(  # noqa: PLR0914
             str(r.get('filename') or '').replace('\\', '/') for r in catalog_rows
         }
         catalog_stems = {
-            Path(str(r.get('filename') or '').replace('\\', '/')).stem.casefold()
+            playlist_track_dedup_key(str(r.get('filename') or ''))
             for r in catalog_rows
             if r.get('filename')
         }
@@ -473,7 +477,7 @@ def refresh_playlists_after_moves(  # noqa: PLR0914
 
         for cand_stored in disk_candidates:
             cand_norm = cand_stored.replace('\\', '/')
-            cand_stem = Path(cand_norm).stem.casefold()
+            cand_stem = playlist_track_dedup_key(cand_norm)
             if cand_norm in catalog_files or cand_stem in catalog_stems:
                 continue
             full_cand = locate_library_file(cand_norm, download_dir, slskd_dir)
@@ -501,7 +505,7 @@ def refresh_playlists_after_moves(  # noqa: PLR0914
             })
             catalog_tids.add(tid_cand)
             catalog_files.add(actual_cand)
-            catalog_stems.add(Path(actual_cand).stem.casefold())
+            catalog_stems.add(playlist_track_dedup_key(actual_cand))
 
         entries: list[dict[str, Any]] = []
         songs_for_nav: list[dict[str, Any]] = []

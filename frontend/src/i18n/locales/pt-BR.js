@@ -489,6 +489,53 @@ export default {
     removed: 'Imagem removida',
     removeFailed: 'Não foi possível remover essa imagem',
   },
+  albumArt: {
+    title: 'Escolher capa do álbum',
+    changeArt: 'Alterar capa do álbum',
+    replaceArt: 'Substituir capa do álbum',
+    searchPlaceholder:
+      'Busque o título do álbum ou cole o URL de uma imagem...',
+    lockLabel: 'Bloquear capa contra melhorias',
+    lockHint:
+      'O Melhorar biblioteca nunca substituirá nem alterará esta capa de álbum.',
+    unlock: 'Desbloquear',
+    unlocked:
+      'Capa desbloqueada. Futuras melhorias da biblioteca poderão substituí-la.',
+    appliedAndLocked: 'Capa do álbum atualizada e bloqueada contra melhorias.',
+    applied: 'Capa do álbum atualizada.',
+    lockedBadge: 'Capa bloqueada',
+    apply: 'Definir capa e bloquear',
+    noResults: 'Nenhuma opção de capa encontrada para o álbum',
+    noResultsHint:
+      'Tente buscar o artista e o álbum acima ou cole o URL de uma imagem diretamente.',
+    zoomTitle: 'Prévia da capa',
+    viewFullSize: 'Clique para ver em tamanho real',
+    currentArt: 'Atual',
+    newArt: 'Nova seleção',
+  },
+  trackArt: {
+    title: 'Escolher capa da faixa',
+    changeArt: 'Alterar capa da faixa',
+    replaceArt: 'Substituir capa da faixa',
+    searchPlaceholder: 'Busque a música ou cole o URL de uma imagem...',
+    lockLabel: 'Bloquear capa contra melhorias',
+    lockHint:
+      'O Melhorar biblioteca nunca substituirá nem alterará a capa desta faixa.',
+    unlock: 'Desbloquear',
+    unlocked:
+      'Capa da faixa desbloqueada. Futuras melhorias da biblioteca poderão substituí-la.',
+    appliedAndLocked: 'Capa da faixa atualizada e bloqueada contra melhorias.',
+    applied: 'Capa da faixa atualizada.',
+    lockedBadge: 'Capa bloqueada',
+    apply: 'Definir capa da faixa e bloquear',
+    noResults: 'Nenhuma opção de capa encontrada para a faixa',
+    noResultsHint:
+      'Tente buscar o artista e o título acima ou cole o URL de uma imagem diretamente.',
+    zoomTitle: 'Prévia da capa',
+    viewFullSize: 'Clique para ver em tamanho real',
+    currentArt: 'Atual',
+    newArt: 'Nova seleção',
+  },
   artistBio: {
     title: 'Biografia',
     fetchAppleMusic: 'Buscar no Apple Music',

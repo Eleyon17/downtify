@@ -351,3 +351,18 @@ def locate_library_file(
                 continue
 
     return None
+
+
+def playlist_track_dedup_key(stored_path: str) -> str:
+    """Stem key for deduplicating format-upgraded tracks (.mp3 -> .flac).
+
+    Preserves parent-folder disambiguation for bare track titles like
+    ``Artist A/Album/Intro.flac`` vs ``Artist B/Album/Intro.flac``, while
+    still collapsing ``Artist - Title`` tracks across playlist/album folders.
+    """
+    norm = str(stored_path or '').strip().replace('\\', '/')
+    rel_stem = os.path.splitext(norm)[0].casefold()
+    base_stem = os.path.splitext(os.path.basename(norm))[0].casefold()
+    if ' - ' in base_stem or '/' not in norm:
+        return base_stem
+    return rel_stem

@@ -7,6 +7,11 @@ to generate recommendations matching the mood, genre, and sound.
 from __future__ import annotations
 
 import re
+import threading
+import time
+from collections import OrderedDict
+from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Optional
 
@@ -14,7 +19,14 @@ from loguru import logger
 
 from . import likes, m3u, providers
 from .library_catalog import LibraryContext, resolve_library_file
-from .library_metadata import read_audio_metadata, _fallback_title_from_filename
+from .library_metadata import _fallback_title_from_filename, read_audio_metadata
+
+_SEED_CACHE_TTL_SECONDS = 900.0
+_SEED_CACHE_MAX_ENTRIES = 256
+_SEED_CACHE_LOCK = threading.Lock()
+_SEED_CACHE: OrderedDict[tuple[str, str], tuple[float, list[dict[str, Any]]]] = (
+    OrderedDict()
+)
 
 
 def _normalize(text: str) -> str:
@@ -34,10 +46,72 @@ def _normalize(text: str) -> str:
         flags=re.IGNORECASE,
     )
     t = re.sub(
-        r'\b(feat|ft|remaster|remastered|deluxe|version)\b', ' ', t, flags=re.IGNORECASE
+        r'\b(feat|ft|remaster|remastered|deluxe|version)\b',
+        ' ',
+        t,
+        flags=re.IGNORECASE,
     )
     t = re.sub(r'[^\w\s]', '', t)
     return re.sub(r'\s+', ' ', t).strip()
+
+
+def _resolve_paths_artist_title(
+    file_paths: Sequence[str],
+    download_dir: Path,
+    ctx: Optional[LibraryContext],
+    metadata_cache: Optional[Any],
+    *,
+    fallback_missing: bool = False,
+) -> list[tuple[str, str]]:
+    """Resolve ``(artist, title)`` for *file_paths*, batching via *metadata_cache*."""
+    eff_cache = metadata_cache or (ctx.metadata_cache if ctx is not None else None)
+    resolved_items: list[tuple[str, Optional[Path]]] = []
+    batch_pairs: list[tuple[str, Path]] = []
+
+    for raw_path in file_paths:
+        clean_path = str(raw_path or '').strip()
+        if not clean_path:
+            continue
+        full = (
+            resolve_library_file(clean_path, ctx)
+            if ctx is not None
+            else (download_dir / clean_path)
+        )
+        if full is not None and full.is_file():
+            resolved_items.append((clean_path, full))
+            batch_pairs.append((clean_path, full))
+        else:
+            resolved_items.append((clean_path, None))
+
+    cached_by_path: dict[str, dict[str, Any]] = {}
+    if eff_cache is not None and batch_pairs:
+        try:
+            entries = eff_cache.get_entries_batch(batch_pairs)
+            for (stored, _full), entry in zip(batch_pairs, entries):
+                if isinstance(entry, dict):
+                    cached_by_path[stored] = entry
+        except Exception:
+            cached_by_path = {}
+
+    tracks: list[tuple[str, str]] = []
+    for stored, full in resolved_items:
+        if full is not None:
+            meta = cached_by_path.get(stored)
+            if meta is None:
+                meta = read_audio_metadata(full)
+            title = str(meta.get('title') or '').strip()
+            artist = str(meta.get('artist') or '').strip()
+            if not title or not artist:
+                fb_title, fb_artist = _fallback_title_from_filename(full)
+                title = title or fb_title
+                artist = artist or fb_artist
+            if title:
+                tracks.append((artist, title))
+        elif fallback_missing:
+            fb_title, fb_artist = _fallback_title_from_filename(Path(stored))
+            if fb_title:
+                tracks.append((fb_artist, fb_title))
+    return tracks
 
 
 def resolve_playlist_tracks(
@@ -46,6 +120,7 @@ def resolve_playlist_tracks(
     ctx: Optional[LibraryContext] = None,
     catalog: Optional[Any] = None,
     likes_store: Optional[Any] = None,
+    metadata_cache: Optional[Any] = None,
 ) -> list[tuple[str, str]]:
     """Return a list of (artist, title) for all tracks currently in the playlist."""
     tracks: list[tuple[str, str]] = []
@@ -54,22 +129,13 @@ def resolve_playlist_tracks(
     if likes.is_liked_playlist(name) and likes_store is not None:
         try:
             paths = likes_store.paths(None)
-            for file_path in paths:
-                full = (
-                    resolve_library_file(file_path, ctx)
-                    if ctx
-                    else (download_dir / file_path)
-                )
-                if full and full.is_file():
-                    meta = read_audio_metadata(full)
-                    title = meta.get('title')
-                    artist = meta.get('artist')
-                    if not title or not artist:
-                        fb_title, fb_artist = _fallback_title_from_filename(full)
-                        title = title or fb_title
-                        artist = artist or fb_artist
-                    if title:
-                        tracks.append((str(artist or ''), str(title)))
+            tracks = _resolve_paths_artist_title(
+                paths,
+                download_dir,
+                ctx,
+                metadata_cache,
+                fallback_missing=False,
+            )
         except Exception:
             logger.opt(exception=True).debug(
                 'Failed resolving liked tracks for suggestions'
@@ -89,41 +155,39 @@ def resolve_playlist_tracks(
                     extra_dirs=extra_dirs,
                     keep_missing=True,
                 )
-                for file_path in files:
-                    full = (
-                        resolve_library_file(file_path, ctx)
-                        if ctx
-                        else (download_dir / file_path)
-                    )
-                    if full and full.is_file():
-                        meta = read_audio_metadata(full)
-                        title = meta.get('title')
-                        artist = meta.get('artist')
-                        if not title or not artist:
-                            fb_title, fb_artist = _fallback_title_from_filename(full)
-                            title = title or fb_title
-                            artist = artist or fb_artist
-                        if title:
-                            tracks.append((str(artist or ''), str(title)))
-                    else:
-                        # Fallback parsing directly from the filename
-                        stem_path = Path(file_path)
-                        fb_title, fb_artist = _fallback_title_from_filename(stem_path)
-                        if fb_title:
-                            tracks.append((fb_artist, fb_title))
+                tracks = _resolve_paths_artist_title(
+                    files,
+                    download_dir,
+                    ctx,
+                    metadata_cache,
+                    fallback_missing=True,
+                )
             except Exception:
                 logger.opt(exception=True).debug(
                     'Failed reading M3U tracks for suggestions {!r}', name
                 )
 
-    # 3. Catalog fallback
+    # 3. Catalog fallback (PlaylistCatalog rows carry 'filename', or test rows 'title'/'artist')
     if not tracks and catalog is not None:
         try:
+            cat_filenames: list[str] = []
             for row in catalog.list_tracks(name):
                 t = str(row.get('title') or '').strip()
                 a = str(row.get('artist') or '').strip()
                 if t:
                     tracks.append((a, t))
+                elif row.get('filename'):
+                    cat_filenames.append(str(row['filename']))
+            if cat_filenames:
+                tracks.extend(
+                    _resolve_paths_artist_title(
+                        cat_filenames,
+                        download_dir,
+                        ctx,
+                        metadata_cache,
+                        fallback_missing=True,
+                    )
+                )
         except Exception:
             logger.opt(exception=True).debug(
                 'Failed listing catalog tracks for {!r}', name
@@ -153,6 +217,46 @@ def _sample_seed_tracks(
     return seeds
 
 
+def _fetch_seed_similar(
+    artist: str,
+    title: str,
+    *,
+    limit: int = 15,
+    use_cache: bool = False,
+) -> list[dict[str, Any]]:
+    cache_key = (_normalize(artist), _normalize(title))
+    if use_cache and cache_key[1]:
+        now = time.monotonic()
+        with _SEED_CACHE_LOCK:
+            cached = _SEED_CACHE.get(cache_key)
+            if cached is not None:
+                ts, items = cached
+                if now - ts < _SEED_CACHE_TTL_SECONDS:
+                    _SEED_CACHE.move_to_end(cache_key)
+                    return list(items)
+                del _SEED_CACHE[cache_key]
+
+    try:
+        res = providers.youtube_similar_tracks(artist, title, limit=limit)
+        items = list(res.get('tracks') or [])
+    except Exception:
+        logger.opt(exception=True).debug(
+            'Failed getting similar tracks for seed {} - {}',
+            artist,
+            title,
+        )
+        return []
+
+    if use_cache and items and cache_key[1]:
+        now = time.monotonic()
+        with _SEED_CACHE_LOCK:
+            _SEED_CACHE[cache_key] = (now, list(items))
+            _SEED_CACHE.move_to_end(cache_key)
+            while len(_SEED_CACHE) > _SEED_CACHE_MAX_ENTRIES:
+                _SEED_CACHE.popitem(last=False)
+    return items
+
+
 def get_playlist_suggestions(
     name: str,
     download_dir: Path,
@@ -164,6 +268,8 @@ def get_playlist_suggestions(
     catalog: Optional[Any] = None,
     likes_store: Optional[Any] = None,
     track_index: Optional[Any] = None,
+    metadata_cache: Optional[Any] = None,
+    use_cache: bool = False,
 ) -> dict[str, Any]:
     """Generate songs similar in tone or vibe to the playlist named *name*.
 
@@ -191,6 +297,7 @@ def get_playlist_suggestions(
             ctx=ctx,
             catalog=catalog,
             likes_store=likes_store,
+            metadata_cache=metadata_cache,
         )
 
     # Track identities already in the playlist (for exclusion)
@@ -203,45 +310,48 @@ def get_playlist_suggestions(
             existing_normalized.add((norm_a, norm_t))
             existing_titles.add(norm_t)
 
-    # Select seed tracks
+    # Select seed tracks and fetch similar tracks concurrently
     seeds = _sample_seed_tracks(tracks, max_seeds=4)
-
-    # Collect similar song lists per seed
     candidates_by_seed: list[list[dict[str, Any]]] = []
 
-    if seeds:
-        for s_artist, s_title in seeds:
-            try:
-                res = providers.youtube_similar_tracks(
-                    s_artist, s_title, limit=15
-                )
-                items = res.get('tracks') or []
-                if items:
-                    candidates_by_seed.append(items)
-            except Exception:
-                logger.opt(exception=True).debug(
-                    'Failed getting similar tracks for seed {} - {}',
+    if len(seeds) == 1:
+        items = _fetch_seed_similar(
+            seeds[0][0], seeds[0][1], limit=15, use_cache=use_cache
+        )
+        if items:
+            candidates_by_seed.append(items)
+    elif len(seeds) > 1:
+        with ThreadPoolExecutor(max_workers=min(4, len(seeds))) as pool:
+            futures = [
+                pool.submit(
+                    _fetch_seed_similar,
                     s_artist,
                     s_title,
+                    limit=15,
+                    use_cache=use_cache,
                 )
+                for s_artist, s_title in seeds
+            ]
+            for fut in futures:
+                items = fut.result()
+                if items:
+                    candidates_by_seed.append(items)
 
     # If playlist was empty or all seeds returned nothing, try using the playlist name as seed
     if not candidates_by_seed and name:
         clean_name = re.sub(r'[\(\[].*?[\)\]]', '', name).strip()
-        try:
-            res = providers.youtube_similar_tracks(
-                '', clean_name or name, limit=20
-            )
-            items = res.get('tracks') or []
-            if items:
-                candidates_by_seed.append(items)
-        except Exception:
-            pass
+        items = _fetch_seed_similar(
+            '', clean_name or name, limit=20, use_cache=use_cache
+        )
+        if items:
+            candidates_by_seed.append(items)
 
         # Also try searching songs by playlist title if still empty
         if not candidates_by_seed:
             try:
-                search_hits = providers.search_songs(clean_name or name, limit=15)
+                search_hits = providers.search_songs(
+                    clean_name or name, limit=15
+                )
                 if search_hits:
                     candidates_by_seed.append(search_hits)
             except Exception:
@@ -263,9 +373,7 @@ def get_playlist_suggestions(
             artists_list = cand.get('artists') or (
                 [cand['artist']] if cand.get('artist') else []
             )
-            c_artist = (
-                str(artists_list[0] if artists_list else '').strip()
-            )
+            c_artist = str(artists_list[0] if artists_list else '').strip()
 
             if not c_name:
                 continue
@@ -293,14 +401,20 @@ def get_playlist_suggestions(
             seen_normalized.add((norm_a, norm_t))
 
             # Format song row
-            song_entry = {
+            song_entry: dict[str, Any] = {
                 'song_id': sid,
                 'name': c_name,
                 'artist': c_artist,
                 'artists': artists_list or [c_artist],
-                'album_name': str(cand.get('album_name') or cand.get('album') or '').strip(),
-                'duration': int(cand.get('duration') or cand.get('duration_seconds') or 0),
-                'cover_url': str(cand.get('cover_url') or cand.get('cover') or ''),
+                'album_name': str(
+                    cand.get('album_name') or cand.get('album') or ''
+                ).strip(),
+                'duration': int(
+                    cand.get('duration') or cand.get('duration_seconds') or 0
+                ),
+                'cover_url': str(
+                    cand.get('cover_url') or cand.get('cover') or ''
+                ),
                 'url': str(
                     cand.get('url')
                     or (f'https://music.youtube.com/watch?v={sid}' if sid else '')

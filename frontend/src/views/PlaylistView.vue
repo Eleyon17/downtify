@@ -103,7 +103,7 @@
             }}
           </UiButton>
           <UiButton
-            v-if="playlist.isOwner && playlist.manual"
+            v-if="playlist.isOwner && !playlist.liked"
             variant="ghost"
             icon="pencil"
             @click="playlistActions.rename(playlist)"

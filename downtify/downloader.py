@@ -1572,7 +1572,7 @@ def _album_track_index_for_tags(
     if n <= 0:
         return None, None
     tot: Optional[int] = None
-    if raw_tot is not None and raw_tot != '':
+    if raw_tot:
         try:
             t = int(raw_tot)
         except (TypeError, ValueError):

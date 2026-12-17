@@ -12,12 +12,14 @@ from __future__ import annotations
 import json
 import os
 import re
-import sqlite3
+import tempfile
 import threading
 import urllib.parse
+from collections import OrderedDict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional, Sequence
+from typing import Any, Optional
 
 import httpx
 from loguru import logger
@@ -295,15 +297,68 @@ class LyricsTranslationStore:
             conn.commit()
 
 
+_MEM_CACHE_MAX = 512
+_MEM_CACHE_LOCK = threading.Lock()
+_MEM_CACHE: OrderedDict[tuple[str, int, str], TranslatedLyrics] = OrderedDict()
+
+_HTTP_CLIENT_LOCK = threading.Lock()
+_HTTP_CLIENT: Optional[httpx.Client] = None
+
 _global_translation_store: Optional[LyricsTranslationStore] = None
+
+
+def _http_client() -> httpx.Client:
+    global _HTTP_CLIENT
+    if _HTTP_CLIENT is None:
+        with _HTTP_CLIENT_LOCK:
+            if _HTTP_CLIENT is None:
+                _HTTP_CLIENT = httpx.Client(
+                    timeout=_TIMEOUT,
+                    headers={'User-Agent': _USER_AGENT},
+                )
+    return _HTTP_CLIENT
+
+
+def _audio_mtime_ns(audio_path: Path) -> int:
+    try:
+        return int(audio_path.stat().st_mtime_ns)
+    except OSError:
+        return 0
+
+
+def _mem_cache_get(
+    file_key: str, mtime_ns: int, norm_target: str
+) -> Optional[TranslatedLyrics]:
+    key = (file_key, mtime_ns, norm_target)
+    with _MEM_CACHE_LOCK:
+        hit = _MEM_CACHE.get(key)
+        if hit is not None:
+            _MEM_CACHE.move_to_end(key)
+        return hit
+
+
+def _mem_cache_put(
+    file_key: str, mtime_ns: int, norm_target: str, value: TranslatedLyrics
+) -> None:
+    key = (file_key, mtime_ns, norm_target)
+    with _MEM_CACHE_LOCK:
+        _MEM_CACHE[key] = value
+        _MEM_CACHE.move_to_end(key)
+        while len(_MEM_CACHE) > _MEM_CACHE_MAX:
+            _MEM_CACHE.popitem(last=False)
 
 
 def get_translation_store(db_dir: Optional[Path] = None) -> LyricsTranslationStore:
     global _global_translation_store
     if _global_translation_store is None:
-        target_dir = db_dir or Path('/data')
+        env_dir = os.environ.get('DATABASE_DIR', '').strip()
+        target_dir = (
+            db_dir
+            or (Path(env_dir) if env_dir else None)
+            or Path('/data')
+        )
         if not target_dir.exists():
-            target_dir = Path.home() / '.gemini' / 'antigravity' / 'scratch' / 'downtify' / 'data'
+            target_dir = Path(tempfile.gettempdir()) / 'downtify-data'
         _global_translation_store = LyricsTranslationStore(
             target_dir / 'lyrics_translations.db'
         )
@@ -325,12 +380,20 @@ def read_cached_translation(
 ) -> Optional[TranslatedLyrics]:
     """Check local files and database for an existing translation (100% offline)."""
     norm_target = normalize_lang_code(target_lang)
-    store = get_translation_store()
     file_key = str(audio_path.resolve())
+    mtime_ns = _audio_mtime_ns(audio_path)
+
+    # 0. Bounded in-memory LRU cache
+    mem_hit = _mem_cache_get(file_key, mtime_ns, norm_target)
+    if mem_hit is not None and mem_hit.has_any():
+        return mem_hit
+
+    store = get_translation_store()
 
     # 1. SQLite database
     hit = store.get(file_key, norm_target)
     if hit and hit.has_any():
+        _mem_cache_put(file_key, mtime_ns, norm_target, hit)
         return hit
 
     # 2. Sidecar .<lang>.lrc
@@ -341,7 +404,9 @@ def read_cached_translation(
             if content:
                 # Store in SQLite so future lookups are fast
                 store.put(file_key, norm_target, 'auto', content, None)
-                return TranslatedLyrics(synced=content, target_lang=norm_target)
+                res = TranslatedLyrics(synced=content, target_lang=norm_target)
+                _mem_cache_put(file_key, mtime_ns, norm_target, res)
+                return res
         except OSError:
             pass
 
@@ -357,12 +422,15 @@ def read_cached_translation(
                 plain = entry.get('plain')
                 src = data.get('source_lang', 'auto')
                 store.put(file_key, norm_target, src, synced, plain)
-                return TranslatedLyrics(
+                res = TranslatedLyrics(
                     synced=synced,
                     plain=plain,
                     source_lang=src,
                     target_lang=norm_target,
                 )
+                if res.has_any():
+                    _mem_cache_put(file_key, mtime_ns, norm_target, res)
+                return res
         except (OSError, ValueError):
             pass
 
@@ -381,11 +449,21 @@ def write_cached_translation(
     store = get_translation_store()
     file_key = str(audio_path.resolve())
 
-    # 1. Store in SQLite
+    # 1. Store in SQLite & bounded in-memory LRU
     try:
         store.put(file_key, norm_target, source_lang, synced, plain)
     except Exception:
         logger.opt(exception=True).warning('Failed to save translation to SQLite')
+    cached_entry = TranslatedLyrics(
+        synced=synced,
+        plain=plain,
+        source_lang=source_lang,
+        target_lang=norm_target,
+    )
+    if cached_entry.has_any():
+        _mem_cache_put(
+            file_key, _audio_mtime_ns(audio_path), norm_target, cached_entry
+        )
 
     # 2. Write sidecars if writable
     try:
@@ -436,28 +514,31 @@ def _translate_text_api(text: str, source_lang: str, target_lang: str) -> str:
     # Clean text to translate
     query = text.strip()
 
+    client = _http_client()
+
     # 1. MyMemory free keyless API
     try:
         url = 'https://api.mymemory.translated.net/get'
         params = {'q': query, 'langpair': f'{source_lang}|{target_lang}'}
-        resp = httpx.get(
-            url,
-            params=params,
-            headers={'User-Agent': _USER_AGENT},
-            timeout=_TIMEOUT,
-        )
+        resp = client.get(url, params=params, timeout=_TIMEOUT)
         if resp.status_code == 200:
             data = resp.json()
             translated = (data.get('responseData') or {}).get('translatedText')
-            if translated and not translated.startswith('MYMEMORY WARNING'):
+            if translated and not str(translated).startswith(
+                'MYMEMORY WARNING'
+            ):
                 return str(translated).strip()
     except Exception:
         logger.debug('MyMemory translation request failed')
 
     # 2. Google Translate client gtx fallback
     try:
-        url = f'https://translate.googleapis.com/translate_a/single?client=gtx&sl={source_lang}&tl={target_lang}&dt=t&q={urllib.parse.quote(query)}'
-        resp = httpx.get(url, headers={'User-Agent': _USER_AGENT}, timeout=_TIMEOUT)
+        url = (
+            'https://translate.googleapis.com/translate_a/single'
+            f'?client=gtx&sl={source_lang}&tl={target_lang}&dt=t'
+            f'&q={urllib.parse.quote(query)}'
+        )
+        resp = client.get(url, timeout=_TIMEOUT)
         if resp.status_code == 200:
             data = resp.json()
             if data and isinstance(data, list) and data[0]:
@@ -487,17 +568,34 @@ def translate_lines(
     chunk_size = 10
     for i in range(0, len(lines), chunk_size):
         chunk = lines[i : i + chunk_size]
-        non_empty = [l for l in chunk if l.strip()]
-        if not non_empty:
+        non_empty_indices = [
+            idx for idx, line in enumerate(chunk) if line.strip()
+        ]
+        if not non_empty_indices:
             results.extend(['' for _ in chunk])
             continue
 
-        joined = '\n'.join(chunk)
-        translated_joined = _translate_text_api(joined, source_lang, target_lang)
+        non_empty_lines = [chunk[idx].strip() for idx in non_empty_indices]
+        if len(non_empty_lines) == 1:
+            single = _translate_text_api(
+                non_empty_lines[0], source_lang, target_lang
+            )
+            chunk_out = ['' for _ in chunk]
+            chunk_out[non_empty_indices[0]] = single or ''
+            results.extend(chunk_out)
+            continue
+
+        joined = '\n'.join(non_empty_lines)
+        translated_joined = _translate_text_api(
+            joined, source_lang, target_lang
+        )
         if translated_joined:
-            t_lines = translated_joined.split('\n')
-            if len(t_lines) == len(chunk):
-                results.extend(t_lines)
+            t_lines = [ln.strip() for ln in translated_joined.splitlines()]
+            if len(t_lines) == len(non_empty_indices):
+                chunk_out = ['' for _ in chunk]
+                for idx, trans_line in zip(non_empty_indices, t_lines):
+                    chunk_out[idx] = trans_line
+                results.extend(chunk_out)
                 continue
 
         # Fallback line by line if chunk split count mismatched

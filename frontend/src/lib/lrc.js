@@ -33,7 +33,10 @@ export function parseLrc(source, translatedSource = null) {
         let trans = ''
         if (tMap.has(key)) {
           trans = tMap.get(key)
-        } else if (i < tLines.length && Math.abs(lines[i].time - tLines[i].time) < 1.0) {
+        } else if (
+          i < tLines.length &&
+          Math.abs(lines[i].time - tLines[i].time) < 1.0
+        ) {
           trans = tLines[i].text
         } else if (lines.length === tLines.length) {
           trans = tLines[i].text

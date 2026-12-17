@@ -68,7 +68,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from '/src/components/ui/AppIcon.vue'
 import UiIconButton from '/src/components/ui/UiIconButton.vue'
 import UiPanel from '/src/components/ui/UiPanel.vue'
@@ -87,6 +87,22 @@ const fetchingMore = ref(false)
 const pool = ref([]) // All fetched suggestions
 const displayed = ref([]) // Currently displayed up to 10
 const dismissedSet = ref(new Set())
+let requestSeq = 0
+const pendingTimers = new Set()
+
+function playlistKey() {
+  return props.playlist?.name || props.playlist?.title || ''
+}
+
+function clearPendingTimers() {
+  for (const timer of pendingTimers) clearTimeout(timer)
+  pendingTimers.clear()
+}
+
+onBeforeUnmount(() => {
+  requestSeq += 1
+  clearPendingTimers()
+})
 
 const displayedSuggestions = computed(() => displayed.value)
 
@@ -114,10 +130,12 @@ function persistDismissed(name) {
 }
 
 async function fetchSuggestions(forceRefresh = false) {
-  const plName = props.playlist?.title || props.playlist?.name
+  const plName = playlistKey()
   if (!plName) return
 
+  const seq = ++requestSeq
   if (forceRefresh) {
+    clearPendingTimers()
     loading.value = true
     displayed.value = []
     pool.value = []
@@ -133,6 +151,7 @@ async function fetchSuggestions(forceRefresh = false) {
       Array.from(dismissedSet.value),
       30
     )
+    if (seq !== requestSeq || playlistKey() !== plName) return
     const items = res.data?.suggestions || []
 
     // Filter out any newly dismissed
@@ -157,13 +176,15 @@ async function fetchSuggestions(forceRefresh = false) {
   } catch {
     // Best-effort load
   } finally {
-    loading.value = false
-    fetchingMore.value = false
+    if (seq === requestSeq) {
+      loading.value = false
+      fetchingMore.value = false
+    }
   }
 }
 
 function handleDismiss(song) {
-  const plName = props.playlist?.title || props.playlist?.name
+  const plName = playlistKey()
   const sid = song.song_id || song.name.toLowerCase()
 
   dismissedSet.value.add(sid)
@@ -192,10 +213,14 @@ function handleDismiss(song) {
 }
 
 function handleAdded(song) {
-  // Once added, smoothly replace after 800ms
-  setTimeout(() => {
-    handleDismiss(song)
+  const targetPlaylist = playlistKey()
+  const timer = setTimeout(() => {
+    pendingTimers.delete(timer)
+    if (playlistKey() === targetPlaylist) {
+      handleDismiss(song)
+    }
   }, 800)
+  pendingTimers.add(timer)
 }
 
 watch(

@@ -21,7 +21,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from loguru import logger
 
-from . import api
+from . import account_routes, api
 from .auth import SIGNED_URL_DEFAULT_TTL, SIGNED_URL_MAX_TTL, Principal
 from .cover_thumbs import normalize_size
 from .library_catalog import list_library_entries, resolve_library_file
@@ -236,7 +236,7 @@ async def mobile_playlist_suggestions(
         if api.state.downloader
         else ctx.download_dir
     )
-    return await asyncio.to_thread(
+    result = await asyncio.to_thread(
         get_playlist_suggestions,
         name,
         dl_dir,
@@ -246,7 +246,23 @@ async def mobile_playlist_suggestions(
         catalog=api.state.playlist_catalog,
         likes_store=api.state.likes,
         track_index=api.state.track_index,
+        metadata_cache=api.state.metadata_cache,
+        use_cache=True,
     )
+    items = result.get('suggestions') or []
+    local_paths = [str(s.get('file') or '') for s in items if s.get('file')]
+    ids: dict[str, str] = {}
+    if local_paths and api.state.library_sync is not None:
+        try:
+            ids = await asyncio.to_thread(_sync().ids_for_paths, local_paths)
+        except Exception:
+            ids = {}
+    enriched = []
+    for s in items:
+        f_path = str(s.get('file') or '')
+        tid = ids.get(f_path, '') if f_path else ''
+        enriched.append({**s, 'track_id': tid})
+    return {**result, 'suggestions': enriched}
 
 
 @router.post('/playlists/{name}/tracks')
@@ -265,6 +281,17 @@ async def mobile_add_playlist_track(
         api.require_playlist_owner(name, request)
     user_id = api.request_user_id(request)
 
+    if track_id.startswith('episode:'):
+        raise HTTPException(
+            status_code=400,
+            detail='Podcast episodes cannot be added to music playlists',
+        )
+
+    stream_video_id = ''
+    if track_id.startswith('stream:'):
+        stream_video_id = track_id[len('stream:') :].strip()
+        track_id = ''
+
     if track_id:
         row = await asyncio.to_thread(_sync().row_for, track_id)
         if row is not None:
@@ -279,7 +306,12 @@ async def mobile_add_playlist_track(
                 raise HTTPException(status_code=500, detail=str(exc)) from exc
 
     # If track is not already in the library, download it directly into this playlist
-    song_id = str((payload or {}).get('song_id') or (payload or {}).get('video_id') or '').strip()
+    song_id = str(
+        (payload or {}).get('song_id')
+        or (payload or {}).get('video_id')
+        or stream_video_id
+        or ''
+    ).strip()
     title = str((payload or {}).get('title') or (payload or {}).get('name') or '').strip()
     artist = str((payload or {}).get('artist') or '').strip()
     cover_url = str((payload or {}).get('cover_url') or (payload or {}).get('thumbnail') or '').strip()
@@ -819,45 +851,17 @@ def mobile_suggested_mix(request: Request) -> dict[str, Any]:
 @router.put('/playlists/{name}/rename')
 async def mobile_rename_playlist(name: str, request: Request) -> dict[str, Any]:
     """Rename an owned or monitored playlist from mobile."""
-    try:
-        payload = await request.json()
-    except Exception:
-        payload = {}
-    new_name = str((payload or {}).get('new_name') or '').strip()
+    payload = await _json_body(request)
+    new_name = str(payload.get('new_name') or '').strip()
     if not new_name:
         raise HTTPException(status_code=400, detail='new_name is required')
-    api.require_playlist_owner(name, request)
-    ctx = api.library_context()
-    try:
-        result = await asyncio.to_thread(
-            api.rename_manual_playlist, ctx, name, new_name
-        )
-    except api.ManualPlaylistError as exc:
-        raise HTTPException(
-            status_code=exc.status_code, detail=str(exc)
-        ) from exc
+    result = await api.rename_library_playlist(name, new_name, request)
     actual_new_name = str(result.get('name') or new_name)
-    if api.state.playlist_catalog is not None:
-        try:
-            await asyncio.to_thread(
-                api.state.playlist_catalog.rename_playlist,
-                name,
-                actual_new_name,
-            )
-        except Exception:
-            pass
-    if api.state.manual_playlist_owners is not None:
-        try:
-            await asyncio.to_thread(
-                api.state.manual_playlist_owners.rename_owner,
-                name,
-                actual_new_name,
-            )
-        except Exception:
-            pass
-    invalidate_library_paths_cache()
-    await api.log_activity(request, 'playlist_rename', f'{name} -> {actual_new_name}')
-    return {'name': actual_new_name, 'previous': name}
+    previous_name = str(result.get('previous') or name)
+    await api.log_activity(
+        request, 'playlist_rename', f'{previous_name} -> {actual_new_name}'
+    )
+    return {'name': actual_new_name, 'previous': previous_name}
 
 
 @router.get('/stats')
@@ -865,28 +869,24 @@ async def mobile_my_stats(
     request: Request, days: int = Query(30, ge=0, le=36500)
 ) -> dict[str, Any]:
     """Listening statistics for the signed-in mobile user."""
-    from . import account_routes
     return await account_routes.my_listening_stats(request, days=days)
 
 
 @router.delete('/stats')
 async def mobile_clear_my_stats(request: Request) -> dict[str, Any]:
     """Clear listening statistics for the signed-in mobile user."""
-    from . import account_routes
     return await account_routes.clear_my_listening_stats(request)
 
 
 @router.patch('/me')
 async def mobile_update_me(request: Request) -> dict[str, Any]:
     """Update profile (username, email, display_name) for the signed-in mobile user."""
-    from . import account_routes
     return await account_routes.update_me(request)
 
 
 @router.put('/me/preferences')
 async def mobile_set_preferences(request: Request) -> dict[str, Any]:
     """Update user preferences for the signed-in mobile user."""
-    from . import account_routes
     return await account_routes.set_my_preferences(request)
 
 
@@ -938,22 +938,26 @@ async def mobile_search_covers(
     )
 
 
+async def _json_body(request: Request) -> dict[str, Any]:
+    try:
+        raw = await request.json()
+    except Exception:
+        return {}
+    return dict(raw) if isinstance(raw, dict) else {}
+
+
 @router.post('/covers/apply')
 async def mobile_apply_cover(request: Request) -> dict[str, Any]:
     """Apply and optionally lock album/track cover on mobile (admins only)."""
     if not api.request_is_admin(request):
         raise HTTPException(status_code=403, detail='Admin role required')
-    try:
-        payload = await request.json()
-    except Exception:
-        payload = {}
-    track_id = str((payload or {}).get('track_id') or '').strip()
-    if track_id and not (payload or {}).get('file'):
+    payload = await _json_body(request)
+    track_id = str(payload.get('track_id') or '').strip()
+    if track_id and not payload.get('file'):
         row = await asyncio.to_thread(_sync().row_for, track_id)
         if row and row.get('file'):
-            payload = {**payload, 'file': row['file']}
-            request._body = __import__('json').dumps(payload).encode('utf-8')
-    res = await api.library_set_album_cover(request)
+            payload['file'] = row['file']
+    res = await asyncio.to_thread(api.apply_library_cover_payload, payload)
     if api.state.library_sync is not None:
         await asyncio.to_thread(api.state.library_sync.touch_all)
     return res
@@ -964,17 +968,13 @@ async def mobile_unlock_cover(request: Request) -> dict[str, Any]:
     """Unlock album/track cover on mobile (admins only)."""
     if not api.request_is_admin(request):
         raise HTTPException(status_code=403, detail='Admin role required')
-    try:
-        payload = await request.json()
-    except Exception:
-        payload = {}
-    track_id = str((payload or {}).get('track_id') or '').strip()
-    if track_id and not (payload or {}).get('file'):
+    payload = await _json_body(request)
+    track_id = str(payload.get('track_id') or '').strip()
+    if track_id and not payload.get('file'):
         row = await asyncio.to_thread(_sync().row_for, track_id)
         if row and row.get('file'):
-            payload = {**payload, 'file': row['file']}
-            request._body = __import__('json').dumps(payload).encode('utf-8')
-    return await api.library_unlock_album_cover(request)
+            payload['file'] = row['file']
+    return await asyncio.to_thread(api.unlock_library_cover_payload, payload)
 
 
 @router.get('/upgrade')
@@ -990,7 +990,8 @@ async def mobile_upgrade_scan(request: Request) -> dict[str, Any]:
     """Scan library for upgrade candidates from mobile (admins only)."""
     if not api.request_is_admin(request):
         raise HTTPException(status_code=403, detail='Admin role required')
-    return await api.library_upgrade_scan()
+    payload = await _json_body(request)
+    return api.scan_library_upgrades(payload)
 
 
 @router.post('/upgrade/start')
@@ -998,6 +999,7 @@ async def mobile_upgrade_start(request: Request) -> dict[str, Any]:
     """Start Library Upgrade from mobile (admins only)."""
     if not api.request_is_admin(request):
         raise HTTPException(status_code=403, detail='Admin role required')
-    return await api.library_upgrade_start(request)
+    payload = await _json_body(request)
+    return api.start_library_upgrades(payload)
 
 

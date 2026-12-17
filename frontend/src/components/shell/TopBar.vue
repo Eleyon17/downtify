@@ -1,9 +1,11 @@
 <template>
-  <!-- Thin trigger zone at top of viewport so hovering top edge reveals the header -->
+  <!-- Thin trigger zone at top of viewport so hovering or tapping top edge reveals the header -->
   <div
     v-if="!isAlwaysVisible && !isRevealed"
     class="fixed top-0 inset-x-0 h-3 z-40 pointer-events-auto"
     @mouseenter="isHovered = true"
+    @touchstart.passive="isHovered = true"
+    @click="isHovered = true"
   />
 
   <header
@@ -15,6 +17,8 @@
     "
     @mouseenter="isHovered = true"
     @mouseleave="isHovered = false"
+    @focusin="isFocusedWithin = true"
+    @focusout="handleFocusOut"
   >
     <div
       class="mx-auto flex h-16 max-w-[1680px] items-center gap-2 px-4 sm:gap-3 sm:px-6 md:h-[72px] lg:px-10 transition-transform duration-300"
@@ -71,7 +75,7 @@
 </template>
 
 <script setup>
-import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppLogo from '../ui/AppLogo.vue'
 import UiIconButton from '../ui/UiIconButton.vue'
@@ -85,13 +89,34 @@ const route = useRoute()
 const theme = useTheme()
 const isHovered = ref(false)
 const isSearchFocused = ref(false)
+const isFocusedWithin = ref(false)
+const isTouchDevice = ref(false)
+
+let touchMediaQuery = null
+
+function syncTouchMode() {
+  isTouchDevice.value = Boolean(touchMediaQuery?.matches)
+}
+
+function handleFocusOut(e) {
+  if (!e.currentTarget?.contains(e.relatedTarget)) {
+    isFocusedWithin.value = false
+  }
+}
 
 const isAlwaysVisible = computed(
-  () => route.name === 'Search' || String(route.path || '').startsWith('/search')
+  () =>
+    isTouchDevice.value ||
+    route.name === 'Search' ||
+    String(route.path || '').startsWith('/search')
 )
 
 const isRevealed = computed(
-  () => isAlwaysVisible.value || isHovered.value || isSearchFocused.value
+  () =>
+    isAlwaysVisible.value ||
+    isHovered.value ||
+    isSearchFocused.value ||
+    isFocusedWithin.value
 )
 
 function handleGlobalKeydown(e) {
@@ -102,10 +127,16 @@ function handleGlobalKeydown(e) {
 
 onMounted(() => {
   window.addEventListener('keydown', handleGlobalKeydown)
+  if (typeof window.matchMedia === 'function') {
+    touchMediaQuery = window.matchMedia('(hover: none), (pointer: coarse)')
+    syncTouchMode()
+    touchMediaQuery.addEventListener?.('change', syncTouchMode)
+  }
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleGlobalKeydown)
+  touchMediaQuery?.removeEventListener?.('change', syncTouchMode)
 })
 
 // vue-router records where history can go in history.state.

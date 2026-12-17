@@ -520,25 +520,39 @@ class LibrarySync:
                     for orig in variant_map.get(row_path.replace('/', '\\'), ()):
                         found[orig] = tid
 
-            # If some paths still weren't found, try matching by base filename
+            # If some paths still weren't found, match by (parent, basename)
+            # or basename in a single pass instead of N+1 unindexed LIKE scans.
             missing = [p for p in wanted if p not in found]
             if missing:
-                base_map: dict[str, list[str]] = {}
+                by_parent_base: dict[tuple[str, str], str] = {}
+                by_base: dict[str, str] = {}
+                for row in conn.execute(
+                    'SELECT track_id, path FROM sync_tracks '
+                    'WHERE deleted_at IS NULL'
+                ).fetchall():
+                    norm_row = str(row['path'] or '').replace('\\', '/')
+                    parent, _, base = norm_row.rpartition('/')
+                    if not base:
+                        continue
+                    tid = row['track_id']
+                    if parent:
+                        parent_tail = parent.rpartition('/')[2].casefold()
+                        by_parent_base.setdefault((parent_tail, base), tid)
+                    by_base.setdefault(base, tid)
+
                 for p in missing:
-                    base = os.path.basename(p.replace('\\', '/'))
-                    if base:
-                        base_map.setdefault(base, []).append(p)
-                for base, origs in base_map.items():
-                    like_pattern = f'%/{base}'
-                    like_pattern_win = f'%\\{base}'
-                    row = conn.execute(
-                        'SELECT track_id FROM sync_tracks '
-                        'WHERE deleted_at IS NULL AND (path LIKE ? OR path LIKE ? OR path = ?) LIMIT 1',
-                        (like_pattern, like_pattern_win, base),
-                    ).fetchone()
-                    if row:
-                        for orig in origs:
-                            found[orig] = row['track_id']
+                    norm_p = p.replace('\\', '/')
+                    parent_p, _, base_p = norm_p.rpartition('/')
+                    if not base_p:
+                        continue
+                    tid_match = None
+                    if parent_p:
+                        parent_tail_p = parent_p.rpartition('/')[2].casefold()
+                        tid_match = by_parent_base.get((parent_tail_p, base_p))
+                    if tid_match is None:
+                        tid_match = by_base.get(base_p)
+                    if tid_match is not None:
+                        found[p] = tid_match
         return found
 
     def keys_for_paths(self, paths: Iterable[str]) -> set[str]:

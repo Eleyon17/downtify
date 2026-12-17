@@ -787,7 +787,7 @@ def test_google_oauth_endpoints(client):
     # 1. Status indicates not configured initially
     status = client.get('/api/auth/status').json()
     assert status['google_auth_enabled'] is False
-    assert status['google_client_id'] == ''
+    assert not status['google_client_id']
 
     # 2. Login fails with 400 when not configured
     login_attempt = client.get('/api/auth/google/login', follow_redirects=False)

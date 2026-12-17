@@ -298,12 +298,16 @@ def artist_overview(
         a['url'] = a.get('url') or (f'https://music.youtube.com/browse/{b_id}' if b_id else '')
 
     # Normalize fields on top_songs for both web and mobile client models
+    artist_display = str(info.get('name') or clean)
     for s in top_songs:
         s_norm = _normalize_title(s.get('name') or s.get('title') or '')
         s_match = local_tracks.get(s_norm)
         s['in_library'] = bool(s_match)
         s['local_file'] = s_match
         s['title'] = s.get('name') or s.get('title') or ''
+        if not s.get('artist'):
+            s_artists = s.get('artists') or []
+            s['artist'] = str(s_artists[0] if s_artists else artist_display)
         s['album'] = s.get('album_name') or s.get('album') or ''
         s['cover'] = s.get('cover_url') or ''
         s['video_id'] = s.get('song_id') or s.get('video_id') or ''

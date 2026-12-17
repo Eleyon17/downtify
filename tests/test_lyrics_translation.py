@@ -2,16 +2,10 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from unittest.mock import MagicMock
-
-import pytest
-
 from downtify.lyrics import read_track_lyrics
 from downtify.lyrics_translation import (
     LyricsTranslationStore,
     detect_lyrics_language,
-    get_or_translate_lyrics,
     normalize_lang_code,
     read_cached_translation,
     translate_lines,

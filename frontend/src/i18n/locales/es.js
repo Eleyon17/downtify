@@ -491,6 +491,55 @@ export default {
     removed: 'Imagen eliminada',
     removeFailed: 'No se pudo eliminar esa imagen',
   },
+  albumArt: {
+    title: 'Elegir portada del álbum',
+    changeArt: 'Cambiar portada del álbum',
+    replaceArt: 'Reemplazar portada del álbum',
+    searchPlaceholder:
+      'Busca el título del álbum o pega el URL de una imagen...',
+    lockLabel: 'Bloquear portada frente a mejoras',
+    lockHint:
+      'Mejorar biblioteca nunca sobrescribirá ni cambiará esta portada.',
+    unlock: 'Desbloquear',
+    unlocked:
+      'Portada desbloqueada. Futuras mejoras de biblioteca podrían reemplazarla.',
+    appliedAndLocked:
+      'Portada del álbum actualizada y bloqueada frente a mejoras.',
+    applied: 'Portada del álbum actualizada.',
+    lockedBadge: 'Portada bloqueada',
+    apply: 'Aplicar portada y bloquear',
+    noResults: 'No se encontraron opciones de portada para el álbum',
+    noResultsHint:
+      'Prueba buscando el artista y el álbum arriba o pega directamente un URL de imagen.',
+    zoomTitle: 'Vista previa de la portada',
+    viewFullSize: 'Haz clic para ver a tamaño completo',
+    currentArt: 'Actual',
+    newArt: 'Nueva selección',
+  },
+  trackArt: {
+    title: 'Elegir portada de la canción',
+    changeArt: 'Cambiar portada de la canción',
+    replaceArt: 'Reemplazar portada de la canción',
+    searchPlaceholder: 'Busca la canción o pega el URL de una imagen...',
+    lockLabel: 'Bloquear portada frente a mejoras',
+    lockHint:
+      'Mejorar biblioteca nunca sobrescribirá ni cambiará la portada de esta canción.',
+    unlock: 'Desbloquear',
+    unlocked:
+      'Portada de la canción desbloqueada. Futuras mejoras podrían reemplazarla.',
+    appliedAndLocked:
+      'Portada de la canción actualizada y bloqueada frente a mejoras.',
+    applied: 'Portada de la canción actualizada.',
+    lockedBadge: 'Portada bloqueada',
+    apply: 'Aplicar portada y bloquear',
+    noResults: 'No se encontraron opciones de portada para la canción',
+    noResultsHint:
+      'Prueba buscando el artista y el título arriba o pega directamente un URL de imagen.',
+    zoomTitle: 'Vista previa de la portada',
+    viewFullSize: 'Haz clic para ver a tamaño completo',
+    currentArt: 'Actual',
+    newArt: 'Nueva selección',
+  },
   artistBio: {
     title: 'Biografía',
     fetchAppleMusic: 'Buscar en Apple Music',

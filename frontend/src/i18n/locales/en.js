@@ -508,7 +508,8 @@ export default {
     replaceArt: 'Replace Track Art',
     searchPlaceholder: 'Search song or paste image URL...',
     lockLabel: 'Lock Artwork Against Upgrades',
-    lockHint: 'Library Upgrade will never overwrite or change this track artwork.',
+    lockHint:
+      'Library Upgrade will never overwrite or change this track artwork.',
     unlock: 'Unlock',
     unlocked: 'Track artwork unlocked. Future Library Upgrades may replace it.',
     appliedAndLocked: 'Track artwork updated and locked against upgrades.',

@@ -301,18 +301,20 @@ import copy
 import csv
 import hashlib
 import io
+import ipaddress
 import json
 import mimetypes
 import os
 import random
 import re
 import shutil
+import socket
 import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Collection, Optional
-from urllib.parse import quote, quote_plus
+from urllib.parse import parse_qs, quote, urljoin, urlparse
 
 import httpx
 from fastapi import (
@@ -355,6 +357,7 @@ from .auth import (
     trusted_proxies_from_env,
 )
 from .cookies import MAX_COOKIES_BYTES, CookiesStore, InvalidCookiesFile
+from .cover_art import embed_cover_art, extract_cover_art
 from .cover_cache import CoverArtCache
 from .cover_thumbs import CoverThumbs
 from .discover import (
@@ -385,10 +388,10 @@ from .external_sync import (
     unmap_extra_folder,
 )
 from .fs_suggest import suggest_directories
+from .image_size import image_short_side
 from .library_catalog import (
     LibraryContext,
     drop_library_listing_files,
-    entry_content_key,
     library_album_index,
     library_artist_index,
     library_context_from_state,
@@ -401,9 +404,6 @@ from .library_catalog import (
     resolve_library_file,
     resolve_library_image,
 )
-from .cover_art import embed_cover_art, extract_cover_art
-from .image_size import image_short_side
-from .shares import ShareStore, audio_media_type
 from .library_delete import (
     delete_library_files,
     delete_playlist_from_library,
@@ -414,6 +414,7 @@ from .library_metadata_cache import LibraryMetadataCache
 from .library_paths import (
     library_stored_path,
     locate_library_file,
+    playlist_track_dedup_key,
     slskd_dir_from_downloader,
 )
 from .library_paths_cache import (
@@ -471,11 +472,11 @@ from .playlist_batches import (
 )
 from .playlist_catalog import ManualPlaylistOwners, PlaylistCatalog
 from .playlist_listing import list_library_playlists
-from .playlist_suggestions import get_playlist_suggestions
 from .playlist_spotify_cache import (
     PlaylistSpotifyCache,
     fetch_playlist_tracks,
 )
+from .playlist_suggestions import get_playlist_suggestions
 from .podcasts import (
     PODCASTS_DIRNAME,
     EpisodeInfo,
@@ -488,6 +489,7 @@ from .podcasts import (
     search_shows,
 )
 from .server_identity import ServerIdentity
+from .shares import ShareStore, audio_media_type
 from .slskd_provider import reset_slskd_parallelism
 from .stream import StreamCache
 from .track_index import (
@@ -1317,7 +1319,7 @@ def _playlist_visible(
 
     if liked:
         return False
-    catalog_names, manual_owners, monitored_owners, visibility, user_names = (
+    catalog_names, manual_owners, monitored_owners, visibility, _user_names = (
         _playlist_meta_maps()
     )
     key = str(name or '').strip().casefold()
@@ -1519,11 +1521,10 @@ def playlist_entry_for_request(
                 entry = playlist
                 break
     if entry is None:
-        from .m3u import sanitize_playlist_name
-        wanted_clean = sanitize_playlist_name(wanted).casefold()
+        wanted_clean = m3u.sanitize_playlist_name(wanted).casefold()
         for playlist in visible_list:
             p_name = str(playlist.get('name') or '').strip()
-            if sanitize_playlist_name(p_name).casefold() == wanted_clean:
+            if m3u.sanitize_playlist_name(p_name).casefold() == wanted_clean:
                 entry = playlist
                 break
     if entry is not None:
@@ -1532,8 +1533,7 @@ def playlist_entry_for_request(
         existing_files = list(entry.get('files') or [])
         existing_set = {f.replace('\\', '/') for f in existing_files}
         existing_stems = {
-            os.path.splitext(os.path.basename(f.replace('\\', '/')))[0].casefold()
-            for f in existing_files
+            playlist_track_dedup_key(f) for f in existing_files
         }
         added = False
 
@@ -1544,14 +1544,14 @@ def playlist_entry_for_request(
                     cf = str(r.get('filename') or '').strip()
                     if cf:
                         cf_norm = cf.replace('\\', '/')
-                        cf_stem = os.path.splitext(os.path.basename(cf_norm))[0].casefold()
+                        cf_stem = playlist_track_dedup_key(cf_norm)
                         if cf_norm not in existing_set and cf_stem not in existing_stems:
                             full = locate_library_file(cf_norm, ctx.download_dir, ctx.slskd_dir, ctx.extra_dirs)
                             if full is not None:
                                 act = library_stored_path(full, ctx.download_dir, ctx.slskd_dir, ctx.extra_dirs) or cf_norm
                                 existing_files.append(act)
                                 existing_set.add(act)
-                                existing_stems.add(os.path.splitext(os.path.basename(act.replace('\\', '/')))[0].casefold())
+                                existing_stems.add(playlist_track_dedup_key(act))
                                 added = True
             except Exception:
                 pass
@@ -1564,30 +1564,29 @@ def playlist_entry_for_request(
                             dtf = str(dt.get('filename') or '').strip()
                             if dtf:
                                 dtf_norm = dtf.replace('\\', '/')
-                                dtf_stem = os.path.splitext(os.path.basename(dtf_norm))[0].casefold()
+                                dtf_stem = playlist_track_dedup_key(dtf_norm)
                                 if dtf_norm not in existing_set and dtf_stem not in existing_stems:
                                     full = locate_library_file(dtf_norm, ctx.download_dir, ctx.slskd_dir, ctx.extra_dirs)
                                     if full is not None:
                                         act = library_stored_path(full, ctx.download_dir, ctx.slskd_dir, ctx.extra_dirs) or dtf_norm
                                         existing_files.append(act)
                                         existing_set.add(act)
-                                        existing_stems.add(os.path.splitext(os.path.basename(act.replace('\\', '/')))[0].casefold())
+                                        existing_stems.add(playlist_track_dedup_key(act))
                                         added = True
             except Exception:
                 pass
 
         try:
-            from .m3u import sanitize_playlist_name
-            clean_name = sanitize_playlist_name(pl_title)
+            clean_name = m3u.sanitize_playlist_name(pl_title)
             for p_dir in (ctx.download_dir / clean_name, ctx.download_dir / pl_title):
                 if p_dir.is_dir():
                     audio_extensions = ('.flac', '.mp3', '.m4a', '.opus', '.ogg', '.wav', '.aac')
                     for f in sorted(p_dir.iterdir()):
                         if f.is_file() and f.suffix.lower() in audio_extensions:
-                            f_stem = f.stem.casefold()
-                            if f_stem not in existing_stems:
-                                act = library_stored_path(f, ctx.download_dir, ctx.slskd_dir, ctx.extra_dirs)
-                                if act and act not in existing_set:
+                            act = library_stored_path(f, ctx.download_dir, ctx.slskd_dir, ctx.extra_dirs)
+                            if act and act not in existing_set:
+                                f_stem = playlist_track_dedup_key(act)
+                                if f_stem not in existing_stems:
                                     existing_files.append(act)
                                     existing_set.add(act)
                                     existing_stems.add(f_stem)
@@ -1602,13 +1601,13 @@ def playlist_entry_for_request(
                 if cat_rows or state.playlist_catalog.spotify_id_for_playlist(pl_title):
                     cat_files = {str(r.get('filename') or '').replace('\\', '/') for r in cat_rows}
                     cat_stems = {
-                        os.path.splitext(os.path.basename(str(r.get('filename') or '').replace('\\', '/')))[0].casefold()
+                        playlist_track_dedup_key(str(r.get('filename') or ''))
                         for r in cat_rows
                         if r.get('filename')
                     }
                     for idx, f_stored in enumerate(existing_files):
                         f_norm = f_stored.replace('\\', '/')
-                        f_stem = os.path.splitext(os.path.basename(f_norm))[0].casefold()
+                        f_stem = playlist_track_dedup_key(f_norm)
                         if f_norm not in cat_files and f_stem not in cat_stems:
                             full_f = locate_library_file(f_norm, ctx.download_dir, ctx.slskd_dir, ctx.extra_dirs)
                             if full_f is not None:
@@ -1634,9 +1633,7 @@ def playlist_entry_for_request(
             entry['files'] = existing_files
             entry['count'] = len(existing_files)
             try:
-                from . import m3u
-                from .m3u import sanitize_playlist_name
-                clean_name = sanitize_playlist_name(pl_title)
+                clean_name = m3u.sanitize_playlist_name(pl_title)
                 existing_m3u = m3u.find_m3u_for_name(ctx.download_dir, pl_title)
                 if existing_m3u is not None and existing_m3u.parent == ctx.download_dir / 'Playlists':
                     pl_sub = None
@@ -3744,8 +3741,6 @@ def _parse_downtify_share_url(url: str) -> Optional[tuple[str, str]]:
 
 
 def _downtify_share_details(base_url: str, share_id: str) -> dict[str, Any]:
-    import httpx
-
     try:
         resp = httpx.get(
             f'{base_url}/api/share/{share_id}',
@@ -6385,8 +6380,10 @@ def on_track_upgraded(
         or library_upgrade.CATEGORY_FORMAT in changed
     ):
         try:
-            state.cover_cache.forget_by_stored_path(file)
-            if full_path.is_file():
+            if not full_path.is_file():
+                state.cover_cache.forget_by_stored_path(file)
+            elif state.cover_cache.lookup(file, full_path) is None:
+                state.cover_cache.forget_by_stored_path(file)
                 state.cover_cache.refresh(file, full_path)
         except Exception:
             logger.opt(exception=True).debug(
@@ -6505,14 +6502,29 @@ def on_track_path_changed(
     if state.cover_cache is not None:
         try:
             state.cover_cache.forget_by_stored_path(old_file)
-            if full_path.is_file():
+            if (
+                full_path.is_file()
+                and state.cover_cache.lookup(new_file, full_path) is None
+            ):
                 state.cover_cache.refresh(new_file, full_path)
         except Exception:
             logger.opt(exception=True).debug(
                 'Failed clearing cover_cache on path change'
             )
 
-    if state.library_sync is not None:
+    upgrade_batch_active = False
+    if state.upgrade_runner is not None:
+        try:
+            upgrade_batch_active = (
+                state.upgrade_runner.status().get('state')
+                == library_upgrade.STATE_RUNNING
+            )
+        except Exception:
+            upgrade_batch_active = False
+
+    # Batch upgrade runs always invoke on_upgrade_run_finished() at completion,
+    # pause, or cancellation; avoid O(N^2) full-library rescans per track.
+    if state.library_sync is not None and not upgrade_batch_active:
         try:
             state.library_sync.refresh(list_library_entries(library_context()))
         except Exception:
@@ -6570,6 +6582,29 @@ def library_upgrade_jobs(
     return runner.db.jobs(int(run['id']), status=status, limit=limit)
 
 
+def scan_library_upgrades(
+    payload: Optional[dict[str, Any]] = None,
+) -> dict[str, Any]:
+    clean = payload if isinstance(payload, dict) else {}
+    runner = _require_upgrade_runner()
+    try:
+        return runner.start_scan(_upgrade_options(clean))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+def start_library_upgrades(
+    payload: Optional[dict[str, Any]] = None,
+) -> dict[str, Any]:
+    clean = payload if isinstance(payload, dict) else {}
+    runner = _require_upgrade_runner()
+    categories = library_upgrade.normalize_categories(clean.get('categories'))
+    try:
+        return runner.start(categories)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 @router.post('/api/library/upgrade/scan')
 async def library_upgrade_scan(
     request: Request,
@@ -6582,12 +6617,7 @@ async def library_upgrade_scan(
     """
     if not request_is_admin(request):
         raise HTTPException(status_code=403, detail='Admin role required')
-
-    runner = _require_upgrade_runner()
-    try:
-        return runner.start_scan(_upgrade_options(payload))
-    except RuntimeError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return scan_library_upgrades(payload)
 
 
 @router.post('/api/library/upgrade/start')
@@ -6598,15 +6628,7 @@ async def library_upgrade_start(
     """Begin upgrading the scanned tracks, for the chosen categories."""
     if not request_is_admin(request):
         raise HTTPException(status_code=403, detail='Admin role required')
-
-    runner = _require_upgrade_runner()
-    categories = library_upgrade.normalize_categories(
-        (payload or {}).get('categories')
-    )
-    try:
-        return runner.start(categories)
-    except RuntimeError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return start_library_upgrades(payload)
 
 
 @router.post('/api/library/upgrade/pause')
@@ -6699,13 +6721,140 @@ def library_albums(request: Request) -> list[dict[str, Any]]:
     )
 
 
+_MAX_REMOTE_COVER_BYTES = 10 * 1024 * 1024
+_MAX_COVER_REDIRECTS = 3
+_COVER_USER_AGENT = (
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
+    'AppleWebKit/537.36 (KHTML, like Gecko) '
+    'Chrome/120.0.0.0 Safari/537.36'
+)
+
+
+def _sniff_image_mime(data: bytes) -> Optional[str]:
+    """Detect a safe raster image MIME type from magic bytes."""
+    if not data or len(data) < 12:
+        return None
+    if data.startswith(b'\xff\xd8\xff'):
+        return 'image/jpeg'
+    if data.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'image/png'
+    if data.startswith(b'RIFF') and data[8:12] == b'WEBP':
+        return 'image/webp'
+    if data.startswith((b'GIF87a', b'GIF89a')):
+        return 'image/gif'
+    return None
+
+
+def _validate_public_image_url(raw_url: str) -> str:
+    """Ensure *raw_url* targets a globally routable HTTP(S) host (anti-SSRF)."""
+    clean = str(raw_url or '').strip()
+    parsed = urlparse(clean)
+    if parsed.scheme not in {'http', 'https'}:
+        raise ValueError('Invalid image URL scheme')
+    if parsed.username or parsed.password:
+        raise ValueError('Image URL credentials are not allowed')
+    host = (parsed.hostname or '').strip().rstrip('.').lower()
+    if not host:
+        raise ValueError('Invalid image URL host')
+    if host == 'localhost' or host.endswith(
+        ('.localhost', '.local', '.internal')
+    ):
+        raise ValueError('Non-public image host is not allowed')
+
+    port = parsed.port or (443 if parsed.scheme == 'https' else 80)
+    try:
+        addr_infos = socket.getaddrinfo(
+            host, port, type=socket.SOCK_STREAM
+        )
+    except OSError as exc:
+        raise ValueError(f'Could not resolve image host: {host}') from exc
+    if not addr_infos:
+        raise ValueError(f'Could not resolve image host: {host}')
+
+    for info in addr_infos:
+        sockaddr = info[4]
+        ip_raw = str(sockaddr[0]).split('%', 1)[0]
+        ip_obj = ipaddress.ip_address(ip_raw)
+        if not ip_obj.is_global:
+            raise ValueError('Non-public image address is not allowed')
+    return clean
+
+
+def _fetch_remote_cover_image(
+    raw_url: str,
+    *,
+    timeout: int = 15,
+    max_bytes: int = _MAX_REMOTE_COVER_BYTES,
+) -> tuple[bytes, str]:
+    """Fetch a remote cover image safely with redirect validation and size/type caps."""
+    current_url = _validate_public_image_url(raw_url)
+    for _ in range(_MAX_COVER_REDIRECTS + 1):
+        with httpx.stream(
+            'GET',
+            current_url,
+            timeout=timeout,
+            follow_redirects=False,
+            headers={'User-Agent': _COVER_USER_AGENT},
+        ) as resp:
+            if resp.status_code in {301, 302, 303, 307, 308}:
+                location = resp.headers.get('location', '').strip()
+                if not location:
+                    raise ValueError('Redirect missing Location header')
+                current_url = _validate_public_image_url(
+                    urljoin(current_url, location)
+                )
+                continue
+            resp.raise_for_status()
+            cl_header = resp.headers.get('content-length')
+            if cl_header:
+                try:
+                    if int(cl_header) > max_bytes:
+                        raise ValueError('Cover image exceeds 10 MB limit')
+                except ValueError as exc:
+                    if '10 MB' in str(exc):
+                        raise
+            chunks: list[bytes] = []
+            total = 0
+            for chunk in resp.iter_bytes():
+                total += len(chunk)
+                if total > max_bytes:
+                    raise ValueError('Cover image exceeds 10 MB limit')
+                chunks.append(chunk)
+            data = b''.join(chunks)
+            mime = _sniff_image_mime(data)
+            if mime is None:
+                raise ValueError('URL did not return a valid raster image')
+            return data, mime
+    raise ValueError('Too many redirects fetching cover image')
+
+
 @router.get('/api/cover')
-def library_cover_art_route(file: str) -> Response:
+def library_cover_art_route(
+    file: str, request: Optional[Request] = None
+) -> Response:
     """Serve embedded cover art for an audio track (alias for /cover)."""
     ctx = library_context()
     full = resolve_library_file(file, ctx)
     if full is None or not full.is_file():
         raise HTTPException(status_code=404, detail='File not found')
+
+    try:
+        st = full.stat()
+    except OSError as exc:
+        raise HTTPException(
+            status_code=404, detail='File not found'
+        ) from exc
+    etag = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+    if request is not None:
+        if_none_match = request.headers.get('if-none-match')
+        if if_none_match and if_none_match.strip() == etag:
+            return Response(
+                status_code=304,
+                headers={
+                    'Cache-Control': 'public, max-age=86400, must-revalidate',
+                    'ETag': etag,
+                },
+            )
 
     data: Optional[bytes] = None
     mime: Optional[str] = None
@@ -6724,115 +6873,107 @@ def library_cover_art_route(file: str) -> Response:
         content=data,
         media_type=mime or 'image/jpeg',
         headers={
-            'Cache-Control': 'public, max-age=86400',
-            'ETag': f'"{int(full.stat().st_mtime)}"',
+            'Cache-Control': 'public, max-age=86400, must-revalidate',
+            'ETag': etag,
         },
     )
 
 
 @router.get('/api/cover/proxy')
-async def cover_proxy_endpoint(url: str = Query('')) -> Response:
-    """Proxy cover art images to bypass client-side CORS, referrer restrictions, or adblockers."""
+async def cover_proxy_endpoint(
+    request: Request, url: str = Query('')
+) -> Response:
+    """Proxy cover art images safely without SSRF or reflected content-type XSS."""
     clean_url = str(url or '').strip()
     if not clean_url:
-        raise HTTPException(status_code=400, detail='URL parameter is required')
+        raise HTTPException(
+            status_code=400, detail='URL parameter is required'
+        )
 
-    ctx = library_context()
-
-    # Local cover route
     if clean_url.startswith(('/cover', '/api/cover')):
-        from urllib.parse import parse_qs, urlparse
-
         parsed = urlparse(clean_url)
         params = parse_qs(parsed.query)
         ref_file = (params.get('file') or [''])[0]
-        ref_path = resolve_library_file(ref_file, ctx) if ref_file else None
-        if ref_path and ref_path.is_file():
-            data, mime = extract_cover_art(ref_path)
-            if data:
-                return Response(
-                    content=data,
-                    media_type=mime or 'image/jpeg',
-                    headers={
-                        'Cache-Control': 'public, max-age=86400',
-                        'ETag': f'"{int(ref_path.stat().st_mtime)}"',
-                    },
-                )
-        raise HTTPException(status_code=404, detail='Embedded cover not found')
+        if not ref_file:
+            raise HTTPException(
+                status_code=404, detail='Embedded cover not found'
+            )
+        return await asyncio.to_thread(
+            library_cover_art_route, ref_file, request
+        )
 
     if not clean_url.startswith(('http://', 'https://')):
         raise HTTPException(status_code=400, detail='Invalid image URL scheme')
 
-    try:
-        resp = await asyncio.to_thread(
-            httpx.get,
-            clean_url,
-            timeout=15,
-            follow_redirects=True,
-            headers={
-                'User-Agent': (
-                    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
-                    'AppleWebKit/537.36 (KHTML, like Gecko) '
-                    'Chrome/120.0.0.0 Safari/537.36'
-                )
-            },
-        )
-        resp.raise_for_status()
-        content_type = resp.headers.get('content-type', 'image/jpeg')
+    etag = f'"{hashlib.sha256(clean_url.encode("utf-8")).hexdigest()[:16]}"'
+    if_none_match = request.headers.get('if-none-match')
+    if if_none_match and if_none_match.strip() == etag:
         return Response(
-            content=resp.content,
-            media_type=content_type,
+            status_code=304,
             headers={
                 'Cache-Control': 'public, max-age=86400',
-                'ETag': f'"{hash(clean_url)}"',
+                'ETag': etag,
             },
         )
+
+    try:
+        data, mime = await asyncio.to_thread(
+            _fetch_remote_cover_image, clean_url, timeout=15
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         logger.debug(
             'Cover proxy fetch failed for {}: {}', clean_url[:120], exc
         )
         raise HTTPException(
-            status_code=502, detail=f'Failed to proxy image: {exc}'
-        )
+            status_code=502, detail='Failed to proxy cover image'
+        ) from exc
+
+    return Response(
+        content=data,
+        media_type=mime,
+        headers={
+            'Cache-Control': 'public, max-age=86400',
+            'ETag': etag,
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': "default-src 'none'",
+        },
+    )
 
 
-@router.get('/api/library/album/covers')
-async def library_album_covers(
-    artist: str = Query(''),
-    title: str = Query(''),
-    track: Optional[str] = Query(None),
-    query: Optional[str] = Query(None),
-    file: Optional[str] = Query(None),
+def _search_library_album_covers_sync(
+    artist: str,
+    title: str,
+    track: Optional[str],
+    query: Optional[str],
+    file: Optional[str],
 ) -> dict[str, Any]:
-    """Search for scraped album or track cover options from iTunes, Deezer, Spotify, YouTube Music."""
     ctx = library_context()
     resolved_track = track or ''
-    cur_px = 0
     cur_path = None
     if file:
         cur_path = resolve_library_file(file, ctx)
-        if cur_path and cur_path.is_file():
-            if not resolved_track:
-                try:
-                    meta = read_audio_metadata(cur_path)
-                    if meta:
-                        resolved_track = str(meta.get('title') or '')
-                        if not artist:
-                            artist = str(meta.get('artist') or '')
-                        if not title:
-                            title = str(meta.get('album') or '')
-                except Exception:
-                    pass
+        if cur_path and cur_path.is_file() and not resolved_track:
+            try:
+                meta = read_audio_metadata(cur_path)
+                if meta:
+                    resolved_track = str(meta.get('title') or '')
+                    if not artist:
+                        artist = str(meta.get('artist') or '')
+                    if not title:
+                        title = str(meta.get('album') or '')
+            except Exception:
+                pass
 
-    candidates = await asyncio.to_thread(
-        cover_sources.search_cover_options,
+    candidates = cover_sources.search_cover_options(
         artist,
         title,
         track_title=resolved_track or None,
         query_override=query,
     )
 
-    if cur_path and cur_path.is_file():
+    if file and cur_path and cur_path.is_file():
         cur_data, _ = extract_cover_art(cur_path)
         if cur_data:
             cur_px = image_short_side(cur_data) or 0
@@ -6869,13 +7010,27 @@ async def library_album_covers(
     }
 
 
-@router.post('/api/library/album/cover')
-@router.post('/api/library/track/cover')
-async def library_set_album_cover(request: Request) -> dict[str, Any]:
-    """Apply chosen cover art to all tracks of an album or a single track, and lock against upgrades."""
-    if not request_is_admin(request):
-        raise HTTPException(status_code=403, detail='Admin role required')
-    payload = await _json_object(request)
+@router.get('/api/library/album/covers')
+async def library_album_covers(
+    artist: str = Query(''),
+    title: str = Query(''),
+    track: Optional[str] = Query(None),
+    query: Optional[str] = Query(None),
+    file: Optional[str] = Query(None),
+) -> dict[str, Any]:
+    """Search scraped album or track cover options from iTunes, Deezer, Spotify, YouTube Music."""
+    return await asyncio.to_thread(
+        _search_library_album_covers_sync,
+        artist,
+        title,
+        track,
+        query,
+        file,
+    )
+
+
+def apply_library_cover_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Apply chosen cover art to all tracks of an album or a single track."""
     artist = str(payload.get('artist') or '').strip()
     title = str(payload.get('title') or '').strip()
     cover_url = str(payload.get('cover_url') or '').strip()
@@ -6889,14 +7044,10 @@ async def library_set_album_cover(request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail='Cover URL is required')
 
     ctx = library_context()
-
     cover_bytes: Optional[bytes] = None
     mime = 'image/jpeg'
 
-    # If a proxy URL was provided, extract the target URL
     if '/cover/proxy' in cover_url:
-        from urllib.parse import parse_qs, urlparse
-
         parsed = urlparse(cover_url)
         params = parse_qs(parsed.query)
         inner_url = (params.get('url') or [''])[0]
@@ -6905,37 +7056,19 @@ async def library_set_album_cover(request: Request) -> dict[str, Any]:
 
     if cover_url.startswith(('http://', 'https://')):
         try:
-            resp = httpx.get(
-                cover_url,
-                timeout=20,
-                follow_redirects=True,
-                headers={
-                    'User-Agent': (
-                        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
-                        'AppleWebKit/537.36 (KHTML, like Gecko) '
-                        'Chrome/120.0.0.0 Safari/537.36'
-                    )
-                },
+            cover_bytes, mime = _fetch_remote_cover_image(
+                cover_url, timeout=20
             )
-            resp.raise_for_status()
-            cover_bytes = resp.content
-            content_type = resp.headers.get('content-type', '').lower()
-            if 'png' in content_type or cover_bytes.startswith(b'\x89PNG'):
-                mime = 'image/png'
-            elif 'webp' in content_type or (cover_bytes.startswith(b'RIFF') and b'WEBP' in cover_bytes[:16]):
-                mime = 'image/webp'
-            elif cover_bytes.startswith(b'\xff\xd8\xff'):
-                mime = 'image/jpeg'
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         except Exception as exc:
             logger.opt(exception=True).warning(
                 'Failed to fetch cover from {}', cover_url
             )
             raise HTTPException(
                 status_code=400, detail=f'Failed to fetch cover image: {exc}'
-            )
+            ) from exc
     elif '/cover' in cover_url:
-        from urllib.parse import parse_qs, urlparse
-
         parsed = urlparse(cover_url)
         params = parse_qs(parsed.query)
         ref_file = (params.get('file') or [''])[0]
@@ -6946,24 +7079,19 @@ async def library_set_album_cover(request: Request) -> dict[str, Any]:
                 mime = detected_mime
 
     if not cover_bytes:
-        raise HTTPException(status_code=400, detail='Could not obtain image data')
+        raise HTTPException(
+            status_code=400, detail='Could not obtain image data'
+        )
 
     width = image_short_side(cover_bytes)
     if not width:
-        # Fallback if image has valid headers (JPEG/PNG/WebP/GIF) but short side wasn't parsed
-        if len(cover_bytes) >= 128 and (
-            cover_bytes.startswith(b'\xff\xd8\xff')
-            or cover_bytes.startswith(b'\x89PNG')
-            or b'WEBP' in cover_bytes[:20]
-            or cover_bytes.startswith((b'GIF87a', b'GIF89a'))
-        ):
+        if len(cover_bytes) >= 128 and _sniff_image_mime(cover_bytes):
             width = 600
         else:
             raise HTTPException(
                 status_code=400, detail='Invalid or unreadable image file'
             )
 
-    # Individual Track Mode
     if track_only and file_target:
         full = resolve_library_file(file_target, ctx)
         if not (full and full.is_file()):
@@ -6987,7 +7115,9 @@ async def library_set_album_cover(request: Request) -> dict[str, Any]:
                 state.cover_cache.forget(file_target, full_path=full)
                 state.cover_cache.forget_by_stored_path(file_target)
                 if state.settings.get('cache_cover_art'):
-                    state.cover_cache.store(file_target, full, cover_bytes, mime or 'image/jpeg')
+                    state.cover_cache.store(
+                        file_target, full, cover_bytes, mime or 'image/jpeg'
+                    )
             except Exception:
                 pass
 
@@ -7003,7 +7133,6 @@ async def library_set_album_cover(request: Request) -> dict[str, Any]:
             'cover': f'/cover?file={quote(file_target)}&v={mtime}',
         }
 
-    # Album Mode
     files = list_library_paths(ctx)
     tracks = list_entries_for_stored_paths(ctx, files)
     matched_files: list[tuple[str, Path, str]] = []
@@ -7027,13 +7156,17 @@ async def library_set_album_cover(request: Request) -> dict[str, Any]:
                 stored = str(t.get('file') or '')
                 full = resolve_library_file(stored, ctx)
                 if full and full.is_file():
-                    ck = str(t.get('content_key') or content_key_for(full) or '')
+                    ck = str(
+                        t.get('content_key') or content_key_for(full) or ''
+                    )
                     matched_files.append((stored, full, ck))
 
     if not matched_files and file_target:
         full = resolve_library_file(file_target, ctx)
         if full and full.is_file():
-            matched_files.append((file_target, full, content_key_for(full) or ''))
+            matched_files.append(
+                (file_target, full, content_key_for(full) or '')
+            )
 
     if not matched_files:
         raise HTTPException(
@@ -7058,7 +7191,9 @@ async def library_set_album_cover(request: Request) -> dict[str, Any]:
                     state.cover_cache.forget(stored, full_path=full)
                     state.cover_cache.forget_by_stored_path(stored)
                     if state.settings.get('cache_cover_art'):
-                        state.cover_cache.store(stored, full, cover_bytes, mime or 'image/jpeg')
+                        state.cover_cache.store(
+                            stored, full, cover_bytes, mime or 'image/jpeg'
+                        )
                 except Exception:
                     pass
             folder = full.parent
@@ -7090,13 +7225,17 @@ async def library_set_album_cover(request: Request) -> dict[str, Any]:
     }
 
 
-@router.post('/api/library/album/cover/unlock')
-@router.post('/api/library/track/cover/unlock')
-async def library_unlock_album_cover(request: Request) -> dict[str, Any]:
-    """Unlock album or track artwork so Library Upgrade can update it again."""
+@router.post('/api/library/album/cover')
+@router.post('/api/library/track/cover')
+async def library_set_album_cover(request: Request) -> dict[str, Any]:
+    """Apply chosen cover art to all tracks of an album or a single track, and lock against upgrades."""
     if not request_is_admin(request):
         raise HTTPException(status_code=403, detail='Admin role required')
     payload = await _json_object(request)
+    return await asyncio.to_thread(apply_library_cover_payload, payload)
+
+
+def unlock_library_cover_payload(payload: dict[str, Any]) -> dict[str, Any]:
     artist = str(payload.get('artist') or '').strip()
     title = str(payload.get('title') or '').strip()
     file_target = str(payload.get('file') or '').strip()
@@ -7114,6 +7253,16 @@ async def library_unlock_album_cover(request: Request) -> dict[str, Any]:
             ctx.metadata_cache.unlock_album_artwork(artist, title)
     invalidate_library_paths_cache()
     return {'status': 'ok', 'locked': False}
+
+
+@router.post('/api/library/album/cover/unlock')
+@router.post('/api/library/track/cover/unlock')
+async def library_unlock_album_cover(request: Request) -> dict[str, Any]:
+    """Unlock album or track artwork so Library Upgrade can update it again."""
+    if not request_is_admin(request):
+        raise HTTPException(status_code=403, detail='Admin role required')
+    payload = await _json_object(request)
+    return await asyncio.to_thread(unlock_library_cover_payload, payload)
 
 
 @router.get('/api/library/artists')
@@ -7222,109 +7371,158 @@ async def edit_library_playlist_tracks_endpoint(
     return result
 
 
-@router.post('/api/library/playlists/rename')
-async def rename_library_playlist_endpoint(request: Request) -> dict[str, Any]:
-    """Rename a playlist the user created in the Library or a monitored playlist."""
+def _rename_monitored_m3u_files(
+    download_dir: Path, old_name: str, new_name: str
+) -> None:
+    m3u_path = m3u.find_m3u_for_name(download_dir, old_name)
+    if m3u_path is None or not m3u_path.is_file():
+        return
+    safe = m3u.sanitize_playlist_name(new_name)
+    if not safe:
+        return
+    dest = m3u_path.with_name(f'{safe}.m3u')
+    if dest == m3u_path:
+        return
+    if dest.exists() and dest.resolve() != m3u_path.resolve():
+        raise ManualPlaylistError(
+            f'A playlist named "{safe}" already exists', status_code=409
+        )
+    m3u_path.rename(dest)
+    old_cover = m3u_path.with_suffix('.jpg')
+    new_cover = dest.with_suffix('.jpg')
+    if old_cover.is_file() and not new_cover.exists():
+        old_cover.rename(new_cover)
 
-    payload = await _json_object(request)
-    name = str(payload.get('name') or '').strip()
-    new_name = str(payload.get('new_name') or '').strip()
-    require_playlist_owner(name, request)
+
+async def rename_library_playlist(
+    name: str, new_name: str, request: Request
+) -> dict[str, Any]:
+    """Shared implementation for renaming an owned manual or monitored playlist."""
+    clean_old = str(name or '').strip()
+    clean_new = str(new_name or '').strip()
+    match = require_playlist_owner(clean_old, request)
+    canonical_old = str(match.get('name') or clean_old).strip()
+    if not clean_new:
+        raise HTTPException(
+            status_code=400, detail='Playlist name cannot be empty'
+        )
     ctx = library_context()
 
-    # Check if this playlist is monitored
     monitored_watch = None
     if state.monitor_db is not None:
         try:
-            for w in state.monitor_db.list_playlists():
-                if w.name.lower().strip() == name.lower().strip():
+            watches = await asyncio.to_thread(state.monitor_db.list_playlists)
+            for w in watches:
+                if w.name.strip().casefold() in {
+                    clean_old.casefold(),
+                    canonical_old.casefold(),
+                }:
                     monitored_watch = w
                     break
         except Exception:
             pass
 
-    actual_new_name = new_name
+    actual_new_name = clean_new
     if monitored_watch is not None:
-        await asyncio.to_thread(
-            state.monitor_db.update_playlist, monitored_watch.id, name=new_name
-        )
-        if state.playlist_catalog is not None:
-            try:
-                await asyncio.to_thread(
-                    state.playlist_catalog.rename_playlist, name, new_name
-                )
-            except Exception:
-                logger.opt(exception=True).warning(
-                    'Failed to rename playlist in catalog from {!r} to {!r}',
-                    name,
-                    new_name,
-                )
-        m3u_path = m3u.find_m3u_for_name(ctx.download_dir, name)
-        if m3u_path is not None and m3u_path.is_file():
-            safe = m3u.sanitize_playlist_name(new_name)
-            dest = m3u_path.with_name(f'{safe}.m3u')
-            if dest != m3u_path:
-                try:
-                    m3u_path.rename(dest)
-                    old_cover = m3u_path.with_suffix('.jpg')
-                    new_cover = dest.with_suffix('.jpg')
-                    if old_cover.is_file() and not new_cover.exists():
-                        old_cover.rename(new_cover)
-                except Exception:
-                    logger.opt(exception=True).warning(
-                        'Failed to rename M3U file for playlist from {!r} to {!r}',
-                        name,
-                        new_name,
-                    )
-        if state.manual_playlist_owners is not None:
-            try:
-                await asyncio.to_thread(
-                    state.manual_playlist_owners.rename_owner, name, new_name
-                )
-            except Exception:
-                pass
-        result = {'name': new_name, 'previous': name, 'manual': False}
-    else:
+        safe_new = m3u.sanitize_playlist_name(clean_new)
+        if not safe_new:
+            raise HTTPException(
+                status_code=400, detail='Playlist name cannot be empty'
+            )
+        actual_new_name = safe_new
         try:
-            result = await asyncio.to_thread(
-                rename_manual_playlist, ctx, name, new_name
+            await asyncio.to_thread(
+                _rename_monitored_m3u_files,
+                ctx.download_dir,
+                monitored_watch.name,
+                actual_new_name,
             )
         except ManualPlaylistError as exc:
             raise HTTPException(
                 status_code=exc.status_code, detail=str(exc)
             ) from exc
-        actual_new_name = str(result.get('name') or new_name)
+        except Exception:
+            logger.opt(exception=True).warning(
+                'Failed to rename M3U file for playlist from {!r} to {!r}',
+                canonical_old,
+                actual_new_name,
+            )
+        await asyncio.to_thread(
+            state.monitor_db.update_playlist,
+            monitored_watch.id,
+            name=actual_new_name,
+        )
         if state.playlist_catalog is not None:
             try:
                 await asyncio.to_thread(
                     state.playlist_catalog.rename_playlist,
-                    name,
+                    monitored_watch.name,
                     actual_new_name,
                 )
             except Exception:
-                logger.opt(exception=True).debug(
-                    'Could not rename playlist in catalog {!r}', name
+                logger.opt(exception=True).warning(
+                    'Failed to rename playlist in catalog from {!r} to {!r}',
+                    monitored_watch.name,
+                    actual_new_name,
                 )
         if state.manual_playlist_owners is not None:
             try:
                 await asyncio.to_thread(
                     state.manual_playlist_owners.rename_owner,
-                    name,
+                    monitored_watch.name,
+                    actual_new_name,
+                )
+            except Exception:
+                pass
+        result = {
+            'name': actual_new_name,
+            'previous': monitored_watch.name,
+            'manual': False,
+        }
+    else:
+        try:
+            result = await asyncio.to_thread(
+                rename_manual_playlist, ctx, canonical_old, clean_new
+            )
+        except ManualPlaylistError as exc:
+            raise HTTPException(
+                status_code=exc.status_code, detail=str(exc)
+            ) from exc
+        actual_new_name = str(result.get('name') or clean_new)
+        if state.playlist_catalog is not None:
+            try:
+                await asyncio.to_thread(
+                    state.playlist_catalog.rename_playlist,
+                    canonical_old,
                     actual_new_name,
                 )
             except Exception:
                 logger.opt(exception=True).debug(
-                    'Could not move owner for playlist {!r}', name
+                    'Could not rename playlist in catalog {!r}', canonical_old
+                )
+        if state.manual_playlist_owners is not None:
+            try:
+                await asyncio.to_thread(
+                    state.manual_playlist_owners.rename_owner,
+                    canonical_old,
+                    actual_new_name,
+                )
+            except Exception:
+                logger.opt(exception=True).debug(
+                    'Could not move owner for playlist {!r}', canonical_old
                 )
 
     try:
         await asyncio.to_thread(
-            rename_navidrome_playlist, name, actual_new_name, state.settings
+            rename_navidrome_playlist,
+            canonical_old,
+            actual_new_name,
+            state.settings,
         )
     except Exception:
         logger.opt(exception=True).warning(
             'Failed to rename playlist in Navidrome from {!r} to {!r}',
-            name,
+            canonical_old,
             actual_new_name,
         )
 
@@ -7351,8 +7549,9 @@ async def rename_library_playlist_endpoint(request: Request) -> dict[str, Any]:
     if state.library_sync is not None:
         try:
             await asyncio.to_thread(
-                state.library_sync.refresh,
-                list_library_entries(library_context()),
+                lambda: state.library_sync.refresh(
+                    list_library_entries(library_context())
+                )
             )
         except Exception:
             logger.opt(exception=True).warning(
@@ -7361,12 +7560,23 @@ async def rename_library_playlist_endpoint(request: Request) -> dict[str, Any]:
 
     invalidate_library_paths_cache(notify=False)
     announce_library_changed()
-    await state.connections.broadcast({
-        'type': 'playlist_renamed',
-        'old_name': name,
-        'new_name': actual_new_name,
-    })
+    if state.connections is not None:
+        await state.connections.broadcast({
+            'type': 'playlist_renamed',
+            'old_name': canonical_old,
+            'new_name': actual_new_name,
+        })
     return result
+
+
+@router.post('/api/library/playlists/rename')
+async def rename_library_playlist_endpoint(request: Request) -> dict[str, Any]:
+    """Rename a playlist the user created in the Library or a monitored playlist."""
+
+    payload = await _json_object(request)
+    name = str(payload.get('name') or '').strip()
+    new_name = str(payload.get('new_name') or '').strip()
+    return await rename_library_playlist(name, new_name, request)
 
 
 def set_playlist_visibility_sync(
@@ -7799,6 +8009,8 @@ async def playlist_suggestions_endpoint(
         catalog=state.playlist_catalog,
         likes_store=state.likes,
         track_index=state.track_index,
+        metadata_cache=state.metadata_cache,
+        use_cache=True,
     )
 
 
@@ -10258,7 +10470,7 @@ def share_cover_endpoint(share_id: str, track_idx: int = 0) -> Response:
     share = _require_shares().get_share(share_id)
     if not share:
         raise HTTPException(status_code=404, detail='Share not found')
-    files, _, playlist_cover = _resolve_share_files(share)
+    files, _, _playlist_cover = _resolve_share_files(share)
     if not files:
         raise HTTPException(status_code=404, detail='No tracks in share')
     if not (0 <= track_idx < len(files)):
@@ -10365,12 +10577,10 @@ def share_lyrics_endpoint(
     full = resolve_library_file(file, library_context())
     if full is None or not full.is_file():
         raise HTTPException(status_code=404, detail='File not found')
-    from .lyrics import read_track_lyrics
-
     target_lang = lang or (state.settings or {}).get('ui_language') or 'en'
     if not translate:
-        return read_track_lyrics(full)
-    return read_track_lyrics(full, target_lang=target_lang)
+        return lyrics.read_track_lyrics(full)
+    return lyrics.read_track_lyrics(full, target_lang=target_lang)
 
 
 @router.post('/api/shares')
@@ -10388,7 +10598,9 @@ async def create_share_endpoint(request: Request) -> dict[str, Any]:
 
     ctx = library_context()
     if kind == 'track' and not title:
-        entries = list_entries_for_stored_paths(ctx, [target])
+        entries = await asyncio.to_thread(
+            list_entries_for_stored_paths, ctx, [target]
+        )
         if entries and entries[0].get('title'):
             title = entries[0]['title']
         else:
@@ -10397,8 +10609,13 @@ async def create_share_endpoint(request: Request) -> dict[str, Any]:
         title = target
 
     user_id = request_user_id(request)
-    share = _require_shares().create_share(
-        kind=kind, target=target, title=title, user_id=user_id
+    shares_store = _require_shares()
+    share = await asyncio.to_thread(
+        shares_store.create_share,
+        kind=kind,
+        target=target,
+        title=title,
+        user_id=user_id,
     )
     base = str(request.base_url).rstrip('/')
     return {

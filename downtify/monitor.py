@@ -25,6 +25,7 @@ from .library_metadata_cache import LibraryMetadataCache
 from .library_paths import (
     library_stored_path,
     locate_library_file,
+    playlist_track_dedup_key,
     slskd_dir_from_downloader,
 )
 from .library_paths_cache import invalidate_library_paths_cache
@@ -38,6 +39,7 @@ from .navidrome_index import NavidromeIndex
 from .playlist_catalog import PlaylistCatalog
 from .playlist_spotify_cache import PlaylistSpotifyCache
 from .podcasts import PodcastStore, sync_show
+from .sqlite_utils import connect_sqlite
 from .track_index import TrackIndex, normalize_spotify_track_id
 from .track_owners import TrackOwners
 
@@ -293,9 +295,8 @@ class PlaylistMonitorDB:
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self._path, check_same_thread=False)
+        conn = connect_sqlite(self._path, row_factory=True)
         conn.execute('PRAGMA foreign_keys = ON')
-        conn.row_factory = sqlite3.Row
         return conn
 
     def _init_db(self) -> None:
@@ -1258,7 +1259,7 @@ def _sync_library_playlist(
             if actual:
                 rows.append((song, actual, full))
                 seen_files.add(actual.replace('\\', '/'))
-                seen_stems.add(full.stem.casefold())
+                seen_stems.add(playlist_track_dedup_key(actual))
 
     # Preserve any existing tracks in the playlist's M3U or folder on disk
     existing_m3u = m3u.find_m3u_for_name(download_dir, playlist.name)
@@ -1280,7 +1281,7 @@ def _sync_library_playlist(
                 pass
     for cand in disk_extra:
         cand_norm = cand.replace('\\', '/')
-        cand_stem = Path(cand_norm).stem.casefold()
+        cand_stem = playlist_track_dedup_key(cand_norm)
         if cand_norm in seen_files or cand_stem in seen_stems:
             continue
         full_cand = locate_library_file(cand_norm, download_dir, slskd_dir)
@@ -1288,7 +1289,7 @@ def _sync_library_playlist(
             actual_cand = library_stored_path(full_cand, download_dir, slskd_dir) or cand_norm
             rows.append(({'song_id': f'file:{full_cand.name}'}, actual_cand, full_cand))
             seen_files.add(actual_cand)
-            seen_stems.add(full_cand.stem.casefold())
+            seen_stems.add(playlist_track_dedup_key(actual_cand))
 
     if library.playlist_catalog is not None and rows:
         try:
