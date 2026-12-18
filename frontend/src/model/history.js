@@ -103,7 +103,16 @@ function trackKeyOf(track) {
 }
 
 function rememberTrack(track) {
-  if (!track || track.isPodcast || track.podcast) return
+  if (
+    !track ||
+    track.isPodcast ||
+    track.podcast ||
+    track.stream ||
+    track.isStream ||
+    !track.file
+  ) {
+    return
+  }
   const title = String(track.title || track.name || '').trim()
   if (!title) return
   const key = trackKeyOf(track)

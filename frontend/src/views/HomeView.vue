@@ -169,7 +169,7 @@
       </div>
 
       <div
-        class="grid gap-4"
+        class="grid items-stretch gap-4"
         :class="
           jumpRail.length
             ? 'lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]'
@@ -178,7 +178,7 @@
       >
         <!-- Large Spotlight Panel: song / item that just played -->
         <article
-          class="group relative flex flex-col justify-between gap-5 overflow-hidden rounded-panel border border-line-2 bg-surface p-5 shadow-lg transition-colors hover:border-line-3 sm:p-6"
+          class="group relative flex flex-col justify-center overflow-hidden rounded-panel border border-line-2 bg-surface p-5 shadow-lg transition-colors hover:border-line-3 sm:p-6"
         >
           <!-- Ambient blurred artwork glow -->
           <img
@@ -197,44 +197,13 @@
             aria-hidden="true"
           />
 
-          <!-- Top status bar -->
-          <div class="relative flex items-center justify-between gap-3">
-            <span
-              v-if="isJumpItemPlaying(jumpSpotlight)"
-              class="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3 py-1 text-[11px] font-semibold text-accent"
-            >
-              <EqBars :size="10" />
-              {{ t('player.playing') }}
-            </span>
-            <span
-              v-else
-              class="inline-flex items-center gap-1.5 rounded-full border border-line-2 bg-surface-2/85 px-3 py-1 text-[11px] font-semibold text-muted"
-            >
-              <AppIcon name="music" :size="12" class="text-accent" />
-              Just Played
-            </span>
-
-            <span
-              v-if="jumpSpotlight.duration"
-              class="tabular rounded-full bg-surface-2/80 px-2.5 py-0.5 text-[11px] font-medium text-muted"
-            >
-              {{ formatDuration(jumpSpotlight.duration) }}
-            </span>
-            <span
-              v-else-if="jumpSpotlight.kindLabel"
-              class="rounded-full bg-surface-2/80 px-2.5 py-0.5 text-[11px] font-medium text-muted"
-            >
-              {{ jumpSpotlight.kindLabel }}
-            </span>
-          </div>
-
-          <!-- Center: Large cover + info + controls -->
+          <!-- Main aligned row: Large artwork + vertically centered metadata & buttons -->
           <div
-            class="relative flex flex-col items-center gap-5 sm:flex-row sm:items-end"
+            class="relative flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-6"
           >
             <button
               type="button"
-              class="group/cover relative shrink-0 cursor-pointer overflow-hidden rounded-[14px] shadow-2xl ring-1 ring-white/15 transition-transform duration-200 hover:scale-[1.03]"
+              class="group/cover relative block size-44 shrink-0 cursor-pointer overflow-hidden rounded-[16px] leading-none shadow-2xl ring-1 ring-white/15 transition-transform duration-200 hover:scale-[1.02] sm:size-52"
               :aria-label="jumpSpotlight.title"
               @click="playJumpItem(jumpSpotlight)"
             >
@@ -244,37 +213,73 @@
                 :fallback="jumpSpotlight.fallback"
                 :name="jumpSpotlight.title"
                 :icon="jumpIcon(jumpSpotlight.type)"
-                rounded="rounded-[14px]"
-                :letter-size="40"
-                :icon-size="34"
-                class="size-32 sm:size-36"
+                rounded="rounded-[16px]"
+                :letter-size="48"
+                :icon-size="40"
+                class="size-full"
               />
               <span
                 class="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity duration-150 group-hover/cover:opacity-100"
               >
                 <span
-                  class="flex size-12 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg"
+                  class="flex size-13 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg"
                 >
                   <AppIcon
                     :name="isJumpItemPlaying(jumpSpotlight) ? 'pause' : 'play'"
-                    :size="20"
+                    :size="22"
                   />
                 </span>
               </span>
             </button>
 
             <div
-              class="flex min-w-0 flex-1 flex-col items-center gap-2 text-center sm:items-start sm:text-left"
+              class="flex min-w-0 flex-1 flex-col items-center justify-center gap-3 text-center sm:items-start sm:text-left"
             >
+              <!-- Status + duration pill row -->
+              <div
+                class="flex flex-wrap items-center justify-center gap-2 sm:justify-start"
+              >
+                <span
+                  v-if="isJumpItemPlaying(jumpSpotlight)"
+                  class="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3 py-1 text-[11px] font-semibold text-accent"
+                >
+                  <EqBars :size="10" />
+                  {{ t('player.playing') }}
+                </span>
+                <span
+                  v-else
+                  class="inline-flex items-center gap-1.5 rounded-full border border-line-2 bg-surface-2/85 px-3 py-1 text-[11px] font-semibold text-muted"
+                >
+                  <AppIcon name="music" :size="12" class="text-accent" />
+                  Just Played
+                </span>
+
+                <span
+                  v-if="jumpSpotlight.duration"
+                  class="tabular rounded-full bg-surface-2/80 px-2.5 py-1 text-[11px] font-medium text-muted"
+                >
+                  {{ formatDuration(jumpSpotlight.duration) }}
+                </span>
+                <span
+                  v-else-if="jumpSpotlight.kindLabel"
+                  class="rounded-full bg-surface-2/80 px-2.5 py-1 text-[11px] font-medium text-muted"
+                >
+                  {{ jumpSpotlight.kindLabel }}
+                </span>
+              </div>
+
+              <!-- Title + Artist / Album -->
               <div class="w-full min-w-0">
                 <h3
-                  class="text-display line-clamp-2 text-xl font-extrabold leading-tight tracking-tight text-fg sm:text-2xl"
+                  class="text-display line-clamp-2 text-2xl font-extrabold leading-tight tracking-tight text-fg sm:text-3xl"
                 >
                   {{ jumpSpotlight.title }}
                 </h3>
                 <p class="mt-1 truncate text-sm font-medium text-muted">
                   {{ jumpSpotlight.subtitle }}
-                  <template v-if="jumpSpotlight.album && jumpSpotlight.type === 'track'">
+                  <template
+                    v-if="jumpSpotlight.album && jumpSpotlight.type === 'track'"
+                  >
                     · {{ jumpSpotlight.album }}
                   </template>
                 </p>
@@ -282,39 +287,47 @@
 
               <UiProgress
                 v-if="isCurrentSpotlight(jumpSpotlight)"
-                class="mt-1"
+                class="w-full"
                 :value="player.progressPct.value"
                 :height="3"
               />
 
-              <div class="mt-2 flex flex-wrap items-center justify-center gap-2.5 sm:justify-start">
+              <!-- Aligned equal-height action buttons -->
+              <div
+                class="flex flex-wrap items-center justify-center gap-2.5 pt-1 sm:justify-start"
+              >
                 <UiButton
                   variant="primary"
                   size="md"
                   :icon="isJumpItemPlaying(jumpSpotlight) ? 'pause' : 'play'"
-                  class="shadow-md shadow-accent/25 hover:scale-[1.02] active:scale-[0.98]"
+                  class="cursor-pointer shadow-md shadow-accent/25 hover:scale-[1.02] active:scale-[0.98]"
                   @click="playJumpItem(jumpSpotlight)"
                 >
-                  {{ isJumpItemPlaying(jumpSpotlight) ? t('player.pause') : t('actions.play') }}
+                  {{
+                    isJumpItemPlaying(jumpSpotlight)
+                      ? t('player.pause')
+                      : t('actions.play')
+                  }}
                 </UiButton>
-                <RouterLink
+                <UiButton
                   v-if="jumpSpotlight.route"
+                  variant="secondary"
+                  size="md"
                   :to="jumpSpotlight.route"
-                  class="inline-flex h-10 items-center gap-1.5 rounded-control border border-line-2 bg-surface-2/80 px-3.5 text-xs font-semibold text-fg transition-colors hover:border-accent/40 hover:text-accent"
+                  icon-right="arrow-up-right"
                 >
-                  <span>{{
+                  {{
                     jumpSpotlight.type === 'track'
                       ? t('home.kind.album')
                       : t('search.open')
-                  }}</span>
-                  <AppIcon name="arrow-up-right" :size="14" />
-                </RouterLink>
+                  }}
+                </UiButton>
               </div>
             </div>
           </div>
         </article>
 
-        <!-- Side Rail: More recently played songs & contexts -->
+        <!-- Side Rail: Recently played songs from library -->
         <div
           v-if="jumpRail.length"
           class="flex flex-col rounded-panel border border-line-2 bg-surface/90 p-3.5 shadow-md sm:p-4"
@@ -322,7 +335,7 @@
           <div
             class="flex items-center justify-between px-2 pb-2.5 text-[11px] font-semibold tracking-wider text-muted uppercase"
           >
-            <span>More Recently Played</span>
+            <span>Recently Played</span>
             <span class="tabular text-faint">{{ jumpRail.length }}</span>
           </div>
           <div class="flex flex-1 flex-col justify-center gap-1.5">
@@ -855,43 +868,66 @@ const jumpBackIn = computed(() =>
 )
 
 function resolveRecentTrackItem(entry) {
-  if (!entry?.title) return null
+  if (!entry?.title && !entry?.file) return null
   const liveTrack =
     (entry.file && library.tracksByFile.value.get(entry.file)) ||
-    library.findTrack(entry.artist, entry.title) ||
+    (entry.title ? library.findTrack(entry.artist, entry.title) : null) ||
     null
+  if (!liveTrack) return null
+
   const cover =
-    liveTrack?.cover ||
-    (liveTrack?.file ? coverURL(liveTrack.file) : '') ||
-    normalizeCover(entry.cover) ||
-    (entry.artist ? proxiedArtistPhotoUrl(entry.artist) : '')
+    liveTrack.cover ||
+    (liveTrack.file ? coverURL(liveTrack.file) : '') ||
+    (liveTrack.artist ? proxiedArtistPhotoUrl(liveTrack.artist) : '')
   const fallback = [
-    liveTrack?.cover,
-    normalizeCover(entry.cover),
-    entry.artist ? proxiedArtistPhotoUrl(entry.artist) : '',
+    liveTrack.cover,
+    liveTrack.artist ? proxiedArtistPhotoUrl(liveTrack.artist) : '',
   ].filter((url, idx, arr) => url && arr.indexOf(url) === idx)
-  const artist = liveTrack?.artist || entry.artist || t('common.unknownArtist')
-  const album = liveTrack?.album || entry.album || ''
-  const albumArtist = liveTrack?.albumArtist || entry.albumArtist || artist
+  const artist = liveTrack.artist || t('common.unknownArtist')
+  const album = liveTrack.album || ''
+  const albumArtist = liveTrack.albumArtist || artist
+  const hasLiveAlbum = Boolean(album && library.findAlbum(albumArtist, album))
+  const hasLiveArtist = Boolean(liveTrack.artist && library.findArtist(liveTrack.artist))
   return {
-    id: `track:${entry.key || entry.file || entry.title}`,
+    id: `track:${liveTrack.file}`,
     type: 'track',
-    title: liveTrack?.title || entry.title,
+    title: liveTrack.title || entry.title,
     subtitle: artist,
     album,
     kindLabel: album || t('home.kind.track'),
     cover,
     covers: [],
     fallback,
-    duration: Number(liveTrack?.duration || entry.duration || 0),
-    file: liveTrack?.file || entry.file || '',
+    duration: Number(liveTrack.duration || entry.duration || 0),
+    file: liveTrack.file,
     track: liveTrack,
-    route: album
+    route: hasLiveAlbum
       ? { name: 'Album', query: { artist: albumArtist, title: album } }
-      : artist
-        ? { name: 'Artist', query: { name: artist } }
+      : hasLiveArtist
+        ? { name: 'Artist', query: { name: liveTrack.artist } }
         : null,
   }
+}
+
+function isLibraryContext(entry) {
+  if (!entry?.type || !entry?.title) return false
+  if (entry.type === 'album') {
+    const artistName = String(entry.subtitle || entry.artist || '')
+    return Boolean(
+      library.findAlbum(artistName, entry.title) ||
+        library.albums.value.find(
+          (a) => a.title?.toLowerCase() === entry.title.toLowerCase()
+        )
+    )
+  }
+  if (entry.type === 'artist') {
+    return Boolean(library.findArtist(entry.title))
+  }
+  if (entry.type === 'playlist') {
+    const name = String(entry.route?.query?.name || entry.title || '')
+    return Boolean(library.findPlaylist(name))
+  }
+  return Boolean(library.findTrack(entry.subtitle, entry.title))
 }
 
 const jumpItems = computed(() => {
@@ -899,19 +935,15 @@ const jumpItems = computed(() => {
   const seen = new Set()
 
   const cur = player.currentTrack.value
-  if (cur && !cur.isPodcast && !cur.podcast) {
+  if (cur && !cur.isPodcast && !cur.podcast && !cur.stream && !cur.isStream) {
     const resolved = resolveRecentTrackItem({
-      key: cur.file || cur.streamVideoId || cur.title,
       file: cur.file || '',
       title: cur.title || cur.name || '',
       artist: cur.artist || '',
-      album: cur.album || '',
-      albumArtist: cur.albumArtist || '',
-      cover: cur.cover || '',
       duration: cur.duration || 0,
     })
     if (resolved) {
-      seen.add(resolved.file || resolved.title.toLowerCase())
+      seen.add(resolved.file)
       list.push(resolved)
     }
   }
@@ -919,15 +951,15 @@ const jumpItems = computed(() => {
   for (const tEntry of history.recentTracks.value) {
     const resolved = resolveRecentTrackItem(tEntry)
     if (!resolved) continue
-    const dedup = resolved.file || resolved.title.toLowerCase()
-    if (seen.has(dedup)) continue
-    seen.add(dedup)
+    if (seen.has(resolved.file)) continue
+    seen.add(resolved.file)
     list.push(resolved)
     if (list.length >= 5) break
   }
 
   if (list.length < 5) {
     for (const ctxEntry of jumpBackIn.value) {
+      if (!isLibraryContext(ctxEntry)) continue
       const dedup = `${ctxEntry.type}:${ctxEntry.title.toLowerCase()}`
       if (seen.has(dedup)) continue
       seen.add(dedup)
