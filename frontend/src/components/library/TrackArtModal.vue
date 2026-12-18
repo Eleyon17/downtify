@@ -3,7 +3,7 @@
     :open="open"
     :title="t('trackArt.title') || 'Choose Track Artwork'"
     :description="modalDescription"
-    width="sm:max-w-3xl"
+    width="sm:max-w-4xl"
     @close="handleClose"
   >
     <div class="flex flex-col gap-4">
@@ -238,68 +238,82 @@
             <span class="text-[11px]">Select to preview & compare</span>
           </div>
 
-          <div
-            class="grid max-h-[38vh] grid-cols-2 gap-3 overflow-y-auto p-0.5 sm:grid-cols-3 md:grid-cols-4"
-          >
-            <button
-              v-for="(cand, idx) in candidates"
-              :key="`${cand.source}-${cand.url}-${idx}`"
-              type="button"
-              class="group relative flex flex-col overflow-hidden rounded-cover border-2 p-1.5 text-left transition-all"
-              :class="
-                selectedUrl === cand.url
-                  ? 'border-accent bg-accent/10 shadow-md ring-2 ring-accent/30'
-                  : 'border-line-2 bg-surface hover:border-line-3'
-              "
-              @click="selectedUrl = cand.url"
-            >
-              <div
-                class="relative aspect-square w-full overflow-hidden rounded-[10px] bg-black/30"
+          <div class="max-h-[46vh] overflow-y-auto pr-1">
+            <div class="grid grid-cols-2 gap-3.5 sm:grid-cols-3">
+              <button
+                v-for="(cand, idx) in candidates"
+                :key="`${cand.source}-${cand.url}-${idx}`"
+                type="button"
+                class="group flex flex-col rounded-xl border-2 p-2 text-left transition-all"
+                :class="
+                  selectedUrl === cand.url
+                    ? 'border-accent bg-accent/10 shadow-md ring-2 ring-accent/30'
+                    : 'border-line-2 bg-surface hover:border-line-3 hover:bg-surface-2/60'
+                "
+                @click="selectedUrl = cand.url"
               >
-                <img
-                  :src="cand.preview_url || cand.url"
-                  :alt="cand.title || 'Cover candidate'"
-                  referrerpolicy="no-referrer"
-                  decoding="async"
-                  class="size-full object-cover transition-transform duration-200 group-hover:scale-105"
-                  @error="onThumbError($event, cand)"
-                />
                 <div
-                  v-if="selectedUrl === cand.url"
-                  class="absolute top-2 right-2 flex size-6 items-center justify-center rounded-full bg-accent text-white shadow-md ring-1 ring-white/30"
+                  class="relative w-full shrink-0 overflow-hidden rounded-[10px] bg-surface-3 pb-[100%]"
                 >
-                  <AppIcon name="check" :size="14" />
-                </div>
-                <div
-                  class="absolute bottom-1.5 left-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[9px] font-semibold text-white uppercase backdrop-blur-xs"
-                >
-                  {{ cand.width ? `${cand.width}px` : cand.source_label }}
-                </div>
-              </div>
-
-              <div class="mt-2 flex flex-col gap-0.5 px-0.5">
-                <div class="flex items-center justify-between gap-1 text-[11px]">
+                  <img
+                    v-if="!brokenThumbs[cand.url]"
+                    :src="cand.preview_url || cand.url"
+                    :alt="cand.title || 'Cover candidate'"
+                    referrerpolicy="no-referrer"
+                    decoding="async"
+                    class="absolute inset-0 h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                    @load="onThumbLoad($event, cand)"
+                    @error="onThumbError($event, cand)"
+                  />
+                  <div
+                    v-else
+                    class="absolute inset-0 flex flex-col items-center justify-center gap-1 text-xs text-muted"
+                  >
+                    <AppIcon name="image" :size="24" class="opacity-50" />
+                    <span>Preview unavailable</span>
+                  </div>
+                  <div
+                    v-if="selectedUrl === cand.url"
+                    class="absolute top-2 right-2 flex size-6 items-center justify-center rounded-full bg-accent text-white shadow-md ring-1 ring-white/30"
+                  >
+                    <AppIcon name="check" :size="14" />
+                  </div>
                   <span
-                    class="rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
-                    :class="sourceBadgeClass(cand.source)"
+                    class="absolute top-2 left-2 rounded-md bg-black/75 px-2 py-0.5 text-[11px] font-semibold text-white shadow backdrop-blur-xs"
                   >
                     {{ cand.source_label || cand.source }}
                   </span>
-                  <span class="font-mono text-muted">
-                    {{
-                      cand.width ? `${cand.width}×${cand.height || cand.width}` : ''
-                    }}
+                  <span
+                    v-if="candidateResolution(cand)"
+                    class="absolute bottom-2 left-2 rounded-md bg-black/75 px-2 py-0.5 font-mono text-[11px] font-semibold text-white shadow backdrop-blur-xs"
+                  >
+                    {{ candidateResolution(cand) }}
                   </span>
                 </div>
-                <p
-                  v-if="cand.title"
-                  class="truncate text-xs font-medium text-fg"
-                  :title="cand.title"
-                >
-                  {{ cand.title }}
-                </p>
-              </div>
-            </button>
+
+                <div class="mt-2.5 flex w-full min-w-0 flex-col gap-1 px-0.5">
+                  <p
+                    class="truncate text-xs font-semibold text-fg"
+                    :title="cand.title || track?.title"
+                  >
+                    {{ cand.title || track?.title || 'Artwork option' }}
+                  </p>
+                  <div
+                    class="flex items-center justify-between gap-2 text-[11px]"
+                  >
+                    <span
+                      class="truncate rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
+                      :class="sourceBadgeClass(cand.source)"
+                    >
+                      {{ cand.source_label || cand.source }}
+                    </span>
+                    <span class="shrink-0 font-mono text-muted">
+                      {{ candidateResolution(cand) }}
+                    </span>
+                  </div>
+                </div>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -402,6 +416,7 @@ const isLocked = ref(false)
 const shouldLock = ref(true)
 const error = ref('')
 const showZoomModal = ref(false)
+const brokenThumbs = ref({})
 
 const modalDescription = computed(() => {
   const tr = track.value
@@ -437,10 +452,32 @@ const resolutionDiff = computed(() => {
   return selW > curW ? selW - curW : 0
 })
 
-function onThumbError(e, cand) {
-  if (cand.preview_url && e.target.src !== cand.url && cand.url) {
-    e.target.src = cand.url
+function candidateResolution(cand) {
+  const w = Number(cand?.width) || 0
+  const h = Number(cand?.height) || w
+  return w ? `${w}×${h}` : ''
+}
+
+function onThumbLoad(e, cand) {
+  const nw = e.target?.naturalWidth || 0
+  const nh = e.target?.naturalHeight || 0
+  if (nw > 0 && (!cand.width || cand.source === 'custom')) {
+    cand.width = nw
+    cand.height = nh || nw
   }
+}
+
+function onThumbError(e, cand) {
+  if (
+    cand.preview_url &&
+    cand.url &&
+    e.target.dataset.fallbackTried !== '1'
+  ) {
+    e.target.dataset.fallbackTried = '1'
+    e.target.src = cand.url
+    return
+  }
+  brokenThumbs.value = { ...brokenThumbs.value, [cand.url]: true }
 }
 
 function onPreviewImgError(e) {
@@ -484,6 +521,7 @@ async function loadCovers(overrideQuery = '') {
   if (!tr) return
   loading.value = true
   error.value = ''
+  brokenThumbs.value = {}
   try {
     const res = await API.getTrackCoverCandidates(
       tr.file,
@@ -521,6 +559,7 @@ watch(
       selectedUrl.value = ''
       error.value = ''
       showZoomModal.value = false
+      brokenThumbs.value = {}
     }
   },
   { immediate: true }

@@ -338,7 +338,6 @@ def search_cover_options(
                 if not raw_url:
                     continue
                 hi_res = re.sub(r'/\d+x\d+bb\.', '/1400x1400bb.', raw_url)
-                med_res = re.sub(r'/\d+x\d+bb\.', '/1000x1000bb.', raw_url)
                 item_title = str(
                     item.get('collectionName')
                     or item.get('trackName')
@@ -346,7 +345,6 @@ def search_cover_options(
                 )
                 item_artist = str(item.get('artistName') or clean_artist)
                 rows.append(('itunes', hi_res, 1400, item_title, item_artist))
-                rows.append(('itunes', med_res, 1000, item_title, item_artist))
         except Exception:
             logger.opt(exception=True).debug(
                 'iTunes cover options search failed'
