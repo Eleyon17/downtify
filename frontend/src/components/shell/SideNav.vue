@@ -186,10 +186,10 @@ const version = computed(() => {
 const allItems = [
   { name: 'Home', icon: 'home', label: 'nav.home' },
   {
-    name: 'Search',
-    icon: 'search',
-    label: 'nav.search',
-    match: ['Link', 'TopSongs'],
+    name: 'Discover',
+    icon: 'sparkle',
+    label: 'nav.discover',
+    match: ['FinderBrowse', 'Search', 'Link', 'TopSongs'],
   },
   {
     name: 'Library',
@@ -198,13 +198,6 @@ const allItems = [
     match: ['Album', 'Artist', 'Playlist'],
   },
   { name: 'Queue', icon: 'download', label: 'nav.queue' },
-  {
-    name: 'Discover',
-    icon: 'sparkle',
-    label: 'nav.discover',
-    match: ['FinderBrowse'],
-    pref: 'sidebarDiscovery',
-  },
   {
     name: 'Monitor',
     icon: 'radar',

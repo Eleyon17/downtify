@@ -161,10 +161,10 @@ const hasUpdate = computed(() => Boolean(update.value?.update_available))
 const items = [
   { name: 'Home', icon: 'home', label: 'nav.home' },
   {
-    name: 'Search',
-    icon: 'search',
-    label: 'nav.search',
-    match: ['Link', 'TopSongs'],
+    name: 'Discover',
+    icon: 'sparkle',
+    label: 'nav.discover',
+    match: ['FinderBrowse', 'Search', 'Link', 'TopSongs'],
   },
   {
     name: 'Library',
@@ -175,12 +175,6 @@ const items = [
   { name: 'Queue', icon: 'download', label: 'nav.queue' },
 ]
 const moreLinks = [
-  {
-    name: 'Discover',
-    icon: 'sparkle',
-    label: 'nav.discover',
-    match: ['FinderBrowse'],
-  },
   { name: 'Monitor', icon: 'radar', label: 'nav.monitor' },
   { name: 'Podcasts', icon: 'mic', label: 'nav.podcasts' },
   { name: 'Charts', icon: 'trending', label: 'nav.charts' },

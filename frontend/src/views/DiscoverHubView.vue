@@ -40,10 +40,15 @@ import FinderRecentSearches from '/src/components/finder/FinderRecentSearches.vu
 import FinderResults from '/src/components/finder/FinderResults.vue'
 import FinderSearchBar from '/src/components/finder/FinderSearchBar.vue'
 import DiscoverView from '/src/views/DiscoverView.vue'
+import { classifyInput } from '/src/lib/input'
 import { useRecentSearches } from '/src/model/finder'
+import { useUi } from '/src/model/ui'
+import { useI18n } from '/src/i18n'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
+const ui = useUi()
 const { recent, remember, clear: clearRecent } = useRecentSearches()
 
 const query = computed(() => String(route.query.q || '').trim())
@@ -65,7 +70,14 @@ watch(
 )
 
 function search(term) {
-  router.push({ name: 'Discover', query: { q: term } })
+  const result = classifyInput(term)
+  if (result.type === 'link') {
+    router.push({ name: 'Link', query: { url: result.url } })
+  } else if (result.type === 'unsupported') {
+    ui.toast(t('search.unsupportedLink'), { kind: 'error' })
+  } else if (result.type === 'search') {
+    router.push({ name: 'Discover', query: { q: result.query } })
+  }
 }
 
 function clearSearch() {

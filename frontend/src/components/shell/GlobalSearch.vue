@@ -95,9 +95,10 @@ ui.registerSearchFocus(() => {
 
 // Mirror the page being shown, so the box reads what was searched/pasted.
 watch(
-  () => [route.name, route.params.query, route.query.url],
-  ([name, query, url]) => {
-    if (name === 'Search') text.value = String(query || '')
+  () => [route.name, route.query.q, route.params.query, route.query.url],
+  ([name, q, query, url]) => {
+    if (name === 'Discover') text.value = String(q || '')
+    else if (name === 'Search') text.value = String(query || '')
     else if (name === 'Link' || name === 'TopSongs') {
       text.value = String(url || '')
     }
@@ -108,7 +109,7 @@ watch(
 function submit() {
   const result = kind.value
   if (result.type === 'search') {
-    router.push({ name: 'Search', params: { query: result.query } })
+    router.push({ name: 'Discover', query: { q: result.query } })
   } else if (result.type === 'link') {
     router.push({ name: 'Link', query: { url: result.url } })
   } else if (result.type === 'unsupported') {

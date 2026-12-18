@@ -135,12 +135,6 @@
               </SettingRow>
             </SettingGroup>
             <SettingGroup title="Sidebar Navigation" description="Choose which items appear in your navigation sidebar">
-              <SettingRow label="Discover" description="Browse recommendations, releases, and finder">
-                <UiSwitch
-                  v-model="account.sidebarDiscovery.value"
-                  aria-label="Discover"
-                />
-              </SettingRow>
               <SettingRow label="Monitor" description="Spotify playlist monitoring and auto-downloads">
                 <UiSwitch
                   v-model="account.sidebarMonitor.value"

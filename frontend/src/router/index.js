@@ -10,7 +10,10 @@ const routes = [
   {
     path: '/search/:query?',
     name: 'Search',
-    component: () => import('/src/views/SearchView.vue'),
+    redirect: (to) => ({
+      name: 'Discover',
+      query: to.params.query ? { q: String(to.params.query) } : {},
+    }),
   },
   {
     // A pasted Spotify / YouTube Music link, resolved before downloading.
