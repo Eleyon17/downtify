@@ -1,5 +1,8 @@
 package com.henriquesebastiao.downtify.feature.home
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,6 +42,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -65,6 +71,7 @@ import com.henriquesebastiao.downtify.core.model.Album
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import com.henriquesebastiao.downtify.core.model.Playlist
 import com.henriquesebastiao.downtify.core.model.RecentContext
+import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.core.network.ServerUrls
 import com.henriquesebastiao.downtify.ui.common.CoverCard
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
@@ -98,10 +105,25 @@ fun HomeRoute(
         onOpenPodcasts,
         onOpenSimilar,
         onOpenMenu = onOpenMenu,
-        onPlaySuggestedMix = viewModel::playSuggestedMix,
+        onPlaySuggestedMix = { viewModel.playSuggestedMix(null) },
+        onPlaySuggestedMixArtist = { artist -> viewModel.playSuggestedMix(artist) },
+        onPlayRecentTrack = viewModel::playRecentTrack,
+        onPlayPlaylist = viewModel::playPlaylist,
+        onOpenPlaylist = { pl ->
+            onOpenRecent(
+                RecentContext(
+                    type = if (pl.liked) PlaybackContextType.Liked else PlaybackContextType.Playlist,
+                    refId = if (pl.liked) "" else pl.name,
+                    title = pl.title,
+                    coverTrackId = pl.trackIds.firstOrNull(),
+                    playedAt = 0,
+                ),
+            )
+        },
     )
 }
 
+@Suppress("LongParameterList")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen(
@@ -117,6 +139,10 @@ fun HomeScreen(
     onOpenSimilar: () -> Unit = {},
     onOpenMenu: () -> Unit = {},
     onPlaySuggestedMix: () -> Unit = {},
+    onPlaySuggestedMixArtist: (String) -> Unit = {},
+    onPlayRecentTrack: (Track) -> Unit = {},
+    onPlayPlaylist: (Playlist) -> Unit = {},
+    onOpenPlaylist: (Playlist) -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -183,12 +209,33 @@ fun HomeScreen(
                                 SuggestedMixHeroCard(
                                     mix = state.suggestedMix,
                                     onPlay = onPlaySuggestedMix,
+                                    onSelectArtist = onPlaySuggestedMixArtist,
                                     modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm),
                                 )
                             }
                         }
-                        if (state.jumpBackIn.isNotEmpty() || state.favoritePlaylists.isNotEmpty()) {
+                        if (state.recentTracks.isNotEmpty()) {
+                            item(key = "jump_spotlight") {
+                                JumpBackInSpotlightSection(
+                                    tracks = state.recentTracks,
+                                    playingTrackId = state.playingTrackId,
+                                    isPlaying = state.isPlaying,
+                                    onPlayTrack = onPlayRecentTrack,
+                                    onOpenAlbum = onOpenAlbum,
+                                )
+                            }
+                        } else if (state.jumpBackIn.isNotEmpty()) {
                             item(key = "access") { HomeAccess(state, onOpenRecent) }
+                        }
+                        if (state.playlists.isNotEmpty()) {
+                            item(key = "playlists") {
+                                YourPlaylistsSection(
+                                    playlists = state.playlists,
+                                    onOpenPlaylist = onOpenPlaylist,
+                                    onPlayPlaylist = onPlayPlaylist,
+                                    onSeeAll = onSeeAll,
+                                )
+                            }
                         }
                         if (state.recentlyAdded.isNotEmpty()) {
                             item(key = "recent") { RecentlyAdded(state.recentlyAdded, onOpenAlbum, onSeeAll) }
@@ -429,6 +476,7 @@ private fun QuickAccessTile(
 private fun SuggestedMixHeroCard(
     mix: SuggestedMixUi,
     onPlay: () -> Unit,
+    onSelectArtist: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val covers = LocalCoverUrls.current
@@ -466,7 +514,8 @@ private fun SuggestedMixHeroCard(
                             }
                             Surface(
                                 onClick = {
-                                    selectedArtist = if (selectedArtist == artist.name) null else artist.name
+                                    selectedArtist = artist.name
+                                    onSelectArtist(artist.name)
                                 },
                                 shape = CircleShape,
                                 color = scheme.surfaceContainerHighest,
@@ -539,6 +588,367 @@ private fun SuggestedMixHeroCard(
                         text = "Play",
                         modifier = Modifier.padding(start = Spacing.xs),
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun JumpBackInSpotlightSection(
+    tracks: List<Track>,
+    playingTrackId: String?,
+    isPlaying: Boolean,
+    onPlayTrack: (Track) -> Unit,
+    onOpenAlbum: (String) -> Unit,
+) {
+    val spotlight = tracks.firstOrNull() ?: return
+    val rail = tracks.drop(1).take(4)
+    Column(
+        Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        Text(
+            stringResource(R.string.home_jump_back_in),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading() },
+        )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val wide = maxWidth >= 800.dp && rail.isNotEmpty()
+            if (wide) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    JumpSpotlightCard(
+                        track = spotlight,
+                        isPlaying = isPlaying && playingTrackId == spotlight.id,
+                        onPlay = { onPlayTrack(spotlight) },
+                        onOpenAlbum = onOpenAlbum,
+                        modifier = Modifier.weight(1.15f),
+                    )
+                    RecentlyPlayedRail(
+                        tracks = rail,
+                        playingTrackId = playingTrackId,
+                        isPlaying = isPlaying,
+                        onPlayTrack = onPlayTrack,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    JumpSpotlightCard(
+                        track = spotlight,
+                        isPlaying = isPlaying && playingTrackId == spotlight.id,
+                        onPlay = { onPlayTrack(spotlight) },
+                        onOpenAlbum = onOpenAlbum,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (rail.isNotEmpty()) {
+                        RecentlyPlayedRail(
+                            tracks = rail,
+                            playingTrackId = playingTrackId,
+                            isPlaying = isPlaying,
+                            onPlayTrack = onPlayTrack,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun JumpSpotlightCard(
+    track: Track,
+    isPlaying: Boolean,
+    onPlay: () -> Unit,
+    onOpenAlbum: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val covers = LocalCoverUrls.current
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = scheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.6f)),
+        modifier = modifier,
+    ) {
+        Box(
+            Modifier.background(
+                Brush.linearGradient(
+                    listOf(
+                        scheme.primaryContainer.copy(alpha = 0.35f),
+                        scheme.surfaceContainerHigh,
+                    ),
+                ),
+            ),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(Spacing.md),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(120.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(onClick = onPlay),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Artwork(
+                        url = covers.track(track.id.takeIf { track.hasCover }, ServerUrls.COVER_MEDIUM),
+                        contentDescription = track.displayTitle,
+                        shape = RoundedCornerShape(16.dp),
+                        placeholderIcon = DowntifyIcons.Song,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(Spacing.xs)
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.62f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painterResource(if (isPlaying) DowntifyIcons.Pause else DowntifyIcons.Play),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+
+                Column(
+                    Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isPlaying) scheme.primaryContainer else scheme.surfaceContainerHighest,
+                    ) {
+                        Text(
+                            text = if (isPlaying) "Playing" else "Just Played",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isPlaying) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                    Text(
+                        text = track.displayTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = listOf(track.displayArtist, track.album).filter { it.isNotBlank() }.joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (track.albumId.isNotBlank()) {
+                        Surface(
+                            onClick = { onOpenAlbum(track.albumId) },
+                            shape = CircleShape,
+                            color = scheme.surfaceContainerHighest,
+                            border = BorderStroke(1.dp, scheme.outlineVariant),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = Spacing.md, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = "Album",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Icon(
+                                    painterResource(DowntifyIcons.OpenInNew),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentlyPlayedRail(
+    tracks: List<Track>,
+    playingTrackId: String?,
+    isPlaying: Boolean,
+    onPlayTrack: (Track) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val covers = LocalCoverUrls.current
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = scheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.5f)),
+        modifier = modifier,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            Text(
+                text = "RECENTLY PLAYED",
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold,
+            )
+            tracks.forEach { track ->
+                val active = playingTrackId == track.id
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onPlayTrack(track) }
+                        .padding(vertical = 6.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    Artwork(
+                        url = covers.track(track.id.takeIf { track.hasCover }, ServerUrls.COVER_SMALL),
+                        contentDescription = null,
+                        shape = RoundedCornerShape(10.dp),
+                        placeholderIcon = DowntifyIcons.Song,
+                        modifier = Modifier.size(44.dp),
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = track.displayTitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (active) scheme.primary else scheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = track.displayArtist,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(
+                        painterResource(
+                            if (active && isPlaying) DowntifyIcons.Graphic else DowntifyIcons.Play,
+                        ),
+                        contentDescription = null,
+                        tint = if (active) scheme.primary else scheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun YourPlaylistsSection(
+    playlists: List<Playlist>,
+    onOpenPlaylist: (Playlist) -> Unit,
+    onPlayPlaylist: (Playlist) -> Unit,
+    onSeeAll: () -> Unit,
+) {
+    val covers = LocalCoverUrls.current
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.padding(top = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        SectionHeader(
+            title = "Your playlists",
+            actionLabel = stringResource(R.string.home_see_all),
+            onAction = onSeeAll,
+        )
+        Column(
+            Modifier.padding(horizontal = Spacing.screen),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            playlists.forEach { playlist ->
+                Surface(
+                    onClick = { onOpenPlaylist(playlist) },
+                    shape = RoundedCornerShape(18.dp),
+                    color = scheme.surfaceContainerHigh,
+                    border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(
+                        Modifier.background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    if (playlist.liked) {
+                                        scheme.tertiaryContainer.copy(alpha = 0.35f)
+                                    } else {
+                                        scheme.secondaryContainer.copy(alpha = 0.28f)
+                                    },
+                                    scheme.surfaceContainerHigh,
+                                ),
+                            ),
+                        ),
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(Spacing.sm),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                        ) {
+                            Artwork(
+                                url = if (playlist.liked) {
+                                    null
+                                } else {
+                                    covers.playlist(playlist, playlist.trackIds.firstOrNull(), ServerUrls.COVER_SMALL)
+                                },
+                                contentDescription = null,
+                                shape = RoundedCornerShape(12.dp),
+                                placeholderIcon = if (playlist.liked) DowntifyIcons.FavoriteFilled else DowntifyIcons.Playlist,
+                                tone = if (playlist.liked) ArtworkTone.Tertiary else ArtworkTone.Secondary,
+                                modifier = Modifier.size(60.dp),
+                            )
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = when {
+                                        playlist.liked -> "LIKED"
+                                        playlist.monitored -> "MONITORED"
+                                        else -> "PLAYLIST"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (playlist.liked) scheme.tertiary else scheme.primary,
+                                )
+                                Text(
+                                    text = if (playlist.liked) stringResource(R.string.liked_songs) else playlist.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "${playlist.trackIds.size} tracks",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = scheme.onSurfaceVariant,
+                                )
+                            }
+                            CircleButton(
+                                icon = DowntifyIcons.Play,
+                                contentDescription = playlist.title,
+                                onClick = { onPlayPlaylist(playlist) },
+                            )
+                        }
+                    }
                 }
             }
         }

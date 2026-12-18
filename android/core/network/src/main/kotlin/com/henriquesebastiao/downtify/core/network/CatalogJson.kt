@@ -93,15 +93,23 @@ object CatalogJson {
     fun job(obj: JsonObject): ServerJob? {
         val song = obj["song"] as? JsonObject ?: return null
         val remote = song(song) ?: return null
+        val rawStatus = obj.string("status")
+        val progress = (obj.number("progress") ?: 0.0).toFloat().coerceIn(0f, PERCENT)
+        val message = obj.string("message")
+        val status = when {
+            rawStatus.isNotBlank() -> ServerJobStatus.of(rawStatus)
+            progress > 0f || message.isNotBlank() -> ServerJobStatus.Downloading
+            else -> ServerJobStatus.Queued
+        }
         return ServerJob(
             songId = remote.id,
             title = remote.title,
             artist = remote.artist,
             album = remote.album,
             coverUrl = remote.coverUrl,
-            status = ServerJobStatus.of(obj.string("status")),
-            progress = (obj.number("progress") ?: 0.0).toFloat().coerceIn(0f, PERCENT),
-            message = obj.string("message"),
+            status = status,
+            progress = progress,
+            message = message,
             position = obj.number("position")?.toInt()?.takeIf { it > 0 },
             origin = obj.string("origin").ifBlank {
                 obj.string("playlist_name").takeIf { it.isNotBlank() }?.let { "Monitored from $it" }.orEmpty()

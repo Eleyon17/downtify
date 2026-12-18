@@ -1375,6 +1375,7 @@ def _progress_cb(
                 'origin': resolved_origin,
                 'playlist_name': label,
                 'user_id': user_id,
+                'status': 'downloading',
             }),
             loop,
         )

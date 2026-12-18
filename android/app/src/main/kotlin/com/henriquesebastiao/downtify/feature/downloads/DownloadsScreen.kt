@@ -1,5 +1,6 @@
 package com.henriquesebastiao.downtify.feature.downloads
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -26,6 +28,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -34,10 +37,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
@@ -124,6 +129,10 @@ fun DownloadsScreen(
     onBack: () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    var serverSection by rememberSaveable { mutableStateOf(ServerQueueSection.InProgress) }
+    var showDownloading by rememberSaveable { mutableStateOf(true) }
+    var showWaiting by rememberSaveable { mutableStateOf(true) }
+    var showFailed by rememberSaveable { mutableStateOf(true) }
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
@@ -144,7 +153,44 @@ fun DownloadsScreen(
         ) {
             item(key = "tabs") { Tabs(state.tab, onTab) }
             if (state.tab == DownloadsTab.Server) {
-                serverTab(state)
+                serverTab(
+                    state = state,
+                    section = serverSection,
+                    onSection = { serverSection = it },
+                    showDownloading = showDownloading,
+                    showWaiting = showWaiting,
+                    showFailed = showFailed,
+                    onToggleDownloading = {
+                        val next = !showDownloading
+                        if (!next && !showWaiting && !showFailed) {
+                            showDownloading = true
+                            showWaiting = true
+                            showFailed = true
+                        } else {
+                            showDownloading = next
+                        }
+                    },
+                    onToggleWaiting = {
+                        val next = !showWaiting
+                        if (!showDownloading && !next && !showFailed) {
+                            showDownloading = true
+                            showWaiting = true
+                            showFailed = true
+                        } else {
+                            showWaiting = next
+                        }
+                    },
+                    onToggleFailed = {
+                        val next = !showFailed
+                        if (!showDownloading && !showWaiting && !next) {
+                            showDownloading = true
+                            showWaiting = true
+                            showFailed = true
+                        } else {
+                            showFailed = next
+                        }
+                    },
+                )
                 return@LazyColumn
             }
             item(key = "storage") { StorageCard(state, Modifier.padding(horizontal = Spacing.screen)) }
@@ -259,7 +305,23 @@ private fun ServerCard(state: DownloadsUiState, onClick: () -> Unit) {
     }
 }
 
-private fun LazyListScope.serverTab(state: DownloadsUiState) {
+private enum class ServerQueueSection { InProgress, Done }
+
+private val QueueGreen = Color(0xFF10B981)
+private val QueueAmber = Color(0xFFF59E0B)
+
+@Suppress("LongParameterList")
+private fun LazyListScope.serverTab(
+    state: DownloadsUiState,
+    section: ServerQueueSection,
+    onSection: (ServerQueueSection) -> Unit,
+    showDownloading: Boolean,
+    showWaiting: Boolean,
+    showFailed: Boolean,
+    onToggleDownloading: () -> Unit,
+    onToggleWaiting: () -> Unit,
+    onToggleFailed: () -> Unit,
+) {
     if (state.serverJobs.isEmpty()) {
         item(key = "server-empty") {
             EmptyState(
@@ -271,33 +333,145 @@ private fun LazyListScope.serverTab(state: DownloadsUiState) {
         }
         return
     }
-    if (state.serverSummary.active > 0) {
-        item(key = "server-summary") {
-            SectionTitle(
-                pluralStringResource(
-                    R.plurals.downloads_server_card,
-                    state.serverSummary.active,
-                    state.serverSummary.active,
-                ),
+    val downloadingCount = state.serverJobs.count { it.status == ServerJobStatus.Downloading }
+    val waitingCount = state.serverJobs.count { it.status == ServerJobStatus.Queued }
+    val failedCount = state.serverJobs.count { it.status == ServerJobStatus.Error }
+    val inProgressCount = downloadingCount + waitingCount + failedCount
+    val doneCount = state.serverJobs.count { it.status == ServerJobStatus.Done }
+
+    item(key = "server-controls") {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen, vertical = Spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            ChoiceGroup(
+                options = ServerQueueSection.entries,
+                selected = section,
+                label = {
+                    if (it == ServerQueueSection.InProgress) {
+                        "In progress ($inProgressCount)"
+                    } else {
+                        "Done ($doneCount)"
+                    }
+                },
+                onSelect = onSection,
+                role = Role.Tab,
+            )
+            if (section == ServerQueueSection.InProgress) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    QueueFilterChip(
+                        icon = DowntifyIcons.Downloads,
+                        count = downloadingCount,
+                        tint = QueueGreen,
+                        selected = showDownloading,
+                        onClick = onToggleDownloading,
+                    )
+                    QueueFilterChip(
+                        icon = DowntifyIcons.History,
+                        count = waitingCount,
+                        tint = QueueAmber,
+                        selected = showWaiting,
+                        onClick = onToggleWaiting,
+                    )
+                    QueueFilterChip(
+                        icon = DowntifyIcons.Error,
+                        count = failedCount,
+                        tint = MaterialTheme.colorScheme.error,
+                        selected = showFailed,
+                        onClick = onToggleFailed,
+                    )
+                }
+            }
+        }
+    }
+
+    val visibleJobs = if (section == ServerQueueSection.Done) {
+        state.serverJobs.filter { it.status == ServerJobStatus.Done }
+    } else {
+        state.serverJobs.filter { job ->
+            when (job.status) {
+                ServerJobStatus.Downloading -> showDownloading
+                ServerJobStatus.Queued -> showWaiting
+                ServerJobStatus.Error -> showFailed
+                ServerJobStatus.Done -> false
+            }
+        }
+    }
+
+    if (visibleJobs.isEmpty()) {
+        item(key = "server-section-empty") {
+            EmptyState(
+                icon = if (section == ServerQueueSection.Done) DowntifyIcons.CheckCircle else DowntifyIcons.History,
+                title = if (section == ServerQueueSection.Done) "No completed downloads" else "Nothing in progress",
+                body = "",
+                hero = false,
+            )
+        }
+    } else {
+        items(visibleJobs, key = { "job:${it.songId}" }) { job -> ServerJobRow(job) }
+    }
+}
+
+@Composable
+private fun QueueFilterChip(
+    icon: Int,
+    count: Int,
+    tint: Color,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val bg = if (selected) tint.copy(alpha = 0.16f) else scheme.surfaceContainerLow
+    val fg = if (selected) tint else scheme.onSurfaceVariant.copy(alpha = 0.6f)
+    val borderColor = if (selected) tint.copy(alpha = 0.45f) else scheme.outlineVariant
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = bg,
+        contentColor = fg,
+        border = BorderStroke(1.dp, borderColor),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.md, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                painterResource(icon),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.labelMedium,
             )
         }
     }
-    items(state.serverJobs, key = { "job:${it.songId}" }) { job -> ServerJobRow(job) }
 }
 
-/** A song the server is fetching: its progress as a wavy bar (a long wait), its place in line. */
+/** A song the server is fetching: color-coded progress bar, origin tag, and place in line. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ServerJobRow(job: ServerJob) {
+    val covers = LocalCoverUrls.current
+    val scheme = MaterialTheme.colorScheme
+    val showBar = job.status != ServerJobStatus.Done
     MediaListItem(
         title = job.title,
         subtitle = listOf(job.artist, jobStatus(job)).filter { it.isNotBlank() }.joinToString(" · "),
         subtitleLines = 2,
         onClick = {},
         leading = {
-            Artwork(url = job.coverUrl.ifBlank { null }, contentDescription = null, modifier = Modifier.size(COVER))
+            Artwork(
+                url = covers.resolve(job.coverUrl),
+                contentDescription = null,
+                modifier = Modifier.size(COVER),
+            )
         },
-        extra = if (job.origin.isNotBlank() || job.status == ServerJobStatus.Downloading) {
+        extra = if (job.origin.isNotBlank() || showBar) {
             {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(Spacing.xs),
@@ -306,29 +480,75 @@ private fun ServerJobRow(job: ServerJob) {
                     if (job.origin.isNotBlank()) {
                         Tag(job.origin, tone = TagTone.Secondary, small = true)
                     }
-                    if (job.status == ServerJobStatus.Downloading) {
-                        LinearWavyProgressIndicator(
-                            progress = { job.progress / PERCENT },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                    when (job.status) {
+                        ServerJobStatus.Downloading -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            ) {
+                                Icon(
+                                    painterResource(DowntifyIcons.Downloads),
+                                    contentDescription = null,
+                                    tint = QueueGreen,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                LinearWavyProgressIndicator(
+                                    progress = { (job.progress / PERCENT).coerceIn(0f, 1f) },
+                                    color = QueueGreen,
+                                    trackColor = QueueGreen.copy(alpha = 0.2f),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+
+                        ServerJobStatus.Queued -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            ) {
+                                Icon(
+                                    painterResource(DowntifyIcons.History),
+                                    contentDescription = null,
+                                    tint = QueueAmber,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                LinearProgressIndicator(
+                                    progress = { 1f },
+                                    color = QueueAmber.copy(alpha = 0.75f),
+                                    trackColor = QueueAmber.copy(alpha = 0.2f),
+                                    modifier = Modifier.weight(1f).height(4.dp),
+                                )
+                            }
+                        }
+
+                        ServerJobStatus.Error -> {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            ) {
+                                Icon(
+                                    painterResource(DowntifyIcons.Error),
+                                    contentDescription = null,
+                                    tint = scheme.error,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                LinearProgressIndicator(
+                                    progress = { 1f },
+                                    color = scheme.error,
+                                    trackColor = scheme.error.copy(alpha = 0.2f),
+                                    modifier = Modifier.weight(1f).height(4.dp),
+                                )
+                            }
+                        }
+
+                        ServerJobStatus.Done -> Unit
                     }
                 }
             }
         } else {
             null
         },
-        supportingLeading = if (job.status == ServerJobStatus.Error) {
-            {
-                Icon(
-                    painterResource(DowntifyIcons.Error),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(end = 6.dp).size(16.dp),
-                )
-            }
-        } else {
-            null
-        },
+        supportingLeading = null,
         trailing = when {
             job.status == ServerJobStatus.Done -> {
                 {

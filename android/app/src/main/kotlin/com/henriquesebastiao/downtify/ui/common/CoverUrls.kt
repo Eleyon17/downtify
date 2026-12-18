@@ -23,6 +23,14 @@ class CoverUrls(private val baseUrl: String?) {
     fun artistPhoto(name: String): String? =
         if (baseUrl == null || name.isBlank()) null else ServerUrls.artistPhoto(baseUrl, name)
 
+    /** Resolves a server-relative path like `/cover?file=...` against [baseUrl], leaving full URLs as-is. */
+    fun resolve(url: String?): String? = when {
+        url.isNullOrBlank() -> null
+        url.startsWith("http://") || url.startsWith("https://") -> url
+        url.startsWith("/") && baseUrl != null -> baseUrl.trimEnd('/') + url
+        else -> url
+    }
+
     companion object {
         val None = CoverUrls(null)
     }

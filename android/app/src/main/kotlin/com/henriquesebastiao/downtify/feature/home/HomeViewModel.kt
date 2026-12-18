@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class ServerStatus { Streaming, Syncing, Unreachable, DifferentServer }
@@ -53,6 +54,11 @@ data class HomeUiState(
     /** What the server can do (`capabilities`): the shortcuts below "Recently added". */
     val showDiscover: Boolean = false,
     val showPodcasts: Boolean = false,
+    /** Recently played library tracks (index 0 = Spotlight, 1..4 = Recently Played rail). */
+    val recentTracks: List<Track> = emptyList(),
+    val playingTrackId: String? = null,
+    val isPlaying: Boolean = false,
+    val playlists: List<Playlist> = emptyList(),
 )
 
 @HiltViewModel
@@ -65,12 +71,26 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val remoteMix = MutableStateFlow<SuggestedMixDto?>(null)
+    private val recentTrackIds = MutableStateFlow<List<String>>(emptyList())
 
     init {
         viewModelScope.launch {
             library.successfulSync.collect {
                 remoteMix.value = library.suggestedMix()
             }
+        }
+        viewModelScope.launch {
+            player.nowPlaying.collect { np ->
+                val id = np.trackId ?: return@collect
+                recordRecentTrackId(id)
+            }
+        }
+    }
+
+    private fun recordRecentTrackId(trackId: String) {
+        if (trackId.isBlank()) return
+        recentTrackIds.update { prev ->
+            (listOf(trackId) + prev.filterNot { it == trackId }).take(RECENT_CONTEXT_LIMIT)
         }
     }
 
@@ -79,7 +99,8 @@ class HomeViewModel @Inject constructor(
         combine(recents.recents(RECENT_CONTEXT_LIMIT), remoteMix, ::Pair),
         library.syncStatus,
         combine(server.connection, server.session, server.serverInfo, ::Triple),
-    ) { (snapshot, likedIds, playlists), (recentList, mixDto), syncStatus, (connection, session, info) ->
+        combine(player.nowPlaying, recentTrackIds, ::Pair),
+    ) { (snapshot, likedIds, playlists), (recentList, mixDto), syncStatus, (connection, session, info), (playing, playedIds) ->
         val newest = snapshot?.albums.orEmpty().sortedByDescending { it.added }
         val jump = recentList.ifEmpty {
             buildList {
@@ -147,6 +168,41 @@ class HomeViewModel @Inject constructor(
         } else {
             null
         }
+        val resolvedRecentTracks = if (snapshot != null) {
+            val seen = LinkedHashSet<String>()
+            val list = ArrayList<Track>(RECENT_TRACK_LIMIT)
+            fun addTrack(track: Track?) {
+                if (track != null && seen.add(track.id) && list.size < RECENT_TRACK_LIMIT) {
+                    list += track
+                }
+            }
+            playing.trackId?.let { addTrack(snapshot.byId[it]) }
+            playedIds.forEach { addTrack(snapshot.byId[it]) }
+            if (list.size < RECENT_TRACK_LIMIT) {
+                recentList.forEach { ctx ->
+                    val candidate = when (ctx.type) {
+                        PlaybackContextType.Album -> snapshot.albumsById[ctx.refId]?.tracks?.firstOrNull()
+                        PlaybackContextType.Playlist -> playlists.firstOrNull { it.name == ctx.refId }
+                            ?.trackIds?.firstOrNull()?.let { snapshot.byId[it] }
+                        PlaybackContextType.Liked -> likedIds.firstOrNull()?.let { snapshot.byId[it] }
+                        PlaybackContextType.Artist -> snapshot.artistsById[ctx.refId]?.tracks?.firstOrNull()
+                        else -> ctx.coverTrackId?.let { snapshot.byId[it] }
+                    }
+                    addTrack(candidate)
+                }
+            }
+            list
+        } else {
+            emptyList()
+        }
+        val homePlaylists = playlists
+            .filter { it.trackIds.isNotEmpty() && !it.hidden }
+            .sortedWith(
+                compareByDescending<Playlist> { it.liked }
+                    .thenByDescending { it.favorite }
+                    .thenBy { it.title.lowercase() },
+            )
+            .take(HOME_PLAYLIST_LIMIT)
         HomeUiState(
             loading = snapshot == null,
             serverName = session?.serverName.orEmpty().ifBlank { session?.baseUrl?.substringAfter("://").orEmpty() },
@@ -164,25 +220,68 @@ class HomeViewModel @Inject constructor(
             libraryEmpty = snapshot?.isEmpty == true,
             showDiscover = info?.capabilities?.discover == true,
             showPodcasts = info?.capabilities?.podcasts == true,
+            recentTracks = resolvedRecentTracks,
+            playingTrackId = playing.trackId,
+            isPlaying = playing.isPlaying,
+            playlists = homePlaylists,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
 
     /** Pull to refresh: the server rescans its folder, then the app syncs. */
     fun refresh() = sync.requestSync(refresh = true)
 
-    fun playSuggestedMix() {
+    fun playSuggestedMix(preferredArtist: String? = null) {
         val mix = uiState.value.suggestedMix ?: return
         if (mix.tracks.isEmpty()) return
+        val target = preferredArtist?.trim().orEmpty()
+        val startIndex = if (target.isNotBlank()) {
+            mix.tracks.indexOfFirst { track ->
+                track.displayArtist.equals(target, ignoreCase = true) ||
+                    track.albumArtist.equals(target, ignoreCase = true) ||
+                    track.artist.contains(target, ignoreCase = true)
+            }.coerceAtLeast(0)
+        } else {
+            0
+        }
+        recordRecentTrackId(mix.tracks[startIndex].id)
         player.play(
             mix.tracks,
-            0,
+            startIndex,
             PlaybackContext(PlaybackContextType.Songs, "", mix.title),
             shuffle = false,
         )
     }
 
+    fun playRecentTrack(track: Track) {
+        if (player.nowPlaying.value.trackId == track.id) {
+            player.togglePlayPause()
+            return
+        }
+        recordRecentTrackId(track.id)
+        val ctx = if (track.albumId.isNotBlank()) {
+            PlaybackContext(PlaybackContextType.Album, track.albumId, track.album.ifBlank { track.displayTitle })
+        } else {
+            PlaybackContext(PlaybackContextType.Songs, "", track.displayTitle)
+        }
+        player.play(listOf(track), 0, ctx)
+    }
+
+    fun playPlaylist(playlist: Playlist) {
+        val tracks = library.library.value?.tracks(playlist.trackIds).orEmpty()
+        if (tracks.isEmpty()) return
+        recordRecentTrackId(tracks.first().id)
+        val ctx = if (playlist.liked) {
+            PlaybackContext(PlaybackContextType.Liked, "", playlist.title)
+        } else {
+            PlaybackContext(PlaybackContextType.Playlist, playlist.name, playlist.title)
+        }
+        player.play(tracks, 0, ctx)
+    }
+
     private companion object {
         const val JUMP_BACK_IN_SIZE = 6
+        const val RECENT_TRACK_LIMIT = 5
+        const val HOME_PLAYLIST_LIMIT = 6
         const val RECENT_CONTEXT_LIMIT = 12
         const val RECENTLY_ADDED_SIZE = 12
         const val STOP_TIMEOUT_MS = 5_000L
