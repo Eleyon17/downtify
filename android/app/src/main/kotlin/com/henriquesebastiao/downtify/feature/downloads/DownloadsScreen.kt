@@ -71,6 +71,7 @@ import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
 import com.henriquesebastiao.downtify.core.designsystem.component.SectionCard
 import com.henriquesebastiao.downtify.core.designsystem.component.SectionTone
 import com.henriquesebastiao.downtify.core.designsystem.component.Tag
+import com.henriquesebastiao.downtify.core.designsystem.component.TagTone
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.ListStyle
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
@@ -296,12 +297,22 @@ private fun ServerJobRow(job: ServerJob) {
         leading = {
             Artwork(url = job.coverUrl.ifBlank { null }, contentDescription = null, modifier = Modifier.size(COVER))
         },
-        extra = if (job.status == ServerJobStatus.Downloading) {
+        extra = if (job.origin.isNotBlank() || job.status == ServerJobStatus.Downloading) {
             {
-                LinearWavyProgressIndicator(
-                    progress = { job.progress / PERCENT },
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs, end = Spacing.sm),
-                )
+                ) {
+                    if (job.origin.isNotBlank()) {
+                        Tag(job.origin, tone = TagTone.Secondary, small = true)
+                    }
+                    if (job.status == ServerJobStatus.Downloading) {
+                        LinearWavyProgressIndicator(
+                            progress = { job.progress / PERCENT },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
             }
         } else {
             null

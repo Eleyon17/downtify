@@ -354,7 +354,13 @@ async def mobile_add_playlist_track(
     pl_ctx = await asyncio.to_thread(
         api._playlist_context_from_hints, client_hints
     )
-    job_id = api._register_job(song, status='downloading', user_id=user_id)
+    req_origin = str(payload.get('origin') or '').strip()
+    job_id = api._register_job(
+        song,
+        status='downloading',
+        user_id=user_id,
+        origin=req_origin or f'Song Recommendation in {name}',
+    )
     try:
         filename = await api._run_download(
             song,

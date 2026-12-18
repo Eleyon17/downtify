@@ -221,13 +221,23 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    fun download(song: RemoteSong) = request(song.title, 1) { catalog.download(listOf(song)) }
+    fun download(song: RemoteSong) = request(song.title, 1) {
+        catalog.download(listOf(song), origin = "Requested from Search")
+    }
 
-    fun downloadAlbum(album: RemoteAlbum) = request(album.title, 0) { catalog.downloadAlbum(album) }
+    fun downloadAlbum(album: RemoteAlbum) = request(album.title, 0) {
+        catalog.downloadAlbum(album, origin = "Requested from Search")
+    }
 
     /** Everything a pasted link points at; a playlist stays a playlist on the server. */
     fun downloadLink(link: ResolvedLink) = request(link.name, link.tracks.size) {
-        catalog.download(link.tracks, playlistUrl = link.url.takeIf(CatalogLinks::isPlaylist))
+        val playlistUrl = link.url.takeIf(CatalogLinks::isPlaylist)
+        val origin = if (playlistUrl != null && link.name.isNotBlank()) {
+            "Playlist: ${link.name}"
+        } else {
+            "Requested from Link"
+        }
+        catalog.download(link.tracks, playlistUrl = playlistUrl, origin = origin)
     }
 
     fun toggleLike(track: Track) {

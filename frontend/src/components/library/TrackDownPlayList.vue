@@ -249,7 +249,11 @@ async function downloadSelected() {
   if (!songs.length) return
   downloading.value = true
   try {
-    const count = await dm.fromSongs(songs)
+    const count = await dm.fromSongs(songs, {
+      origin: props.collectionName
+        ? `Track Down: ${props.collectionName}`
+        : 'Requested from Track Down',
+    })
     clearSelection()
     emit('download', songs, count)
     ui.toast(

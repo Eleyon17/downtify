@@ -969,8 +969,10 @@ async def check_playlist(
         if from_spotify:
             await _fill_from_spotify_track(song)
 
+        origin = f'Monitored from {pl_name}'
+
         def _make_cb(s: dict, name: str) -> ProgressCallback:
-            return _progress_cb(s, name, broadcast, loop)
+            return _progress_cb(s, name, broadcast, loop, origin=origin)
 
         try:
             filename = await loop.run_in_executor(
@@ -979,6 +981,15 @@ async def check_playlist(
                     s, _make_cb(s, pl_name), subdir=pl_subdir
                 ),
             )
+            await broadcast({
+                'song': song,
+                'progress': 100,
+                'message': 'Done',
+                'origin': origin,
+                'playlist_name': pl_name,
+                'status': 'done',
+                'filename': filename,
+            })
             await asyncio.to_thread(
                 db.mark_track_downloaded, playlist.id, track_id, filename
             )
@@ -1338,8 +1349,12 @@ def _progress_cb(
     label: str,
     broadcast: Callable[[dict[str, Any]], Any],
     loop: asyncio.AbstractEventLoop,
+    *,
+    origin: str = '',
 ) -> ProgressCallback:
     """Build a downloader progress callback that broadcasts over the WS."""
+
+    resolved_origin = origin or f'Monitored from {label}'
 
     def _cb(pct: float, message: str, provider: Optional[str] = None) -> None:
         asyncio.run_coroutine_threadsafe(
@@ -1348,6 +1363,7 @@ def _progress_cb(
                 'progress': pct,
                 'message': message,
                 'provider': provider or '',
+                'origin': resolved_origin,
                 'playlist_name': label,
             }),
             loop,
@@ -1474,13 +1490,30 @@ async def check_artist(
                 continue
             if track_id in known_tracks:
                 continue
+            artist_origin = f'Monitored Artist: {playlist.name}'
             try:
                 filename = await loop.run_in_executor(
                     DOWNLOAD_EXECUTOR,
                     lambda s=song: downloader.download(
-                        s, _progress_cb(s, playlist.name, broadcast, loop)
+                        s,
+                        _progress_cb(
+                            s,
+                            playlist.name,
+                            broadcast,
+                            loop,
+                            origin=artist_origin,
+                        ),
                     ),
                 )
+                await broadcast({
+                    'song': song,
+                    'progress': 100,
+                    'message': 'Done',
+                    'origin': artist_origin,
+                    'playlist_name': playlist.name,
+                    'status': 'done',
+                    'filename': filename,
+                })
                 await asyncio.to_thread(
                     db.mark_track_downloaded, playlist.id, track_id, filename
                 )

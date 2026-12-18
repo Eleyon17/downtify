@@ -139,7 +139,7 @@ class PlayerViewModel @Inject constructor(
     fun downloadStream() {
         val stream = state.value.stream ?: return
         val song = streamSong(stream) ?: return
-        viewModelScope.launch { catalog.download(listOf(song)) }
+        viewModelScope.launch { catalog.download(listOf(song), origin = "Requested from Now Playing") }
     }
 
     private fun matches(stream: PlayingStream, job: ServerJob): Boolean =

@@ -38,6 +38,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Optional
+from urllib.parse import quote
 
 from loguru import logger
 from mutagen import File as MutagenFile
@@ -541,6 +542,7 @@ class UpgradeDeps:
     on_track_path_changed: Optional[Callable[[str, str, Path], None]] = None
     on_track_upgraded: Optional[Callable[[str, Path, list[str]], None]] = None
     on_run_finished: Optional[Callable[[], None]] = None
+    on_download_job: Optional[Callable[[dict[str, Any]], None]] = None
 
     @property
     def metadata_cache(self) -> Any:
@@ -1671,8 +1673,64 @@ class LibraryUpgradeRunner:
         options: UpgradeOptions,
         todo: list[str],
     ) -> None:
+        queue_emitted = False
+        queue_song: Optional[dict[str, Any]] = None
+
+        def _build_queue_song() -> dict[str, Any]:
+            nonlocal queue_song
+            if queue_song is not None:
+                return queue_song
+            meta: dict[str, Any] = {}
+            try:
+                cache = self.deps.metadata_cache
+                if cache is not None:
+                    meta = cache.entry_for(stored) or {}
+            except Exception:
+                meta = {}
+            title = (
+                str(meta.get('title') or '').strip()
+                or Path(stored).stem
+            )
+            artist = str(meta.get('artist') or '').strip()
+            album = str(meta.get('album') or '').strip()
+            queue_song = {
+                'song_id': f'upgrade:{stored}',
+                'name': title,
+                'artists': [artist] if artist else [],
+                'artist': artist,
+                'album_name': album,
+                'cover_url': f'/cover?file={quote(stored)}',
+            }
+            return queue_song
+
+        def _emit_queue(
+            status: str,
+            progress: float,
+            message: str,
+            filename: Optional[str] = None,
+        ) -> None:
+            if self.deps.on_download_job is None:
+                return
+            try:
+                self.deps.on_download_job({
+                    'song': _build_queue_song(),
+                    'status': status,
+                    'progress': progress,
+                    'message': message,
+                    'origin': 'Upgrade from Library',
+                    'filename': filename,
+                })
+            except Exception:
+                logger.debug('Library upgrade: queue job emit failed')
+
         def on_stage(stage: str) -> None:
+            nonlocal queue_emitted
             self.db.set_stage(run_id, stored, stage)
+            if stage == 'downloading':
+                queue_emitted = True
+                _emit_queue('downloading', 15, 'Upgrading audio format')
+            elif stage == 'writing' and queue_emitted:
+                _emit_queue('downloading', 85, 'Writing upgraded tags')
 
         try:
             outcome = upgrade_track(
@@ -1704,6 +1762,16 @@ class LibraryUpgradeRunner:
             except Exception:
                 pass
 
+        if queue_emitted:
+            if outcome.status == JOB_FAILED:
+                _emit_queue('error', 0, outcome.detail or 'Upgrade failed')
+            else:
+                _emit_queue(
+                    'done',
+                    100,
+                    outcome.detail or 'Upgraded',
+                    filename=target_stored,
+                )
         self.db.finish_job(
             run_id,
             target_stored,

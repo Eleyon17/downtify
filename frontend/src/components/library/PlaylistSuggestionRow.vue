@@ -172,6 +172,7 @@ async function handleAdd() {
         ...props.song,
         playlist_name: plName,
         downtify_playlist_name: plName,
+        downtify_origin: `Song Recommendation in ${plName}`,
       })
       if (res?.filename) {
         state.value = 'added'

@@ -4043,8 +4043,18 @@ def _song_for_download(url: str) -> dict[str, Any]:
 _download_locks: dict[str, asyncio.Lock] = {}
 
 
+def _clean_origin(value: Any) -> str:
+    """Normalize a short queue-origin label (e.g. 'Requested from Search')."""
+
+    text = ' '.join(str(value or '').split())
+    return text[:120]
+
+
 def _register_job(
-    song: dict[str, Any], status: str = 'queued', user_id: int = 0
+    song: dict[str, Any],
+    status: str = 'queued',
+    user_id: int = 0,
+    origin: str = '',
 ) -> str:
     """Register a queue job, joining the running one when there is one.
 
@@ -4055,6 +4065,9 @@ def _register_job(
     """
 
     song_id = str(song.get('song_id') or song.get('url') or id(song))
+    resolved_origin = _clean_origin(
+        origin or song.get('downtify_origin') or song.get('origin')
+    )
     job = state.download_jobs.get(song_id)
     if job is None:
         job = {
@@ -4063,6 +4076,7 @@ def _register_job(
             'progress': 0,
             'message': '',
             'provider': '',
+            'origin': resolved_origin,
             'filename': None,
             'user_ids': set(),
         }
@@ -4073,8 +4087,11 @@ def _register_job(
             progress=0,
             message='',
             provider='',
+            origin=resolved_origin or job.get('origin', ''),
             filename=None,
         )
+    elif resolved_origin and not job.get('origin'):
+        job['origin'] = resolved_origin
     if user_id:
         users = job.setdefault('user_ids', set())
         if isinstance(users, set):
@@ -4281,6 +4298,7 @@ async def _run_download_locked(
                             'song': song,
                             'progress': 100,
                             'message': skip_message,
+                            'origin': job.get('origin', ''),
                             'status': 'done',
                             'filename': existing,
                         },
@@ -4295,6 +4313,7 @@ async def _run_download_locked(
                     'song': song,
                     'progress': 0,
                     'message': '',
+                    'origin': job.get('origin', ''),
                     'status': 'downloading',
                 },
             )
@@ -4317,6 +4336,7 @@ async def _run_download_locked(
                             'message': message,
                             'provider': provider
                             or (j or {}).get('provider', ''),
+                            'origin': (j or {}).get('origin', ''),
                             'status': 'downloading',
                         },
                     ),
@@ -4357,6 +4377,7 @@ async def _run_download_locked(
                     'song': song,
                     'progress': 100,
                     'message': 'Done',
+                    'origin': job.get('origin', ''),
                     'status': 'done',
                     'filename': filename,
                 },
@@ -4379,6 +4400,7 @@ async def _run_download_locked(
                 'song': song,
                 'progress': 0,
                 'message': message,
+                'origin': job.get('origin', ''),
                 'status': 'error',
             },
         )
@@ -4484,7 +4506,26 @@ async def download_endpoint(
         pl_ctx.get('playlist_name'),
     )
     user_id = request_user_id(request)
-    song_id = _register_job(song, status='downloading', user_id=user_id)
+    hint_origin = (
+        client_hints.get('downtify_origin') or client_hints.get('origin')
+        if isinstance(client_hints, dict)
+        else ''
+    )
+    default_origin = (
+        f'Playlist: {pl_ctx["playlist_name"]}'
+        if pl_ctx.get('playlist_name')
+        else (
+            'Requested from Search'
+            if isinstance(client_hints, dict)
+            else 'Requested from Link'
+        )
+    )
+    song_id = _register_job(
+        song,
+        status='downloading',
+        user_id=user_id,
+        origin=_clean_origin(hint_origin) or default_origin,
+    )
     await log_activity(
         request, 'download', song_label(song) or url[:200], {'url': url[:500]}
     )
@@ -5584,13 +5625,28 @@ async def _submit_playlist_batch(
     playlist_name: Optional[str] = None,
     cover_url: Optional[str] = None,
     user_id: int = 0,
+    origin: str = '',
 ) -> dict[str, Any]:
+    batch_origin = _clean_origin(origin)
+    if not batch_origin:
+        if playlist_name:
+            batch_origin = f'Playlist: {playlist_name}'
+        elif playlist_url:
+            batch_origin = 'Requested from Link'
+        else:
+            batch_origin = 'Requested from Search'
     valid_songs: list[dict[str, Any]] = []
     job_ids: list[str] = []
     for song in songs:
         if not isinstance(song, dict):
             continue
-        song_id = _register_job(song, status='queued', user_id=user_id)
+        song_origin = (
+            _clean_origin(song.get('downtify_origin') or song.get('origin'))
+            or batch_origin
+        )
+        song_id = _register_job(
+            song, status='queued', user_id=user_id, origin=song_origin
+        )
         valid_songs.append(song)
         job_ids.append(song_id)
 
@@ -5686,6 +5742,7 @@ async def download_batch_endpoint(request: Request) -> dict[str, Any]:
         playlist_name=playlist_name,
         cover_url=cover_url,
         user_id=request_user_id(request),
+        origin=str(payload.get('origin') or ''),
     )
 
 
@@ -5749,8 +5806,11 @@ async def download_csv_endpoint(request: Request) -> dict[str, Any]:
 
     user_id = request_user_id(request)
     job_ids: list[str] = []
+    csv_origin = f'CSV Import ({playlist_name})'
     for song in songs:
-        song_id = _register_job(song, status='queued', user_id=user_id)
+        song_id = _register_job(
+            song, status='queued', user_id=user_id, origin=csv_origin
+        )
         job_ids.append(song_id)
 
     # Same single reload as _submit_playlist_batch. The rows are already
@@ -5843,7 +5903,13 @@ async def download_album_endpoint(
         song_id = str(song.get('song_id') or '')
         if not song_id:
             return '', None
-        job_id = _register_job(song, status='downloading', user_id=user_id)
+        album_label = str(song.get('album_name') or '').strip()
+        album_origin = (
+            f'Album: {album_label}' if album_label else 'Requested from Album'
+        )
+        job_id = _register_job(
+            song, status='downloading', user_id=user_id, origin=album_origin
+        )
         try:
             filename = await _run_download(
                 song, job_id, delay_seconds=delay_seconds, user_id=user_id
@@ -6153,7 +6219,9 @@ async def replace_track_audio(request: Request) -> dict[str, Any]:
         # replaces again instead of downloading a new track.
         'replace': {'file': file, 'video_id': video_id},
     }
-    job_id = _register_job(song, status='downloading')
+    job_id = _register_job(
+        song, status='downloading', origin='Audio Replacement'
+    )
     _replacing.add(file)
     await log_activity(
         request,
@@ -6188,6 +6256,7 @@ async def _run_replacement(
                 'progress': pct,
                 'message': message,
                 'provider': provider or '',
+                'origin': job.get('origin', ''),
                 'status': 'downloading',
             }),
             loop,
@@ -6203,6 +6272,7 @@ async def _run_replacement(
             'song': song,
             'progress': 0,
             'message': 'Replacing audio',
+            'origin': job.get('origin', ''),
             'status': 'downloading',
         })
         async with sem if sem is not None else contextlib.nullcontext():
@@ -6227,6 +6297,7 @@ async def _run_replacement(
             'song': song,
             'progress': 0,
             'message': message,
+            'origin': job.get('origin', ''),
             'status': 'error',
         })
         return
@@ -6237,6 +6308,7 @@ async def _run_replacement(
         'song': song,
         'progress': 100,
         'message': 'Replaced',
+        'origin': job.get('origin', ''),
         'status': 'done',
         'filename': file,
     })
@@ -6353,6 +6425,71 @@ def broadcast_upgrade_progress(status: dict[str, Any]) -> None:
         }),
         loop,
     )
+
+
+def report_upgrade_queue_job(event: dict[str, Any]) -> None:
+    """Mirror a Library Upgrade audio download into the live queue."""
+
+    song = event.get('song')
+    if not isinstance(song, dict):
+        return
+    status = str(event.get('status') or 'downloading')
+    origin = _clean_origin(event.get('origin') or 'Upgrade from Library')
+    song_id = _register_job(song, status=status, origin=origin)
+    job = state.download_jobs.get(song_id)
+    if job is not None:
+        job.update(
+            status=status,
+            progress=float(event.get('progress') or 0),
+            message=str(event.get('message') or ''),
+            provider=str(event.get('provider') or ''),
+            origin=origin,
+            filename=event.get('filename'),
+        )
+    loop = state.loop
+    if loop is None:
+        return
+    frame: dict[str, Any] = {
+        'song': song,
+        'progress': float(event.get('progress') or 0),
+        'message': str(event.get('message') or ''),
+        'provider': str(event.get('provider') or ''),
+        'origin': origin,
+        'status': status,
+    }
+    if event.get('filename'):
+        frame['filename'] = event['filename']
+    asyncio.run_coroutine_threadsafe(
+        state.connections.broadcast(frame), loop
+    )
+
+
+async def broadcast_monitor_event(payload: dict[str, Any]) -> None:
+    """Mirror monitor progress frames into the queue and broadcast them."""
+
+    song = payload.get('song')
+    if isinstance(song, dict):
+        status = str(payload.get('status') or 'downloading')
+        origin = _clean_origin(
+            payload.get('origin')
+            or (
+                f'Monitored from {payload["playlist_name"]}'
+                if payload.get('playlist_name')
+                else ''
+            )
+        )
+        song_id = _register_job(song, status=status, origin=origin)
+        job = state.download_jobs.get(song_id)
+        if job is not None:
+            job.update(
+                status=status,
+                progress=float(payload.get('progress') or 0),
+                message=str(payload.get('message') or ''),
+                provider=str(payload.get('provider') or ''),
+                origin=origin or job.get('origin', ''),
+                filename=payload.get('filename') or job.get('filename'),
+            )
+    await state.connections.broadcast(payload)
 
 
 def on_track_upgraded(
@@ -8272,6 +8409,7 @@ async def download_missing_playlist_tracks_endpoint(
         generate_m3u=generate_m3u,
         batch_id=batch_id,
         user_id=request_user_id(request),
+        origin=f'Playlist: {playlist_name}',
     )
     result['missing_count'] = len(missing)
     result['playlist_name'] = playlist_name
@@ -8313,6 +8451,7 @@ def get_queue(request: Request) -> list[dict[str, Any]]:
             row['position'] = position
         else:
             row['position'] = None
+        row['origin'] = _clean_origin(job.get('origin'))
         row['user_ids'] = sorted(_job_users(job))
         rows.append(row)
     return rows
@@ -10388,7 +10527,7 @@ async def manual_check_playlist(
                 playlist,
                 db,
                 state.downloader,
-                state.connections.broadcast,
+                broadcast_monitor_event,
                 loop,
                 # Was omitted before, which silently ignored the
                 # delay-between-downloads setting on a manual check.

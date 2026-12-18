@@ -103,6 +103,9 @@ object CatalogJson {
             progress = (obj.number("progress") ?: 0.0).toFloat().coerceIn(0f, PERCENT),
             message = obj.string("message"),
             position = obj.number("position")?.toInt()?.takeIf { it > 0 },
+            origin = obj.string("origin").ifBlank {
+                obj.string("playlist_name").takeIf { it.isNotBlank() }?.let { "Monitored from $it" }.orEmpty()
+            },
         )
     }
 
@@ -134,9 +137,14 @@ object CatalogJson {
     }.toString()
 
     /** `POST /api/download/batch`: the songs as the server sent them. */
-    fun batch(songs: List<RemoteSong>, playlistUrl: String?): JsonObject = buildJsonObject {
+    fun batch(
+        songs: List<RemoteSong>,
+        playlistUrl: String?,
+        origin: String = "",
+    ): JsonObject = buildJsonObject {
         put("songs", JsonArray(songs.map { NetworkJson.parseToJsonElement(it.raw) }))
         if (playlistUrl != null) put("playlist_url", playlistUrl)
+        if (origin.isNotBlank()) put("origin", origin)
         // A search result or an album isn't a playlist: no M3U for it.
         put("generate_m3u", playlistUrl != null)
     }

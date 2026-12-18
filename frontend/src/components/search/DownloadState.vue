@@ -70,6 +70,6 @@ const state = computed(() => songDownloadState(item.value, inLibrary.value))
 
 function download() {
   if (state.value === 'failed') dm.retry(props.song)
-  else dm.queue(props.song)
+  else dm.queue(props.song, true, 'Requested from Search')
 }
 </script>

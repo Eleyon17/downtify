@@ -285,7 +285,7 @@ function downloadCurrent() {
   if (!song || downloadBusy.value) return
   if (downloadJob.value?.state === 'failed') dm.retry(song)
   else {
-    dm.queue(song)
+    dm.queue(song, true, 'Requested from Now Playing')
     ui.toast(t('toast.queuedTracks', { count: 1, name: song.name }), {
       kind: 'success',
     })

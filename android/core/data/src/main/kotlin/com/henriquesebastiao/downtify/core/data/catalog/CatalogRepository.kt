@@ -78,10 +78,14 @@ class CatalogRepository @Inject constructor(
     }
 
     /** Queues [songs] on the server; a [playlistUrl] keeps them together as that playlist. */
-    suspend fun download(songs: List<RemoteSong>, playlistUrl: String? = null): ServerResult<Unit> {
+    suspend fun download(
+        songs: List<RemoteSong>,
+        playlistUrl: String? = null,
+        origin: String = "",
+    ): ServerResult<Unit> {
         if (songs.isEmpty()) return ServerResult.Ok(Unit)
         val result = call { api ->
-            val response = api.downloadBatch(CatalogJson.batch(songs, playlistUrl))
+            val response = api.downloadBatch(CatalogJson.batch(songs, playlistUrl, origin))
             if (!response.isSuccessful) throw HttpException(response)
         }
         if (result is ServerResult.Ok) queue.refresh()
@@ -89,11 +93,14 @@ class CatalogRepository @Inject constructor(
     }
 
     /** Resolves [album]'s tracks and queues them all. */
-    suspend fun downloadAlbum(album: RemoteAlbum): ServerResult<Unit> = when (val resolved = resolve(album.url)) {
+    suspend fun downloadAlbum(
+        album: RemoteAlbum,
+        origin: String = "Requested from Search",
+    ): ServerResult<Unit> = when (val resolved = resolve(album.url)) {
         is ServerResult.Ok -> {
             val tracks = resolved.value.tracks
             requested.update { it + (album.id to tracks.map { t -> t.id }) }
-            download(tracks)
+            download(tracks, origin = origin)
         }
 
         is ServerResult.Failed -> ServerResult.Failed(resolved.status)

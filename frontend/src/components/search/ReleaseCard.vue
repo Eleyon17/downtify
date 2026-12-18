@@ -95,7 +95,7 @@ const subtitle = computed(() => {
 async function download() {
   queued.value = true
   try {
-    const count = await dm.fromURL(props.release.url)
+    const count = await dm.fromURL(props.release.url, 'Requested from Search')
     ui.toast(t('toast.queuedTracks', { count, name: props.release.name }), {
       kind: 'success',
     })

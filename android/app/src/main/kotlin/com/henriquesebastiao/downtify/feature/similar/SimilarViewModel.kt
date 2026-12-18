@@ -315,7 +315,7 @@ class SimilarViewModel @Inject constructor(
 
     fun download(song: RemoteSong) {
         viewModelScope.launch {
-            val message = when (catalog.download(listOf(song))) {
+            val message = when (catalog.download(listOf(song), origin = "Requested from Similar")) {
                 is ServerResult.Ok -> SimilarMessage.Queued(song.title)
                 ServerResult.Unreachable -> SimilarMessage.Unreachable
                 is ServerResult.Failed -> SimilarMessage.RequestFailed

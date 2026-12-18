@@ -143,10 +143,12 @@ export function useTopSongs(artist) {
         ...song,
         downtify_track_order: artist.value.songs.indexOf(song),
       }))
-      const count = await dm.fromSongs(
-        ranked,
-        topSongsBatchOptions(artist.value, createPlaylist.value)
-      )
+      const count = await dm.fromSongs(ranked, {
+        ...topSongsBatchOptions(artist.value, createPlaylist.value),
+        origin: artist.value?.name
+          ? `Top Songs: ${artist.value.name}`
+          : 'Requested from Top Songs',
+      })
       selected.value = new Set()
       ui.toast(t('toast.queuedTracks', { count, name: artist.value.name }), {
         kind: 'success',

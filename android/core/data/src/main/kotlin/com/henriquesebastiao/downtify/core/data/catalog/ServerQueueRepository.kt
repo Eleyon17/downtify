@@ -49,10 +49,12 @@ class ServerQueueRepository @Inject constructor(private val sessions: SessionSto
             state.update { jobs ->
                 known = event.job.songId in jobs
                 // Keep the queue row's details; the message carries status and progress.
-                val merged = jobs[event.job.songId]?.copy(
+                val existing = jobs[event.job.songId]
+                val merged = existing?.copy(
                     status = event.job.status,
                     progress = event.job.progress,
                     message = event.job.message,
+                    origin = event.job.origin.ifBlank { existing.origin },
                 ) ?: event.job
                 jobs + (event.job.songId to merged)
             }

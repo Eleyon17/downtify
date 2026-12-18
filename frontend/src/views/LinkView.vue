@@ -454,8 +454,13 @@ async function download(songs) {
       ...song,
       downtify_track_order: details.value.tracks.indexOf(song),
     }))
+    const origin =
+      isPlaylist && details.value.name
+        ? `Playlist: ${details.value.name}`
+        : 'Requested from Link'
     const count = await dm.fromSongs(withOrder, {
       playlistUrl: isPlaylist ? url.value : '',
+      origin,
     })
     selected.value = new Set()
     ui.toast(t('toast.queuedTracks', { count, name: details.value.name }), {

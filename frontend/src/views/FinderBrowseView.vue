@@ -1060,7 +1060,9 @@ async function downloadAlbum() {
   if (!a?.tracks?.length) return
   downloadingAlbum.value = true
   try {
-    const count = await dm.fromSongs(a.tracks)
+    const count = await dm.fromSongs(a.tracks, {
+      origin: a.name ? `Finder: ${a.name}` : 'Requested from Finder',
+    })
     ui.toast(t('toast.queuedTracks', { count, name: a.name }), {
       kind: 'success',
       action: {

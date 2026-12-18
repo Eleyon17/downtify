@@ -142,6 +142,8 @@ data class ServerJob(
     val message: String,
     /** 1-based place among the waiting jobs, null once finished or when the server didn't send one. */
     val position: Int? = null,
+    /** Short human-readable reason and source (e.g. "Requested from Search"). */
+    val origin: String = "",
 )
 
 /** "The server is downloading 13 songs · Harbor Nights · 4 of 9", from the queue. */

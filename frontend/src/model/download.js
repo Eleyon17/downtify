@@ -38,6 +38,7 @@ class DownloadItem {
     this.progress = 0
     this.message = ''
     this.provider = ''
+    this.origin = String(song?.downtify_origin || song?.origin || '')
     this.web_download_url = null
     this.filename = null
     // 1-based place among the waiting jobs (`GET /api/queue`), or null.
@@ -118,12 +119,20 @@ class DownloadItem {
       this.provider = message.provider
       changed = true
     }
+    const nextOrigin =
+      message.origin ||
+      (message.playlist_name ? `Monitored from ${message.playlist_name}` : '')
+    if (nextOrigin && nextOrigin !== this.origin) {
+      this.origin = nextOrigin
+      changed = true
+    }
     if (changed) touchQueue()
   }
 }
 
 function applyServerJob(item, job) {
   if (job.provider) item.provider = job.provider
+  if (job.origin) item.origin = job.origin
   item.message = job.message || ''
   item.progress = job.progress || 0
   item.position = job.position ?? null
@@ -277,12 +286,19 @@ export function useDownloadManager() {
    */
   async function fromSongs(
     list,
-    { playlistUrl = '', playlistName = '', coverUrl = '', m3u } = {}
+    {
+      playlistUrl = '',
+      playlistName = '',
+      coverUrl = '',
+      m3u,
+      origin = '',
+    } = {}
   ) {
     const hints = playlistUrl ? { downtify_playlist_url: playlistUrl } : {}
     const songs = list.map((song, i) => ({
       ...song,
       ...hints,
+      ...(origin && !song.downtify_origin ? { downtify_origin: origin } : {}),
       downtify_track_order: song.downtify_track_order ?? i,
     }))
     queueNotifyPaused = true
@@ -299,13 +315,14 @@ export function useDownloadManager() {
       playlist_name: playlistName,
       cover_url: coverUrl,
       generate_m3u: m3u ?? generateM3u(),
+      ...(origin ? { origin } : {}),
     })
     await syncQueueFromServer().catch(() => {})
     return songs.length
   }
 
   /** Resolve a link and queue everything it points at. */
-  async function fromURL(url) {
+  async function fromURL(url, origin = '') {
     loading.value = true
     try {
       const res = await API.open(url)
@@ -313,9 +330,10 @@ export function useDownloadManager() {
       if (Array.isArray(data)) {
         return await fromSongs(data, {
           playlistUrl: isPlaylistLink(url) ? url : '',
+          origin,
         })
       }
-      queue(data)
+      queue(data, true, origin)
       return 1
     } finally {
       loading.value = false
@@ -347,25 +365,35 @@ export function useDownloadManager() {
     }
   }
 
-  async function download(song) {
-    const item = findItem(song) || appendSong(song)
+  async function download(song, origin = '') {
+    const tagged =
+      origin && song && typeof song === 'object' && !song.downtify_origin
+        ? { ...song, downtify_origin: origin }
+        : song
+    const item = findItem(tagged) || appendSong(tagged)
+    if (origin && !item.origin) item.origin = origin
     item.setDownloading()
     try {
-      const res = await API.download(song)
+      const res = await API.download(tagged)
       item.setFile(res.data)
       item.setDownloaded()
-      return { song, filename: res.data }
+      return { song: tagged, filename: res.data }
     } catch (err) {
       item.message = err?.response?.data?.detail || item.message
       item.setError()
-      return { song, filename: null }
+      return { song: tagged, filename: null }
     }
   }
 
-  function queue(song, beginDownload = true) {
-    upsertSong(song)
-    if (beginDownload) return download(song)
-    return Promise.resolve({ song, filename: null })
+  function queue(song, beginDownload = true, origin = '') {
+    const tagged =
+      origin && song && typeof song === 'object' && !song.downtify_origin
+        ? { ...song, downtify_origin: origin }
+        : song
+    const item = upsertSong(tagged)
+    if (origin && !item.origin) item.origin = origin
+    if (beginDownload) return download(tagged)
+    return Promise.resolve({ song: tagged, filename: null })
   }
 
   // A job that replaced a library file's audio (song.replace) is retried

@@ -162,7 +162,7 @@ async function resolveAndDownload() {
       return
     }
     resolved.value = first
-    dm.queue(first)
+    dm.queue(first, true, 'Requested from Similar')
   } catch (err) {
     ui.toast(err?.response?.data?.detail || t('similar.resolveFailed'), {
       kind: 'error',

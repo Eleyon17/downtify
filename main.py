@@ -374,6 +374,7 @@ def _open_library_stores(monitor_db_path: Path) -> None:
             on_track_path_changed=api.on_track_path_changed,
             on_track_upgraded=api.on_track_upgraded,
             on_run_finished=api.on_upgrade_run_finished,
+            on_download_job=api.report_upgrade_queue_job,
         ),
     )
     api.state.external_sync = ExternalSyncJob(
@@ -500,7 +501,7 @@ def build_app() -> FastAPI:
             monitor_loop(
                 db=api.state.monitor_db,
                 get_downloader=lambda: api.state.downloader,
-                broadcast=api.state.connections.broadcast,
+                broadcast=api.broadcast_monitor_event,
                 loop=loop,
                 settings=api.state.settings,
                 get_library=api.library_stores,
