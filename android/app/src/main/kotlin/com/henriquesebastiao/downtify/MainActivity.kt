@@ -112,10 +112,11 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent?.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
-            val query = intent.getStringExtra(SearchManager.QUERY)?.trim()?.takeIf { it.isNotEmpty() } ?: return
+            val query = intent.getStringExtra(SearchManager.QUERY)?.trim().orEmpty()
+            val extras = intent.extras?.let(::Bundle)
             lifecycleScope.launch {
                 try {
-                    player.playLibrarySearch(query)
+                    player.playLibrarySearch(query, extras)
                 } catch (error: CancellationException) {
                     throw error
                 } catch (_: Exception) {

@@ -1,8 +1,12 @@
 package com.henriquesebastiao.downtify.core.player
 
+import android.app.SearchManager
+import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
+import androidx.annotation.DrawableRes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -66,6 +70,7 @@ internal open class CarBrowser(
                 }
                 association?.artworkOwner to next
             }.debounce(250).collect { (association, next) ->
+                if (initialOwner == null && association != null) initialOwner = association
                 val (previousOwner, previous) = indexed.value
                 warmups.values.forEach(Job::cancel)
                 warmups.clear()
@@ -75,7 +80,7 @@ internal open class CarBrowser(
                         if (previousOwner != association || previous == null ||
                             previous.children(parent) != next?.children(parent)
                         ) {
-                            session.notifyChildrenChanged(browser, parent, childCount(parent), null)
+                            session.notifyChildrenChanged(browser, parent, childCount(parent, browser), null)
                         }
                     }
                 }
@@ -84,36 +89,95 @@ internal open class CarBrowser(
     }
 
     private fun current(): CarLibrary? = indexed.value.let { (owner, index) ->
-        index.takeIf { owner != null && owner == initialOwner && owner == sessions.current?.artworkOwner }
+        val active = sessions.current?.artworkOwner ?: return@let null
+        if (initialOwner == null) initialOwner = active
+        index.takeIf { owner != null && owner == initialOwner && owner == active }
     }
 
-    private fun childCount(parent: String): Int = if (parent == CarLibrary.ROOT || parent == COLLECTIONS) {
-        4
-    } else if (parent == LIBRARY) {
-        3
-    } else {
-        current()?.children(parent)?.size ?: 0
+    private fun childCount(parent: String, browser: MediaSession.ControllerInfo? = null): Int = when (parent) {
+        CarLibrary.ROOT -> if (browser != null && browser in compactRoots) 1 else roots().size
+        COLLECTIONS -> roots().size
+        LIBRARY -> libraryRoots().size
+        else -> current()?.children(parent)?.size ?: 0
     }
 
     private fun root(): MediaItem = folder(CarLibrary.ROOT, context.getString(R.string.car_library))
 
     private fun roots(): List<MediaItem> = listOf(
-        folder(CarLibrary.TRACKS, context.getString(R.string.car_tracks)),
-        folder(CarLibrary.PLAYLISTS, context.getString(R.string.car_playlists)),
-        folder(CarLibrary.ALBUMS, context.getString(R.string.car_albums)),
-        folder(CarLibrary.FAVORITES, context.getString(R.string.car_favorites)),
+        folder(
+            CarLibrary.PLAYLISTS,
+            context.getString(R.string.car_playlists),
+            MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS,
+            R.drawable.ic_car_playlists,
+        ),
+        folder(
+            CarLibrary.ARTISTS,
+            context.getString(R.string.car_artists),
+            MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS,
+            R.drawable.ic_car_artists,
+        ),
+        folder(
+            CarLibrary.TRACKS,
+            context.getString(R.string.car_tracks),
+            MediaMetadata.MEDIA_TYPE_FOLDER_TITLES,
+            R.drawable.ic_car_songs,
+        ),
+        folder(
+            CarLibrary.ALBUMS,
+            context.getString(R.string.car_albums),
+            MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS,
+            R.drawable.ic_car_albums,
+        ),
+        folder(
+            CarLibrary.FAVORITES,
+            context.getString(R.string.car_favorites),
+            MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
+            R.drawable.ic_car_favorites,
+        ),
     )
 
     private fun libraryRoots(): List<MediaItem> = listOf(
-        folder(CarLibrary.ARTISTS, context.getString(R.string.car_artists)),
-        folder(CarLibrary.ALBUMS, context.getString(R.string.car_albums)),
-        folder(CarLibrary.TRACKS, context.getString(R.string.car_tracks)),
+        folder(
+            CarLibrary.ARTISTS,
+            context.getString(R.string.car_artists),
+            MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS,
+            R.drawable.ic_car_artists,
+        ),
+        folder(
+            CarLibrary.ALBUMS,
+            context.getString(R.string.car_albums),
+            MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS,
+            R.drawable.ic_car_albums,
+        ),
+        folder(
+            CarLibrary.TRACKS,
+            context.getString(R.string.car_tracks),
+            MediaMetadata.MEDIA_TYPE_FOLDER_TITLES,
+            R.drawable.ic_car_songs,
+        ),
     )
 
-    private fun folder(id: String, title: String): MediaItem = MediaItem.Builder().setMediaId(id)
+    private fun resourceUri(@DrawableRes resId: Int): Uri = Uri.Builder()
+        .scheme(ContentResolver.SCHEME_ANDROID_RESOURCE)
+        .authority(context.resources.getResourcePackageName(resId))
+        .appendPath(context.resources.getResourceTypeName(resId))
+        .appendPath(context.resources.getResourceEntryName(resId))
+        .build()
+
+    private fun folder(
+        id: String,
+        title: String,
+        mediaType: Int = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
+        @DrawableRes iconRes: Int? = null,
+    ): MediaItem = MediaItem.Builder().setMediaId(id)
         .setMediaMetadata(
-            MediaMetadata.Builder().setTitle(title).setIsBrowsable(true).setIsPlayable(false)
-                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED).build(),
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setIsBrowsable(true)
+                .setIsPlayable(false)
+                .setMediaType(mediaType)
+                .apply { iconRes?.let { setArtworkUri(resourceUri(it)) } }
+                .build(),
         ).build()
 
     override fun onGetLibraryRoot(
@@ -122,11 +186,14 @@ internal open class CarBrowser(
         params: LibraryParams?,
     ): ListenableFuture<LibraryResult<MediaItem>> {
         // Legacy onGetRoot must never wait for Keystore, persistence or networking.
-        val limit = params?.extras?.getInt(MediaConstants.EXTRAS_KEY_ROOT_CHILDREN_LIMIT, 4) ?: 4
+        val limit = params?.extras?.getInt(MediaConstants.EXTRAS_KEY_ROOT_CHILDREN_LIMIT, roots().size) ?: roots().size
         if (limit in 1..3) compactRoots.add(browser) else compactRoots.remove(browser)
         val extras = Bundle(params?.extras ?: Bundle.EMPTY).apply {
-            putBoolean("android.media.browse.SEARCH_SUPPORTED", true)
-            putBoolean("androidx.media.MediaBrowserCompat.EXTRA_MEDIA_SEARCH_SUPPORTED", true)
+            putBoolean(EXTRA_SEARCH_SUPPORTED, true)
+            putBoolean(EXTRA_COMPAT_SEARCH_SUPPORTED, true)
+            putBoolean(EXTRA_CONTENT_STYLE_SUPPORTED, true)
+            putInt(EXTRA_CONTENT_STYLE_BROWSABLE, CONTENT_STYLE_LIST_ITEM)
+            putInt(EXTRA_CONTENT_STYLE_PLAYABLE, CONTENT_STYLE_LIST_ITEM)
         }
         return Futures.immediateFuture(
             LibraryResult.ofItem(root(), LibraryParams.Builder().setExtras(extras).build()),
@@ -144,12 +211,8 @@ internal open class CarBrowser(
         withContext(Dispatchers.IO) { sessions.ensureLoaded() }
         if (sessions.current == null) return@future LibraryResult.ofError(authenticationError())
         if (page < 0 || pageSize <= 0) return@future LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
-        if (parentId ==
-            CarLibrary.ROOT
-        ) {
-            val items = if (browser in
-                compactRoots
-            ) {
+        if (parentId == CarLibrary.ROOT) {
+            val items = if (browser in compactRoots) {
                 listOf(folder(COLLECTIONS, context.getString(R.string.car_library)))
             } else {
                 roots()
@@ -181,9 +244,7 @@ internal open class CarBrowser(
         withContext(Dispatchers.IO) { sessions.ensureLoaded() }
         if (sessions.current == null) return@future LibraryResult.ofError(authenticationError())
         if (mediaId == CarLibrary.ROOT) return@future LibraryResult.ofItem(root(), null)
-        if (mediaId ==
-            LIBRARY
-        ) {
+        if (mediaId == LIBRARY) {
             return@future LibraryResult.ofItem(folder(LIBRARY, context.getString(R.string.car_library)), null)
         }
         libraryRoots().firstOrNull { it.mediaId == mediaId }?.let { return@future LibraryResult.ofItem(it, null) }
@@ -266,7 +327,11 @@ internal open class CarBrowser(
         val catalog = awaitIndex() ?: return@future LibraryResult.ofError(loadingError())
         val expectedOwner = sessions.current?.artworkOwner
         val results = withContext(Dispatchers.Default) { catalog.search(query).take(CarLibrary.MAX_CHILDREN) }
-        val items = withContext(Dispatchers.Default) { CarLibrary.page(results, page, pageSize).map { item(it) } }
+        val items = withContext(Dispatchers.Default) {
+            CarLibrary.page(results, page, pageSize).map { entry ->
+                item(entry, groupTitle = searchGroupTitle(entry))
+            }
+        }
         if (sessions.current?.artworkOwner != expectedOwner) return@future LibraryResult.ofError(authenticationError())
         LibraryResult.ofItemList(items, params)
     }
@@ -296,22 +361,25 @@ internal open class CarBrowser(
         val playback = if (selected.mediaId.isNotEmpty()) {
             catalog.playback(selected.mediaId)
         } else {
+            val reqExtras = selected.requestMetadata.extras
+            val focus = reqExtras?.getString(MediaStore.EXTRA_MEDIA_FOCUS)
+            val extraTitle = reqExtras?.getString(MediaStore.EXTRA_MEDIA_TITLE)
+            val extraArtist = reqExtras?.getString(MediaStore.EXTRA_MEDIA_ARTIST)
+            val extraAlbum = reqExtras?.getString(MediaStore.EXTRA_MEDIA_ALBUM)
+            val extraPlaylist = reqExtras?.getString(MediaStore.EXTRA_MEDIA_PLAYLIST)
             val query = selected.requestMetadata.searchQuery
-                ?: selected.requestMetadata.extras?.getString("android.intent.extra.focus")
-                ?: selected.requestMetadata.extras?.getString("query")
-                ?: selected.requestMetadata.extras?.getString("android.provider.MediaStore.extra.TITLE")
+                ?: reqExtras?.getString(SearchManager.QUERY)
+                ?: reqExtras?.getString("query")
                 ?: ""
-            val results = withContext(Dispatchers.Default) { catalog.search(query) }
-            val singleExact = results.firstOrNull { it.title.equals(query.trim(), ignoreCase = true) }
-            val singleTrack = results.filter { it.track != null }.singleOrNull()
-            if (singleExact != null) {
-                catalog.playback(singleExact.id)
-            } else if (results.size == 1) {
-                catalog.playback(results.single().id)
-            } else if (singleTrack != null) {
-                catalog.playback(singleTrack.id)
-            } else {
-                null
+            withContext(Dispatchers.Default) {
+                catalog.resolveVoice(
+                    query = query,
+                    focus = focus,
+                    extraTitle = extraTitle,
+                    extraArtist = extraArtist,
+                    extraAlbum = extraAlbum,
+                    extraPlaylist = extraPlaylist,
+                )
             }
         } ?: throw IllegalArgumentException(context.getString(R.string.car_choose_result))
         require(sessions.current?.artworkOwner == expectedOwner) { context.getString(R.string.car_pair) }
@@ -343,15 +411,25 @@ internal open class CarBrowser(
         }
     }
 
-    private suspend fun item(entry: CarLibrary.Entry): MediaItem {
+    private fun searchGroupTitle(entry: CarLibrary.Entry): String = when {
+        entry.track != null -> context.getString(R.string.car_tracks)
+        entry.id.startsWith("auto:artist:") -> context.getString(R.string.car_artists)
+        entry.id.startsWith("auto:album:") -> context.getString(R.string.car_albums)
+        entry.id.startsWith("auto:playlist:") -> context.getString(R.string.car_playlists)
+        else -> context.getString(R.string.car_library)
+    }
+
+    private suspend fun item(entry: CarLibrary.Entry, groupTitle: String? = null): MediaItem {
         val base = sessions.current?.baseUrl
         val cover = entry.coverTrackId?.takeIf { base != null }?.let {
             artwork.cached(it, Uri.parse(ServerUrls.cover(checkNotNull(base), it, ServerUrls.COVER_LARGE)))
         }
         val mediaType = when {
             entry.track != null -> MediaMetadata.MEDIA_TYPE_MUSIC
+            entry.id.startsWith("auto:artist:") -> MediaMetadata.MEDIA_TYPE_ARTIST
             entry.id.startsWith("auto:album:") -> MediaMetadata.MEDIA_TYPE_ALBUM
             entry.id.startsWith("auto:playlist:") -> MediaMetadata.MEDIA_TYPE_PLAYLIST
+            entry.id.startsWith("auto:artist_songs:") -> MediaMetadata.MEDIA_TYPE_FOLDER_TITLES
             else -> MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
         }
         val isFolder = entry.track == null
@@ -359,6 +437,11 @@ internal open class CarBrowser(
             entry.track?.let { MediaItems.from(it, base).buildUpon().setMediaId(entry.id).build() }
                 ?: MediaItem.Builder().setMediaId(entry.id).build()
             ).let { media ->
+            val metaExtras = Bundle(media.mediaMetadata.extras ?: Bundle.EMPTY).apply {
+                if (!groupTitle.isNullOrBlank()) {
+                    putString(EXTRA_CONTENT_STYLE_GROUP_TITLE, groupTitle)
+                }
+            }
             media.buildUpon().setMediaMetadata(
                 media.mediaMetadata.buildUpon()
                     .setTitle(entry.title)
@@ -366,7 +449,9 @@ internal open class CarBrowser(
                     .setIsBrowsable(isFolder)
                     .setIsPlayable(!isFolder)
                     .setMediaType(mediaType)
-                    .setArtworkUri(cover).build(),
+                    .setArtworkUri(cover)
+                    .setExtras(metaExtras)
+                    .build(),
             ).build()
         }
     }
@@ -396,5 +481,12 @@ internal open class CarBrowser(
     private companion object {
         const val LIBRARY = "auto:library"
         const val COLLECTIONS = "auto:collections"
+        const val EXTRA_SEARCH_SUPPORTED = "android.media.browse.SEARCH_SUPPORTED"
+        const val EXTRA_COMPAT_SEARCH_SUPPORTED = "androidx.media.MediaBrowserCompat.EXTRA_MEDIA_SEARCH_SUPPORTED"
+        const val EXTRA_CONTENT_STYLE_SUPPORTED = "android.media.browse.CONTENT_STYLE_SUPPORTED"
+        const val EXTRA_CONTENT_STYLE_BROWSABLE = "android.media.browse.CONTENT_STYLE_BROWSABLE_HINT"
+        const val EXTRA_CONTENT_STYLE_PLAYABLE = "android.media.browse.CONTENT_STYLE_PLAYABLE_HINT"
+        const val EXTRA_CONTENT_STYLE_GROUP_TITLE = "android.media.browse.CONTENT_STYLE_GROUP_TITLE_HINT"
+        const val CONTENT_STYLE_LIST_ITEM = 1
     }
 }

@@ -135,6 +135,32 @@ class CarLibraryTest {
         assertEquals(tracks, playback.first)
     }
 
+    @Test fun `long multi-letter library builds A-Z letter folders and preserves full queue order`() {
+        val prefixes = listOf("1979", "Alpha", "Beta", "Delta", "Echo", "Omega", "Zeta")
+        val tracks = (0 until 42).map { i ->
+            val p = prefixes[i % prefixes.size]
+            track("id$i", "$p %02d".format(i), "Artist", "Album")
+        }
+        val index = CarLibrary(LibrarySnapshot(tracks), emptyList(), emptyList(), emptySet())
+        val buckets = index.children(CarLibrary.TRACKS)!!
+        assertEquals(listOf("#", "A", "B", "D", "E", "O", "Z"), buckets.map { it.title })
+        val leafRows = buckets.flatMap { index.children(it.id)!! }
+        assertEquals(42, leafRows.size)
+        val playback = index.playback(leafRows[25].id)!!
+        assertEquals(42, playback.first.size)
+        assertEquals(25, playback.second)
+    }
+
+    @Test fun `search finds artists and voice resolver handles natural song by artist queries`() {
+        val index = catalog()
+        val artistMatches = index.search("Angèle")
+        assertTrue(artistMatches.any { it.id.startsWith("auto:artist:") })
+        val artistEntry = artistMatches.first { it.id.startsWith("auto:artist:") }
+        assertEquals(listOf(first), index.playback(artistEntry.id)!!.first)
+        val byQuery = index.resolveVoice("Été by Angèle")!!
+        assertEquals(first, byQuery.first[byQuery.second])
+    }
+
     private fun track(id: String, title: String, artist: String, album: String) = Track(
         id = id, file = "$id.flac", title = title, artist = artist, artists = listOf(artist), album = album,
         albumArtist = artist, albumId = album, artistId = artist, trackNumber = 1, year = "2026", duration = 120.0,

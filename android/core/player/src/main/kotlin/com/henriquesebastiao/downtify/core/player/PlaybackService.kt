@@ -387,7 +387,9 @@ class PlaybackService : MediaLibraryService() {
             startPositionMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> = scope.future {
             persistence?.awaitReady()
-            if (own(controller) && mediaItems.none { it.requestMetadata.searchQuery != null }) {
+            if (own(controller) && mediaItems.all { it.mediaId.isNotEmpty() } &&
+                mediaItems.none { it.requestMetadata.searchQuery != null }
+            ) {
                 MediaSession.MediaItemsWithStartPosition(
                     onAddMediaItems(mediaSession, controller, mediaItems).await(),
                     startIndex,

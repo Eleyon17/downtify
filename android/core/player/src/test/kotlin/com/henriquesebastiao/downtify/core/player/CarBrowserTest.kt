@@ -1,6 +1,7 @@
 package com.henriquesebastiao.downtify.core.player
 
 import android.os.Bundle
+import android.provider.MediaStore
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
@@ -87,10 +88,17 @@ class CarBrowserTest {
         val root = browser.onGetLibraryRoot(session, controller, null).get(5, TimeUnit.SECONDS)
         assertEquals(CarLibrary.ROOT, root.value!!.mediaId)
         assertFalse(root.value!!.mediaMetadata.isPlayable!!)
+        val rootChildren = browser.onGetChildren(session, controller, CarLibrary.ROOT, 0, 20, null)
+            .get(5, TimeUnit.SECONDS).value!!
         assertEquals(
-            4,
-            browser.onGetChildren(session, controller, CarLibrary.ROOT, 0, 20, null)
-                .get(5, TimeUnit.SECONDS).value!!.size,
+            listOf(
+                CarLibrary.PLAYLISTS,
+                CarLibrary.ARTISTS,
+                CarLibrary.TRACKS,
+                CarLibrary.ALBUMS,
+                CarLibrary.FAVORITES,
+            ),
+            rootChildren.map { it.mediaId },
         )
     }
 
@@ -107,7 +115,7 @@ class CarBrowserTest {
         assertEquals(1, children.size)
         val categories = browser.onGetChildren(session, controller, children.single().mediaId, 0, 20, null)
             .get(5, TimeUnit.SECONDS).value!!
-        assertEquals(4, categories.size)
+        assertEquals(5, categories.size)
     }
 
     @Test fun `explicit multi item queue preserves its own order and selected index`() {
@@ -200,9 +208,40 @@ class CarBrowserTest {
         assertEquals("a", result.mediaItems[result.startIndex].mediaId)
     }
 
+    @Test fun `voice search resolves exact artist and natural song by artist queries`() {
+        val artistRequest = MediaItem.RequestMetadata.Builder()
+            .setSearchQuery("Artist")
+            .setExtras(
+                Bundle().apply {
+                    putString(MediaStore.EXTRA_MEDIA_FOCUS, MediaStore.Audio.Artists.ENTRY_CONTENT_TYPE)
+                    putString(MediaStore.EXTRA_MEDIA_ARTIST, "Artist")
+                },
+            ).build()
+        val artistResult = browser.onSetMediaItems(
+            session,
+            controller,
+            mutableListOf(MediaItem.Builder().setRequestMetadata(artistRequest).build()),
+            0,
+            C.TIME_UNSET,
+        ).get(5, TimeUnit.SECONDS)
+        assertEquals(2, artistResult.mediaItems.size)
+
+        val songByArtist = MediaItem.RequestMetadata.Builder()
+            .setSearchQuery("Unique needle by Artist")
+            .build()
+        val songResult = browser.onSetMediaItems(
+            session,
+            controller,
+            mutableListOf(MediaItem.Builder().setRequestMetadata(songByArtist).build()),
+            0,
+            C.TIME_UNSET,
+        ).get(5, TimeUnit.SECONDS)
+        assertEquals("a", songResult.mediaItems[songResult.startIndex].mediaId)
+    }
+
     @Test(expected = ExecutionException::class)
     fun `ambiguous voice search does not choose an arbitrary track`() {
-        val request = MediaItem.RequestMetadata.Builder().setSearchQuery("Artist").build()
+        val request = MediaItem.RequestMetadata.Builder().setSearchQuery("e").build()
         browser.onSetMediaItems(
             session,
             controller,

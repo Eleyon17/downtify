@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class ServerStatus { Streaming, Syncing, Unreachable, DifferentServer }
@@ -71,26 +70,12 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val remoteMix = MutableStateFlow<SuggestedMixDto?>(null)
-    private val recentTrackIds = MutableStateFlow<List<String>>(emptyList())
 
     init {
         viewModelScope.launch {
             library.successfulSync.collect {
                 remoteMix.value = library.suggestedMix()
             }
-        }
-        viewModelScope.launch {
-            player.nowPlaying.collect { np ->
-                val id = np.trackId ?: return@collect
-                recordRecentTrackId(id)
-            }
-        }
-    }
-
-    private fun recordRecentTrackId(trackId: String) {
-        if (trackId.isBlank()) return
-        recentTrackIds.update { prev ->
-            (listOf(trackId) + prev.filterNot { it == trackId }).take(RECENT_CONTEXT_LIMIT)
         }
     }
 
@@ -99,7 +84,7 @@ class HomeViewModel @Inject constructor(
         combine(recents.recents(RECENT_CONTEXT_LIMIT), remoteMix, ::Pair),
         library.syncStatus,
         combine(server.connection, server.session, server.serverInfo, ::Triple),
-        combine(player.nowPlaying, recentTrackIds, ::Pair),
+        combine(player.nowPlaying, player.recentTrackIds, ::Pair),
     ) { (snapshot, likedIds, playlists), (recentList, mixDto), syncStatus, (connection, session, info), (playing, playedIds) ->
         val newest = snapshot?.albums.orEmpty().sortedByDescending { it.added }
         val jump = recentList.ifEmpty {
@@ -178,17 +163,9 @@ class HomeViewModel @Inject constructor(
             }
             playing.trackId?.let { addTrack(snapshot.byId[it]) }
             playedIds.forEach { addTrack(snapshot.byId[it]) }
-            if (list.size < RECENT_TRACK_LIMIT) {
+            if (list.isEmpty()) {
                 recentList.forEach { ctx ->
-                    val candidate = when (ctx.type) {
-                        PlaybackContextType.Album -> snapshot.albumsById[ctx.refId]?.tracks?.firstOrNull()
-                        PlaybackContextType.Playlist -> playlists.firstOrNull { it.name == ctx.refId }
-                            ?.trackIds?.firstOrNull()?.let { snapshot.byId[it] }
-                        PlaybackContextType.Liked -> likedIds.firstOrNull()?.let { snapshot.byId[it] }
-                        PlaybackContextType.Artist -> snapshot.artistsById[ctx.refId]?.tracks?.firstOrNull()
-                        else -> ctx.coverTrackId?.let { snapshot.byId[it] }
-                    }
-                    addTrack(candidate)
+                    addTrack(ctx.coverTrackId?.let { snapshot.byId[it] })
                 }
             }
             list
@@ -243,7 +220,7 @@ class HomeViewModel @Inject constructor(
         } else {
             0
         }
-        recordRecentTrackId(mix.tracks[startIndex].id)
+        player.recordRecentTrack(mix.tracks[startIndex].id)
         player.play(
             mix.tracks,
             startIndex,
@@ -257,7 +234,7 @@ class HomeViewModel @Inject constructor(
             player.togglePlayPause()
             return
         }
-        recordRecentTrackId(track.id)
+        player.recordRecentTrack(track.id)
         val ctx = if (track.albumId.isNotBlank()) {
             PlaybackContext(PlaybackContextType.Album, track.albumId, track.album.ifBlank { track.displayTitle })
         } else {
@@ -269,7 +246,7 @@ class HomeViewModel @Inject constructor(
     fun playPlaylist(playlist: Playlist) {
         val tracks = library.library.value?.tracks(playlist.trackIds).orEmpty()
         if (tracks.isEmpty()) return
-        recordRecentTrackId(tracks.first().id)
+        player.recordRecentTrack(tracks.first().id)
         val ctx = if (playlist.liked) {
             PlaybackContext(PlaybackContextType.Liked, "", playlist.title)
         } else {
@@ -280,7 +257,7 @@ class HomeViewModel @Inject constructor(
 
     private companion object {
         const val JUMP_BACK_IN_SIZE = 6
-        const val RECENT_TRACK_LIMIT = 5
+        const val RECENT_TRACK_LIMIT = 9
         const val HOME_PLAYLIST_LIMIT = 6
         const val RECENT_CONTEXT_LIMIT = 12
         const val RECENTLY_ADDED_SIZE = 12

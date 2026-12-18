@@ -104,7 +104,7 @@
               size="lg"
               icon="play"
               class="!h-13 !px-7 text-base font-semibold shadow-lg shadow-accent/25 hover:shadow-accent/40 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
-              @click="playSuggestedMix(orb.artist)"
+              @click="playSuggestedMix()"
             >
               Play
             </UiButton>
@@ -127,7 +127,7 @@
               :title="orb.artist"
               class="group relative shrink-0 overflow-hidden rounded-full bg-surface-3 shadow-xl ring-2 ring-surface border border-line-2 transition-all duration-200 hover:scale-110 hover:z-40 hover:ring-accent cursor-pointer select-none"
               :class="[orb.sizeClass, orb.zIndex]"
-              @click="playSuggestedMix"
+              @click="playSuggestedMix(orb.artist)"
             >
               <img
                 :src="orb.photo"
@@ -313,10 +313,55 @@
           </div>
         </article>
 
-        <!-- Side Rail: Recently played songs from library -->
+        <!-- Mobile strip (< lg): compact horizontal recently played songs -->
+        <div v-if="jumpRail.length" class="flex flex-col gap-2.5 lg:hidden">
+          <div class="flex items-center justify-between px-0.5 text-[11px] font-semibold tracking-wider text-muted uppercase">
+            <span>Recently Played</span>
+          </div>
+          <div class="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
+            <button
+              v-for="entry in jumpRail"
+              :key="`m-${entry.id}`"
+              type="button"
+              class="group flex w-28 shrink-0 cursor-pointer flex-col gap-1.5 text-left"
+              @click="playJumpItem(entry)"
+            >
+              <div class="relative size-28 overflow-hidden rounded-[12px] bg-surface-3 shadow-sm ring-1 ring-line-2/60">
+                <CoverArt
+                  :src="entry.cover"
+                  :covers="entry.covers"
+                  :fallback="entry.fallback"
+                  :name="entry.title"
+                  :icon="jumpIcon(entry.type)"
+                  rounded="rounded-[12px]"
+                  :letter-size="24"
+                  :icon-size="26"
+                  class="size-28"
+                />
+                <span
+                  class="absolute right-1.5 bottom-1.5 flex size-7 items-center justify-center rounded-full bg-black/65 text-white shadow"
+                >
+                  <EqBars v-if="isJumpItemPlaying(entry)" :size="11" />
+                  <AppIcon v-else name="play" :size="13" />
+                </span>
+              </div>
+              <span
+                class="truncate text-xs font-semibold leading-tight"
+                :class="isJumpItemPlaying(entry) ? 'text-accent' : 'text-fg'"
+              >
+                {{ entry.title }}
+              </span>
+              <span v-if="entry.subtitle" class="truncate text-[11px] text-muted">
+                {{ entry.subtitle }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Side Rail (desktop lg+): Recently played songs from library -->
         <div
           v-if="jumpRail.length"
-          class="flex flex-col rounded-panel border border-line-2 bg-surface/90 p-3.5 shadow-md sm:p-4"
+          class="hidden flex-col rounded-panel border border-line-2 bg-surface/90 p-3.5 shadow-md sm:p-4 lg:flex"
         >
           <div
             class="flex items-center justify-between px-2 pb-2.5 text-[11px] font-semibold tracking-wider text-muted uppercase"

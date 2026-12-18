@@ -18,7 +18,9 @@ import com.henriquesebastiao.downtify.core.data.di.ApplicationScope
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
 import com.henriquesebastiao.downtify.core.data.library.RecentsRepository
 import com.henriquesebastiao.downtify.core.data.playback.playbackOwner
+import com.henriquesebastiao.downtify.core.model.EpisodeIds
 import com.henriquesebastiao.downtify.core.model.PlaybackContext
+import com.henriquesebastiao.downtify.core.model.StreamIds
 import com.henriquesebastiao.downtify.core.model.PodcastEpisode
 import com.henriquesebastiao.downtify.core.model.PodcastShow
 import com.henriquesebastiao.downtify.core.model.RemoteSong
@@ -73,6 +75,13 @@ class PlayerController @Inject constructor(
     private var ticker: Job? = null
     private val mutableState = MutableStateFlow(PlayerState())
     private val mutableEvents = MutableSharedFlow<PlayerEvent>(extraBufferCapacity = 1)
+    private val recentPrefs by lazy {
+        context.getSharedPreferences(RECENT_TRACKS_PREFS, Context.MODE_PRIVATE)
+    }
+    private val mutableRecentTrackIds = MutableStateFlow<List<String>>(emptyList())
+
+    /** Persisted library track IDs played recently on the current server. */
+    val recentTrackIds: StateFlow<List<String>> = mutableRecentTrackIds.asStateFlow()
 
     /** Everything, position ticks included (twice a second while playing): collect it only where shown. */
     val state: StateFlow<PlayerState> = mutableState.asStateFlow()
@@ -118,7 +127,36 @@ class PlayerController @Inject constructor(
         }
         // Library changes (a sync) can fill in details of the playing track.
         main.launch { library.library.collect { refresh() } }
+        main.launch {
+            sessions.session.collect { session ->
+                val owner = session?.playbackOwner
+                mutableRecentTrackIds.value = if (owner == null) {
+                    emptyList()
+                } else {
+                    withContext(Dispatchers.IO) { loadRecentTrackIds(owner) }
+                }
+            }
+        }
     }
+
+    fun recordRecentTrack(trackId: String) {
+        if (trackId.isBlank() || StreamIds.isStream(trackId) || EpisodeIds.isEpisode(trackId)) return
+        val owner = sessions.current?.playbackOwner ?: return
+        val updated = (listOf(trackId) + mutableRecentTrackIds.value.filterNot { it == trackId })
+            .take(RECENT_TRACKS_LIMIT)
+        if (updated == mutableRecentTrackIds.value) return
+        mutableRecentTrackIds.value = updated
+        main.launch(Dispatchers.IO) {
+            recentPrefs.edit().putString(owner, updated.joinToString(RECENT_TRACKS_SEP)).apply()
+        }
+    }
+
+    private fun loadRecentTrackIds(owner: String): List<String> =
+        recentPrefs.getString(owner, null)
+            ?.split(RECENT_TRACKS_SEP)
+            ?.filter { it.isNotBlank() }
+            ?.take(RECENT_TRACKS_LIMIT)
+            .orEmpty()
 
     suspend fun connect(): MediaController = mutex.withLock {
         controller?.takeIf { it.isConnected }?.let { return it }
@@ -144,12 +182,14 @@ class PlayerController @Inject constructor(
     }
 
     /** Voice intents use the same local search resolver as Android Auto. Never search or download online. */
-    suspend fun playLibrarySearch(query: String) {
-        if (query.isBlank()) return
+    suspend fun playLibrarySearch(query: String, extras: Bundle? = null) {
         val owner = withContext(Dispatchers.IO) { sessions.current?.playbackOwner } ?: return
         val player = connect()
         if (sessions.current?.playbackOwner != owner) return
-        val request = MediaItem.RequestMetadata.Builder().setSearchQuery(query).build()
+        val request = MediaItem.RequestMetadata.Builder()
+            .setSearchQuery(query)
+            .setExtras(extras)
+            .build()
         player.setMediaItem(MediaItem.Builder().setRequestMetadata(request).build())
         player.prepare()
         player.play()
@@ -169,6 +209,7 @@ class PlayerController @Inject constructor(
             player.prepare()
             player.play()
             mutableState.update { it.copy(error = null) }
+            recordRecentTrack(tracks[start].id)
             recents.record(from, tracks[start].takeIf { it.hasCover }?.id ?: tracks.firstOrNull { it.hasCover }?.id)
         }
     }
@@ -339,6 +380,9 @@ class PlayerController @Inject constructor(
         val player = controller ?: return
         val item = player.currentMediaItem
         val (track, episode, stream) = contentOf(item)
+        if (episode == null && stream == null && track != null && library.library.value?.byId?.containsKey(track.id) == true) {
+            recordRecentTrack(track.id)
+        }
         // Walking the whole list is the costly part: only when the list, its order or the current item moved.
         val upNext = if (queueChanged) upNextOf(player) else mutableState.value.upNext
         mutableState.update { old ->
@@ -416,6 +460,9 @@ class PlayerController @Inject constructor(
     private companion object {
         const val MS_PER_SECOND = 1000L
         const val TICK_MS = 500L
+        const val RECENT_TRACKS_PREFS = "downtify_recent_tracks"
+        const val RECENT_TRACKS_SEP = "\n"
+        const val RECENT_TRACKS_LIMIT = 15
         val QUEUE_EVENTS = intArrayOf(
             Player.EVENT_TIMELINE_CHANGED,
             Player.EVENT_MEDIA_ITEM_TRANSITION,
