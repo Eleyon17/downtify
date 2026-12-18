@@ -1,86 +1,193 @@
 <h1 align="center">
-  <a href="https://github.com/henriquesebastiao/downtify" target="_blank" rel="noopener noreferrer">
+  <a href="https://github.com/Eleyon17/downtify" target="_blank" rel="noopener noreferrer">
     <picture>
-      <img width="80" src="https://github.com/user-attachments/assets/628d4334-7326-446e-9f2a-4d3ab4fc95c3">
+      <img width="80" src="https://github.com/user-attachments/assets/628d4334-7326-446e-9f2a-4d3ab4fc95c3" alt="Downtify logo">
     </picture>
   </a>
   <br>
-  Downtify
+  Downtify — Eleyon17 Fork
 </h1>
 
 <p align="center">
-  <strong>Self-hosted music downloader. Paste a Spotify link, get a perfectly tagged audio file — no API keys, no account, no hassle.</strong>
+  <strong>An opinionated, shared-library fork of <a href="https://github.com/henriquesebastiao/downtify">Downtify</a> with a bundled Android &amp; Android Auto client, public sharing, Google OAuth, listening stats, automated library curation, and a redesigned playback experience.</strong>
 </p>
 
 <div align="center">
 
-[![Test](https://github.com/henriquesebastiao/downtify/actions/workflows/test.yml/badge.svg)](https://github.com/henriquesebastiao/downtify/actions/workflows/test.yml)
-[![GitHub Release](https://img.shields.io/github/v/release/henriquesebastiao/downtify?color=blue)](https://github.com/henriquesebastiao/downtify/releases)
-[![GitHub License](https://img.shields.io/github/license/henriquesebastiao/downtify?color=blue)](/LICENSE)
-[![Docker Pulls](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fghcr-badge.elias.eu.org%2Fapi%2Fhenriquesebastiao%2Fdowntify%2Fdowntify&query=downloadCount&style=flat&label=docker%20pulls)](https://github.com/henriquesebastiao/downtify/pkgs/container/downtify)
-[![Visitors](https://api.visitorbadge.io/api/visitors?path=henriquesebastiao%2Fdowntify&label=repository%20visits&countColor=%231182c3&style=flat)](https://github.com/henriquesebastiao/downtify)
+[![Upstream Base](https://img.shields.io/badge/upstream%20base-henriquesebastiao%2Fdowntify%20v3.5.0-6e7681)](https://github.com/henriquesebastiao/downtify)
+[![Latest Release](https://img.shields.io/github/v/release/Eleyon17/downtify?color=blue)](https://github.com/Eleyon17/downtify/releases)
+[![Docker Image](https://img.shields.io/badge/docker-ghcr.io%2Feleyon17%2Fdowntify-2496ED?logo=docker&logoColor=white)](https://github.com/Eleyon17/downtify/pkgs/container/downtify)
+[![Android APK](https://github.com/Eleyon17/downtify/actions/workflows/apk.yml/badge.svg)](https://github.com/Eleyon17/downtify/actions/workflows/apk.yml)
+[![License](https://img.shields.io/github/license/Eleyon17/downtify?color=blue)](./LICENSE)
 
-[Documentation](https://henriquesebastiao.github.io/downtify/) ·
-[Installation](https://henriquesebastiao.github.io/downtify/getting-started/installation/) ·
-[Features](https://henriquesebastiao.github.io/downtify/features/) ·
-[Changelog](https://henriquesebastiao.github.io/downtify/changelog/)
+[Why This Fork Exists](#why-this-fork-exists) ·
+[Standard vs. Fork](#at-a-glance-standard-downtify-vs-this-fork) ·
+[Stick to Standard?](#why-you-should-probably-stick-to-standard-downtify) ·
+[Trade-Offs](#trade-offs--risks-of-this-fork) ·
+[What's Different](#whats-different-in-this-fork) ·
+[Quick Start](#quick-start)
 
 </div>
 
-<p align="center">
-  <img src="assets/readme-hero.png" alt="Downtify 3.0: paste a Spotify link, get the music. The home screen, the full-screen player and the mobile app." width="100%">
-</p>
+> [!IMPORTANT]
+> **This repository is a heavily diverged fork of [`henriquesebastiao/downtify`](https://github.com/henriquesebastiao/downtify)** (branched from upstream `v3.5.0`, with 90+ fork-specific commits and independent `v1`–`v13+` versioning).
+>
+> Before deploying this image, read **[Why You Should Probably Stick to Standard Downtify](#why-you-should-probably-stick-to-standard-downtify)** and **[Trade-Offs & Risks](#trade-offs--risks-of-this-fork)**. For most users, standard upstream Downtify is the safer, cleaner default.
 
-## Overview
+---
 
-Downtify is a self-hosted web app that turns Spotify and YouTube Music links into a tagged audio library. It never touches the Spotify API, and it needs no account and no Premium subscription. It also plays that library back, so what you download is one tab away from listening.
+## Why This Fork Exists
 
-```
-Spotify embed page  →  YouTube Music search  →  yt-dlp + ffmpeg + mutagen
-   (metadata)             (audio match)            (download & tag)
-```
+**Standard Downtify** (`henriquesebastiao/downtify`) is built first and foremost as a clean, reliable, self-hosted music downloader: paste a Spotify, YouTube Music, or Deezer link, get properly tagged audio files, keep non-admin accounts isolated to their own additions, and play your music back in a lightweight built-in player.
 
-1. **Metadata.** Track, album and playlist links are resolved from the public `open.spotify.com/embed` pages, so no Spotify credentials of any kind are needed.
-2. **Audio match.** [`ytmusicapi`](https://ytmusicapi.readthedocs.io/) finds the best YouTube Music result by comparing durations. When there is no good match, standard YouTube is searched automatically ([details](https://henriquesebastiao.github.io/downtify/how-it-works/#fallback-to-standard-youtube)).
-3. **Download and tag.** [`yt-dlp`](https://github.com/yt-dlp/yt-dlp) fetches the audio, `ffmpeg` converts it to the format you chose, and [`mutagen`](https://mutagen.readthedocs.io/) embeds title, artist, album, year and cover art.
+**This fork** (`Eleyon17/downtify`) pushes Downtify in a different direction — turning it into a **full household streaming and music-curation platform**:
 
-All of it runs inside a single Docker container. See **[How it works](https://henriquesebastiao.github.io/downtify/how-it-works/)** for the full pipeline.
+- **Shared catalog, personal experience:** Everyone on the server browses and plays the same central music library, while likes, playlists, queues, listening history, stats, and recommendations remain personal.
+- **Ready-to-install mobile & car companion:** Instead of waiting on upstream's separate in-development Android repository, this monorepo bundles a full native Android + Android Auto app and builds installable APKs automatically on every release.
+- **Richer playback & discovery:** Adds a redesigned Home experience, personalized Daily Mixes, 3D Artist Flip bios/top releases, inline playlist suggestions, translated lyrics, Chromecast/Web Cast, listening analytics, and no-login public share links.
+- **Hands-off library maintenance:** Adds per-source quality fallback chains (e.g., Soulseek FLAC/MP3 before YouTube Music), scheduled automated library upgrades, format redownloading, playlist healing, and locked custom artwork.
 
-## Features
+Those capabilities come with real architectural, privacy, and maintenance trade-offs. This README exists so you can make an informed choice between the two.
 
-| | |
-|---|---|
-| **Download** | Spotify tracks, albums, playlists and artists (their releases and top songs); YouTube Music songs, albums, playlists and artists; free-text search; CSV imports from Soundiiz, TuneMyMusic and Exportify. MP3, FLAC, M4A, OGG or OPUS at the bitrate you pick. See [Download settings](https://henriquesebastiao.github.io/downtify/features/download-settings/) and [Library import](https://henriquesebastiao.github.io/downtify/features/library-import/). |
-| **Charts** | Browse Deezer's global "what's trending" chart — tracks (streaming in full, downloadable straight from the list), plus albums, artists and playlists to explore. See [Charts](https://henriquesebastiao.github.io/downtify/features/charts/). |
-| **Similar** | Name an artist and a track to get similar tracks from YouTube Music's radio mix — every row plays in full in the player, downloaded or streamed, no key needed. See [Similar](https://henriquesebastiao.github.io/downtify/features/similar/). |
-| **Finder** | Discover's search box: search Deezer, then explore an artist in Finder-style columns: their profile and bio, their whole discography, and any album's tracks playing in full, ready to download. See [Finder](https://henriquesebastiao.github.io/downtify/features/finder/). |
-| **Tags and lyrics** | Title, artist, album, year and cover art embedded in every file. Plain and time-synced lyrics from LRCLIB and NetEase, tried in the order you choose. See [Lyrics](https://henriquesebastiao.github.io/downtify/features/lyrics/). |
-| **Playlist Monitor** | Watch Spotify or YouTube Music playlists and artists; new tracks and new releases download on a schedule you set. Artist watches can be limited to albums, singles or EPs, and to releases from now on. See [Playlist Monitor](https://henriquesebastiao.github.io/downtify/features/playlist-monitor/). |
-| **Built-in player** | Full-screen Now playing with synced lyrics, an editable queue, a sleep timer, keyboard shortcuts, media keys and a ten-band equalizer (experimental). See [Built-in player](https://henriquesebastiao.github.io/downtify/features/player/). |
-| **Liked songs** | Tap the heart on a song and a *Liked songs* playlist of everything you have liked appears, in Downtify and in your media server. See [Liked songs](https://henriquesebastiao.github.io/downtify/features/liked-songs/). |
-| **Podcasts** | Subscribe by RSS feed, Spotify link or name; new episodes download, tag and keep their resume position on their own. See [Podcasts](https://henriquesebastiao.github.io/downtify/features/podcasts/). |
-| **Discover** | Artists, albums and playlists you don't have yet, suggested from your library, liked songs and what you play — from Deezer first, with Spotify's picks added as they arrive, no account or API key. Artists and Deezer albums open in the Finder; play any album's or playlist's songs in full before downloading, and hide any artist you never want suggested. See [Discover](https://henriquesebastiao.github.io/downtify/features/discover/). |
-| **Users & activity** | Sign in with a username and password; admins add accounts for the rest of the house, each user sees only the tracks, likes and playlists they added themselves (admins see everything; files are never stored twice), and an activity log shows who signed in and who is playing what. See [Users & sign-in](https://henriquesebastiao.github.io/downtify/features/users/). |
-| **Mobile apps** *(experimental)* | Pair a phone app by QR code and stream your library to it — original quality or transcoded for mobile data — with offline copies and casting. The server side is ready; the Android app itself is [still in development](#downtify-for-android). See [Mobile apps](https://henriquesebastiao.github.io/downtify/features/mobile-apps/). |
-| **Library** | Albums, artists, playlists and tracks in a grid or a list, with filtering, multi-select and download as a ZIP. Create your own playlists (and rename them), and add songs from downloads or extra folders (imported Spotify/YouTube playlists stay read-only). **Existing music folders** import a collection you already have (tags stay on disk; artists are matched to the library). **Upgrade library** repairs small covers, missing lyrics and incomplete tags on music you already have, without re-downloading, and **Replace audio** swaps a wrongly matched song for the version you pick, keeping it in its playlists. Pick a real photo and banner for an artist from YouTube Music, Deezer, Spotify or your own upload. See [Library catalog](https://henriquesebastiao.github.io/downtify/features/library-catalog/), [Existing music folders](https://henriquesebastiao.github.io/downtify/features/external-library/), [Upgrade library](https://henriquesebastiao.github.io/downtify/features/library-upgrade/), [Replace audio](https://henriquesebastiao.github.io/downtify/features/replace-audio/) and [Artist photo & banner](https://henriquesebastiao.github.io/downtify/features/artist-images/). |
-| **Playlist files** | Standard M3U files that Jellyfin, Navidrome and Plex pick up, plus each playlist's own cover art, saved before its tracks. A flat folder layout or one folder per artist. See [M3U export](https://henriquesebastiao.github.io/downtify/features/m3u-export/), [Playlist cover art](https://henriquesebastiao.github.io/downtify/features/playlist-cover-art/) and [File organization](https://henriquesebastiao.github.io/downtify/features/file-organization/). |
-| **Integrations** | Optionally download from Soulseek through your own slskd server and mirror playlists into Navidrome, each with a **Test connection** button in Settings. See [slskd & Navidrome](https://henriquesebastiao.github.io/downtify/features/slskd-navidrome/). |
-| **Interface** | Light and dark themes, one layout from phone to widescreen, an installable app ([PWA](https://henriquesebastiao.github.io/downtify/features/pwa/)), live download progress, update notices and eight languages. |
+---
 
-## Quick start
+## At a Glance: Standard Downtify vs. This Fork
 
-You only need [Docker](https://docs.docker.com/get-docker/).
+| Area | Standard Downtify (`henriquesebastiao/downtify`) | This Fork (`Eleyon17/downtify`) |
+|---|---|---|
+| **Core Philosophy** | Lean self-hosted downloader with a clean built-in player | Full shared-library streaming hub + downloader + mobile ecosystem |
+| **Multi-User Library** | **Isolated:** Non-admin users only see tracks they added themselves | **Shared:** All users see the entire server library; likes, playlists, queues, stats, and recommendations stay per-user |
+| **Account Creation & Auth** | Admin-created username/password accounts only (or auth disabled) | Admin accounts **plus** open self-service sign-up (`/api/auth/signup`) and optional **Google OAuth** |
+| **Playlist Collaboration** | Personal playlists + imported read-only playlists | Public/private visibility toggle, playlist cloning, per-user hiding (public playlists hidden by default for new users), admin ownership transfer, and renaming monitored playlists |
+| **External Sharing** | Login required; no public share links | Never-expiring, login-free **public share links** for tracks & playlists (standalone player, lyrics, queue, CSV export) + paste share links across Downtify instances |
+| **Android & Android Auto** | Separate repo (`downtify-android`), marked experimental / unpublished | **Bundled in this monorepo (`android/`)** with automated GitHub Release APKs, one-click download in **Settings → Apps**, and Android Auto tabs/search/A-Z browsing |
+| **Home, Search & Navigation** | Traditional layout with dedicated **Search** tab and persistent top bar | Redesigned **Home** (Jump back in spotlight, Daily Mix artist orbs, atmospheric playlists, last 100 played), **Discover** replaces Search (accepts links directly), auto-hiding top bar (`Ctrl+K`) |
+| **Player & Discovery Extras** | Full-screen player, synced lyrics, queue, sleep timer, EQ | Adds **3D Artist Flip Tile** (bio, Hit Songs, Hit Albums, queue-next), **Playlist Suggestions** (vibe matching), **Web Cast / Chromecast**, and fast stream-through proxy with hover prefetch |
+| **Lyrics** | Synced & plain lyrics from LRCLIB / NetEase | Adds **offline-cached lyrics translation** (secondary translated row in your language, cached in SQLite + sidecars) |
+| **Listening Analytics** | Activity log (who signed in / played what) | Full **Listening Stats** dashboard (Rolling 30-day vs. Lifetime views, real playback time ignoring skips, per-user Clear Listening Data) |
+| **Audio Sources & Quality** | Single global format/bitrate + provider order | Per-source **format & bitrate target lists** with fallback chains (e.g., Soulseek FLAC/320 → YouTube Music 320) and reworked `slskd` search/priority handling |
+| **Library Upgrades & Art** | Manual one-off library upgrade; artist photo/banner picker | **Scheduled automated upgrades** (admin-only), optional **redownload of improper formats**, retroactive **playlist healing**, and scraped **album & per-track artwork picker** with **artwork locking** |
+| **Download Queue** | Multi-tab queue | Simplified **In progress** / **Done** tabs with **origin tags** and color-coded status bars/filters across web and Android |
+| **Ecosystem & Updates** | Official docs, Umbrel/CasaOS/HomeDock stores, upstream semver (`3.x`) | Custom GHCR image (`ghcr.io/eleyon17/downtify`), update checker tracks this fork (`v1`–`v13+`), no app-store one-click packages |
 
-```bash
-docker run -d -p 8000:8000 --name downtify \
-  -v /path/to/downloads:/downloads \
-  -v downtify_data:/data \
-  ghcr.io/henriquesebastiao/downtify
-```
+---
 
-Open [http://localhost:8000](http://localhost:8000), sign in as **`admin`** / **`downtify`**, change that password in **Settings → General** (or turn accounts off with `DOWNTIFY_DISABLE_AUTH=true` on a server only you can reach), then paste a link and start the download. Replace `/path/to/downloads` with the folder where you want your music.
+## Why You Should Probably Stick to Standard Downtify
 
-`/downloads` holds your audio files and `/data` holds Downtify's database and settings. Keep both persistent, or settings, likes and playlist tracking are lost when the container is recreated.
+Standard [`henriquesebastiao/downtify`](https://github.com/henriquesebastiao/downtify) is the **right choice** if any of the following matter to you:
+
+- **You want strict per-user library isolation.** If different household members or friends shouldn't browse each other's downloaded music, standard Downtify enforces that boundary out of the box.
+- **You want tight, admin-only access control.** Standard Downtify has no public registration endpoint, no OAuth flow, and no unauthenticated public share links to expose your media files.
+- **You value stability, predictable upgrades, and official support.** Upstream maintains thorough documentation at [downtify.henriquesebastiao.com](https://downtify.henriquesebastiao.com/), follows semantic versioning, ships one-click packages for Umbrel / CasaOS / HomeDock OS, and receives community PRs and bug fixes directly.
+- **You prefer a clean, minimalist downloader UI.** If you already use Navidrome, Jellyfin, or Plex as your main player and just want Downtify to grab and tag music cleanly without opinionated UI changes (auto-hiding top bar, Discover replacing Search, Daily Mixes, stats dashboards), standard Downtify stays out of your way.
+- **You want minimal outbound traffic and no automated file churn.** Standard Downtify doesn't send lyrics to third-party translation APIs, doesn't scrape/proxy multi-source cover grids, and won't automatically rewrite or redownload files in the background on a schedule.
+- **You plan to use the official upstream Android app.** When `henriquesebastiao/downtify-android` publishes official releases, they will be built against the upstream server contract—not this fork's custom API extensions.
+
+---
+
+## Trade-Offs & Risks of This Fork
+
+Before switching from standard Downtify—or deploying this fork fresh—be aware of the concrete trade-offs baked into the codebase:
+
+### 1. Upstream Divergence & Maintenance Velocity
+- **No automatic upstream updates:** This fork diverged from upstream `v3.5.0` and carries 90+ custom commits across backend, frontend, database schemas, and a bundled Android app. Upstream security patches, bug fixes, and new features do **not** merge automatically and must be ported manually.
+- **Fast-moving personal/community release cadence:** Versioning runs independently (`v1`–`v13+`) and moves rapidly. Features ship quickly, which also means higher churn and less soak time than upstream's curated releases.
+- **Update notices point here:** The built-in hourly update checker queries `Eleyon17/downtify` releases (overridable via `DOWNTIFY_GITHUB_REPO`), not upstream.
+
+### 2. One-Way Database & State Migration
+- **Schema additions are not backward-compatible with upstream:** This fork adds custom SQLite tables and columns inside `/data` (`shares`, `locked_artworks`, `locked_track_artworks`, `lyrics_translations`, `playlist_visibility`, `playlist_hidden`, plus `email`, `display_name`, and `google_id` on `users`), as well as custom settings keys (`source_targets`, `auto_upgrade_*`, `redownload_improper_format`).
+- **Back up `/data` before trying this fork on an existing install.** Upgrading from standard Downtify `3.5.0` works forward, but rolling back to upstream on the same `/data` volume is not supported or guaranteed.
+
+### 3. Security & Privacy Surface Area
+- **Open user self-registration when auth is enabled:** Unlike standard Downtify, `/api/auth/signup` allows anyone who can reach the server to create a standard user account (rate-limited, but not behind an admin invite toggle). **Do not expose this fork directly to the public internet** unless you want open sign-ups or place it behind a VPN (Tailscale / WireGuard) or reverse-proxy access gate.
+- **Shared library visibility:** Every signed-in user can view and stream the entire downloaded music catalog on the server.
+- **Never-expiring public share links:** Any share link created under `/api/share/{id}` streams audio, serves cover art and lyrics, and allows CSV export **without authentication** until manually deleted.
+- **Additional third-party requests:**
+  - *Lyrics translation* sends lyric lines to external translation endpoints (`translate.googleapis.com`, falling back to `api.mymemory.translated.net`) on first translation before caching locally.
+  - *Artwork picker*, *Artist Flip*, and *Playlist Suggestions* make additional outbound lookups against iTunes, Deezer, Spotify, and YouTube Music.
+
+### 4. Automated Disk & Bandwidth Activity (Opt-In)
+- Enabling **Scheduled Library Upgrades** or **Redownload files in improper format** lets the server automatically replace audio files, re-embed artwork/tags, and run background downloads. While the fork includes **artwork locking** and **retroactive playlist healing** to protect your library, automated replacement increases disk writes, bandwidth usage, and exposure to YouTube / Soulseek rate limits if delays and cookies aren't tuned carefully.
+
+### 5. Monorepo & Client Coupling
+- **Tightly paired Android APK:** The Android app under `android/` is customized specifically for this fork's endpoints (Daily Mix, Discover, queue origin tags, playlist suggestions, share links, Android Auto enhancements). It must be sideloaded from GitHub Releases or **Settings → Apps** and is not guaranteed to stay compatible with upstream Downtify servers.
+- **Documentation & locale lag:** The official docs site documents standard Downtify, not this fork's additions. Because UI features evolve quickly here, non-English translations may occasionally fall back to English for newer fork-only strings.
+
+---
+
+## When This Fork Is Worth It
+
+Choose **`Eleyon17/downtify`** if you:
+
+- Run a **shared music server for yourself, family, or trusted friends** (behind a LAN/VPN or trusted domain) and want everyone browsing one unified library with their own playlists, likes, stats, and Daily Mixes.
+- Want a **working, actively updated Android & Android Auto app right now**—built in CI and downloadable directly from your server's **Settings → Apps** page.
+- Want **Spotify-like listening features** built into Downtify itself (Daily Mix, Jump back in, 3D artist bio & top hits flip card, inline playlist suggestions, Chromecast, translated lyrics, and 30-day/lifetime listening stats).
+- Want **no-login share links** to send a song or playlist to someone without creating an account for them.
+- Use **Soulseek (`slskd`) alongside YouTube Music** and want per-source format fallback chains (e.g., grab FLAC/320 from Soulseek when available, fall back cleanly to YouTube Music MP3) plus scheduled hands-off library upgrades with locked custom covers.
+
+---
+
+## What's Different in This Fork
+
+<details open>
+<summary><strong>1. Shared Multi-User Library, Playlists & Sign-In</strong></summary>
+
+- **Shared server catalog:** All users browse, search, and play the full library on disk without duplicating files, while **Liked songs**, **custom playlists**, **playback queue**, **listening history/stats**, **Discover**, and **Daily Mix** stay private to each user.
+- **Playlist visibility & management:** Toggle playlists between **public** and **private**, **clone** another user's playlist into your own, **hide** unwanted public playlists (new accounts auto-hide public playlists by default), let admins **transfer playlist ownership**, and **rename monitored playlists** (synced to M3U files, Navidrome, and mobile).
+- **Self-registration & Google OAuth:** Users can register accounts directly from the sign-in screen (`/api/auth/signup`) or sign in with **Google OAuth** (configured via environment variables or **Settings → Users**).
+
+</details>
+
+<details open>
+<summary><strong>2. Bundled Native Android & Android Auto Client</strong></summary>
+
+- **Included in this monorepo (`android/`):** Built with Jetpack Compose, Material 3 Expressive, Media3, and Room—compiled automatically on pushes to `android/**` via [`.github/workflows/apk.yml`](./.github/workflows/apk.yml) and attached to GitHub Releases (`downtify-v*.apk` + SHA-256 checksum).
+- **One-click download from your server:** **Settings → Apps** is promoted out of experimental status and serves the latest release APK directly (`/api/apk`), alongside QR code / credential pairing.
+- **Feature parity with the fork:** Includes the redesigned Home (spotlight, Daily Mix, playlists), Discover tab, prioritized library search, 3D Artist Flip bio/top releases, inline playlist suggestions (listen/add), share links, offline downloads, and color-coded download queue monitoring with origin tags.
+- **Android Auto enhancements:** Improved car browsing with tabs, search, and A–Z scrolling.
+
+</details>
+
+<details>
+<summary><strong>3. Redesigned Web Interface, Discovery & Player</strong></summary>
+
+- **Redesigned Home:** Features a **Jump back in** spotlight card, a personalized **Daily Mix** with artist orbs, atmospheric **Your playlists** cards promoted above Recently added, and a **Show all** view covering your last 100 played tracks.
+- **Discover replaces Search:** The dedicated Search tab is folded into **Discover**, which supports pasting Spotify, YouTube Music, Deezer, or Downtify share links directly.
+- **Streamlined chrome:** Collapsible top bar that stays hidden until hover or `Ctrl+K`, paired with a responsive single-row playbar.
+- **3D Artist Flip Tile:** Flip the cover art in Now Playing to inspect the artist's biography, **Hit Songs**, and **Hit Albums**, with direct play and queue-next actions.
+- **Inline Playlist Suggestions:** Generates vibe-matched track recommendations from YouTube Music's radio mix using seed tracks from your playlist—preview in full or add straight to the playlist.
+- **Web Cast / Chromecast:** Built-in Google Cast and browser Remote Playback support from the web player.
+- **Listening Stats overhaul:** Separate **Rolling (30-Day)** and **Lifetime** analytics views powered by real playback duration (ignoring skipped queue tracks), plus per-user **Clear Listening Data**.
+
+</details>
+
+<details>
+<summary><strong>4. Public Share Links & Offline Lyrics Translation</strong></summary>
+
+- **Public share links:** Generate never-expiring share links for any track or playlist. Recipients get a clean, login-free web player with queue controls, synced lyrics, cover art, and CSV playlist export—and another Downtify instance can paste the share URL directly to inspect/download it.
+- **Offline-cached lyrics translation:** Detects non-matching lyric languages and displays a secondary translated row in your account's language. Translations are fetched on demand (Google Translate with MyMemory fallback) and persisted locally in SQLite plus `.<lang>.lrc` / `.translation.json` sidecars so downloaded tracks stay translated offline.
+
+</details>
+
+<details>
+<summary><strong>5. Download Sources, Stream Proxy, Queue & Automated Library Curation</strong></summary>
+
+- **Per-source format & bitrate chains:** Configure ordered format/bitrate targets per provider (defaulting to Soulseek `FLAC → MP3 320`, YouTube Music `MP3 320`, YouTube `MP3 320`) rather than one rigid global target. Includes extensive `slskd` reliability fixes (prioritization, queued peer filtering, timeouts, and stall prevention).
+- **Faster streaming proxy:** Direct stream-through proxy that prefers direct HTTPS audio streams (rejecting slow/flaky HLS manifests) combined with hover prefetch for snappier track previews.
+- **Upgraded `yt-dlp` runtime:** Docker image installs `yt-dlp[default]>=2026.12.12` alongside Deno for YouTube JS challenge solving.
+- **Simplified Queue with Origin Tags:** Two clean tabs (**In progress** and **Done**) with color-coded status bars, icon filter chips, and **origin tags** showing whether each job came from manual downloads, Playlist Monitor, or Library Upgrade.
+- **Scheduled Automated Library Upgrades:** Admin-only manual upgrades plus an optional background schedule (`auto_upgrade_library`, configurable interval, recheck window, and categories: artwork, lyrics, metadata, format).
+- **Improper-format redownloading & playlist healing:** Optional setting to redownload tracks that don't match your target format/bitrate, paired with **retroactive playlist healing** so upgraded tracks never vanish from M3U or custom playlists.
+- **Scraped Album & Track Artwork Picker + Locking:** Search and compare cover art candidates across **iTunes, Deezer, Spotify, and YouTube Music** with resolution badges and a zoom lightbox—for whole albums or individual tracks—and **lock** chosen artwork so automated upgrades never overwrite it.
+
+</details>
+
+---
+
+## Quick Start
+
+> [!WARNING]
+> **Migrating from standard Downtify?** Back up your `/data` volume first. This fork extends the SQLite database schema and settings format, and downgrading back to `henriquesebastiao/downtify` on the same `/data` directory is not supported.
 
 ### Docker Compose
 
@@ -88,124 +195,65 @@ Open [http://localhost:8000](http://localhost:8000), sign in as **`admin`** / **
 services:
   downtify:
     container_name: downtify
-    image: ghcr.io/henriquesebastiao/downtify:latest
+    image: ghcr.io/eleyon17/downtify:latest
+    restart: unless-stopped
     ports:
-      - '8000:8000'
+      - "8000:8000"
     volumes:
       - ./downloads:/downloads
       - downtify_data:/data
-    restart: unless-stopped
 
 volumes:
   downtify_data:
 ```
 
-To serve it on another port, set `DOWNTIFY_PORT` and map the same port (or choose it in **Settings → Server → Port** and change the mapping to match):
+### Docker Run
 
-```yaml
-ports:
-  - '30321:30321'
-environment:
-  - DOWNTIFY_PORT=30321
+```bash
+docker run -d -p 8000:8000 --name downtify \
+  -v /path/to/downloads:/downloads \
+  -v downtify_data:/data \
+  ghcr.io/eleyon17/downtify:latest
 ```
 
-The remaining deployment options (timezone, monitor sync time, cookies file, IPv4) are listed under **[Environment variables](https://henriquesebastiao.github.io/downtify/getting-started/environment-variables/)**. Everything else is configured from **Settings** in the web interface.
+Open **`http://localhost:8000`**, sign in with **`admin`** / **`downtify`**, and change the password immediately in **Settings → General**. Multi-arch images (`linux/amd64` and `linux/arm64`) are published automatically to `ghcr.io/eleyon17/downtify`.
 
-### Home server platforms
+> [!NOTE]
+> Keep this server on a trusted network, VPN, or behind an access-controlled reverse proxy if you do not want visitors creating accounts via `/api/auth/signup`.
 
-| Platform | |
-|----------|---|
-| Umbrel | [Install on Umbrel](https://apps.umbrel.com/app/downtify) |
-| CasaOS | [Install on CasaOS](https://casaos.zimaspace.com/) |
-| HomeDock OS | [Install on HomeDock](https://www.homedock.cloud/apps/downtify/) |
+### Key Environment Variables
 
-## What you can paste in
+All core Downtify variables still apply (`DOWNTIFY_PORT`, `DOWNTIFY_DISABLE_AUTH`, `TZ`, `DOWNTIFY_MONITOR_SYNC_TIME`, `DOWNTIFY_FORCE_IPV4`). This fork also supports:
 
-| Input | Example |
-|-------|---------|
-| Spotify track, album, playlist or artist | `open.spotify.com/track/…` |
-| YouTube Music playlist | `music.youtube.com/playlist?list=…` |
-| YouTube Music artist | `music.youtube.com/channel/UC…` or `music.youtube.com/@artist` |
-| YouTube or YouTube Music video | `youtube.com/watch?v=…` |
-| Deezer track, album, playlist or artist | `deezer.com/track/…` |
-| Free-text search | `The Night Owls Do I Still Recall` |
-| Library export (CSV) | Soundiiz, TuneMyMusic, Exportify |
-
-An artist link opens the artist's page, with their releases and a **Top Songs** button to pick from their most popular songs and download them, optionally as a playlist ([details](https://henriquesebastiao.github.io/downtify/features/top-songs/)). Artists in your Library also get a **Top songs** tab with their first five Spotify top songs, kept in a per-artist file for a week, each streaming in full until you download it; an artist's bio, genre and links are also filled in, in your language, in the background as their first track finishes downloading ([details](https://henriquesebastiao.github.io/downtify/features/top-songs/#on-an-artists-library-page)). Artists can also be watched for new releases with the **Playlist Monitor** — just albums, singles or EPs if you like, and optionally only what comes out from now on, skipping the back catalogue. Deezer links can be downloaded but not watched.
-
-## Downtify for Android
-
-An Android app is being built: it pairs with your server by scanning a QR code from **Settings → Apps**, then browses your library, plays it in the original quality or a smaller one for mobile data, keeps songs on the phone for offline listening and casts to a Chromecast.
-
-> [!WARNING]
-> **The app is still in development and no version has been published yet** — there is nothing to install for now, and how it works may still change. The server side of it already ships with Downtify, which is why **Settings → Apps** is marked experimental.
-
-Repository: **[henriquesebastiao/downtify-android](https://github.com/henriquesebastiao/downtify-android)**
-
-Anything that talks to the server can be built against the same API — see the [mobile client contract](https://henriquesebastiao.github.io/downtify/mobile-client-contract/).
-
-## Troubleshooting
-
-Most download problems share one cause: YouTube wants a signed-in session. Upload a `cookies.txt` in **Settings → YouTube cookies** and they usually go away. If YouTube still rate-limits you, raise *Delay between downloads*, lower *Parallel downloads*, then try `DOWNTIFY_FORCE_IPV4=1`.
-
-See **[Troubleshooting](https://henriquesebastiao.github.io/downtify/troubleshooting/)** for the full list of symptoms and fixes, and **[YouTube cookies](https://henriquesebastiao.github.io/downtify/features/youtube-cookies/)** for how to export the file.
-
-## Translations
-
-The interface is available in English, Spanish, Brazilian Portuguese, French, Turkish, Hungarian, Greek and Bulgarian. Switch language in **Settings → Language**; the choice is saved in the browser and applies without a reload.
-
-### Contributing translations
-
-Adding a language is a small change and needs no tooling beyond the existing Vite setup:
-
-1. Copy `frontend/src/i18n/locales/en.js` to a new file named after an [IETF language tag](https://en.wikipedia.org/wiki/IETF_language_tag) (`de.js`, `it.js`, `pt-PT.js`).
-2. Translate the values. Keep the keys and placeholder tokens (`{count}`, `{name}`, `{file}`) unchanged, and set `language.name` to the language's native name.
-3. Register the locale in `frontend/src/i18n/index.js`.
-
-Missing keys fall back to English, so a partial translation is welcome. The full walkthrough, with the registration snippet and tips, is in **[Internationalization](https://henriquesebastiao.github.io/downtify/features/internationalization/)**.
-
-## Documentation
-
-| | |
+| Variable | Purpose |
 |---|---|
-| [Getting started](https://henriquesebastiao.github.io/downtify/getting-started/) | Installation, Docker Compose, one-click installs and environment variables |
-| [Features](https://henriquesebastiao.github.io/downtify/features/) | One page per feature, with every option explained |
-| [How it works](https://henriquesebastiao.github.io/downtify/how-it-works/) | The metadata, matching and tagging pipeline |
-| [Troubleshooting](https://henriquesebastiao.github.io/downtify/troubleshooting/) | Symptoms, causes and fixes |
-| [API reference](https://henriquesebastiao.github.io/downtify/api-reference/) | Every endpoint the web interface uses |
-| [Changelog](https://henriquesebastiao.github.io/downtify/changelog/) | What changed in each release |
+| `DOWNTIFY_GOOGLE_CLIENT_ID` | Google OAuth Client ID (also configurable in **Settings → Users**) |
+| `DOWNTIFY_GOOGLE_CLIENT_SECRET` | Google OAuth Client Secret (also configurable in **Settings → Users**) |
+| `DOWNTIFY_GOOGLE_REDIRECT_URI` | Explicit OAuth callback URL override (defaults to `<base>/api/auth/google/callback`) |
+| `DOWNTIFY_BASE_URL` | Public base URL used when constructing OAuth callback URLs behind a reverse proxy |
+| `DOWNTIFY_GITHUB_REPO` | GitHub repository checked for updates and APK releases (defaults to `Eleyon17/downtify`) |
 
 ---
 
+## Installing the Bundled Android App
+
+1. **Download the APK** from **[GitHub Releases](https://github.com/Eleyon17/downtify/releases)** (`downtify-v*.apk`) or directly from your running server under **Settings → Apps → Download APK**.
+2. **Sideload** the APK on your Android device (verify against the accompanying `.sha256` file if desired).
+3. **Connect to your server** by entering its address (or discovering it on the LAN if running Docker with `network_mode: host`), then either sign in with your account credentials or scan a pairing QR code from **Settings → Apps → Pair a phone**.
+
+> [!NOTE]
+> The Android client permits plain `http://` for home LAN use—over plain HTTP, credentials and device tokens travel unencrypted. Always use HTTPS (e.g., via a reverse proxy) or a VPN when connecting remotely. See [`android/README.md`](./android/README.md) for full mobile build, pairing, and Android Auto notes.
+
+---
+
+## Credits & License
+
+- **Upstream project:** This fork is built upon the work of [Henrique Sebastião](https://github.com/henriquesebastiao) and the contributors to **[`henriquesebastiao/downtify`](https://github.com/henriquesebastiao/downtify)** and **[`henriquesebastiao/downtify-android`](https://github.com/henriquesebastiao/downtify-android)**. If you love standard Downtify, please star and support the upstream project!
+- **Android UI inspiration:** Material 3 Expressive design patterns in the Android app take visual inspiration from [PixelPlayer](https://github.com/PixelPlayerHQ/PixelPlayer) (no PixelPlayer source code is included).
+- **Licenses:**
+  - Server & Web UI: **[AGPL-3.0](./LICENSE)**
+  - Bundled Android client (`android/`): **[GPL-3.0](./android/LICENSE)**
+  - Icons by [Font Awesome](https://fontawesome.com) (Free, [CC BY 4.0](https://fontawesome.com/license/free)), loaded via [Iconify](https://iconify.design).
+
 > [!WARNING]
-> Users are responsible for their actions and any legal consequences. Downtify does not support unauthorized downloading of copyrighted material and takes no responsibility for user actions.
-
-## Contributing
-
-Contributions, issues and feature requests are welcome. Check the [issues page](https://github.com/henriquesebastiao/downtify/issues) or open a pull request.
-
-Before sending a pull request, read [**CONTRIBUTING.md**](./CONTRIBUTING.md). It covers local setup, the coding and formatting standards (Ruff for Python, Prettier for the frontend), testing requirements, commit conventions and the pull request checklist.
-
-If Downtify has been useful to you, a star on GitHub helps other people find it.
-
-## Contributors
-
-Thanks for your contribution to the project!
-
-[![Contributors Avatars](https://contributors-img.web.app/image?repo=henriquesebastiao/downtify)](https://github.com/henriquesebastiao/downtify/graphs/contributors)
-
-## Support
-
-There are many ways to support Downtify:
-
-- Use it! Write about it! Star it! If you love Downtify, drop me a line and tell me what you love.
-- Blog about Downtify to spread the word. If you're good at writing, send PRs to improve the documentation at [downtify.henriquesebastiao.com](https://downtify.henriquesebastiao.com/).
-- Sponsor my work at https://www.buymeacoffee.com/henriquesebastiao
-
-<a href="https://www.buymeacoffee.com/henriquesebastiao" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
-
-## License
-
-Licensed under the [AGPL-3.0](https://github.com/henriquesebastiao/downtify?tab=AGPL-3.0-1-ov-file#readme) License.
-
-Icons by [Font Awesome](https://fontawesome.com) (Free, [CC BY 4.0](https://fontawesome.com/license/free)), loaded via [Iconify](https://iconify.design).
+> Users are solely responsible for their actions and any legal consequences. Downtify does not support unauthorized downloading of copyrighted material and takes no responsibility for user actions.
