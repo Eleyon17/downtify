@@ -816,7 +816,14 @@ def upgrade_track(
         if curr_fmt == 'flac':
             curr_bitrate_kbps = 9999
 
-        stage_now('downloading')
+        download_announced = False
+
+        def _announce_download() -> None:
+            nonlocal download_announced
+            if not download_announced:
+                download_announced = True
+                stage_now('downloading')
+
         basename = f'{full.stem}{UPGRADE_STAGING_MARKER}'
         try:
             old_key = file_content_key(full) or ''
@@ -886,6 +893,7 @@ def upgrade_track(
                             min_bitrate=t_br,
                         )
                         if local_source is not None and local_source.is_file():
+                            _announce_download()
                             staged_dest = (
                                 full.parent
                                 / f'{full.stem}{UPGRADE_STAGING_MARKER}.{t_fmt}'
@@ -915,6 +923,7 @@ def upgrade_track(
                                     song
                                 )
                         if video_id:
+                            _announce_download()
                             try:
                                 staged_path = downloader.fetch_audio(
                                     video_id,
@@ -952,6 +961,7 @@ def upgrade_track(
                             if v_id and match is None:
                                 video_id = v_id
                         if video_id:
+                            _announce_download()
                             try:
                                 staged_path = downloader.fetch_audio(
                                     video_id,
@@ -1765,13 +1775,15 @@ class LibraryUpgradeRunner:
         if queue_emitted:
             if outcome.status == JOB_FAILED:
                 _emit_queue('error', 0, outcome.detail or 'Upgrade failed')
-            else:
+            elif outcome.status == JOB_DONE and outcome.changed:
                 _emit_queue(
                     'done',
                     100,
                     outcome.detail or 'Upgraded',
                     filename=target_stored,
                 )
+            else:
+                _emit_queue('removed', 0, '')
         self.db.finish_job(
             run_id,
             target_stored,

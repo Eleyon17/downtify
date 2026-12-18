@@ -4,7 +4,7 @@
   >
     <!-- Active downloads (only when items are downloading) -->
     <section
-      v-if="pending"
+      v-if="showActiveDownloads && displayActiveItems.length"
       class="flex flex-col gap-3 rounded-panel border border-line-2 bg-surface p-4 sm:p-5 animate-rise"
     >
       <div class="flex items-center justify-between">
@@ -22,7 +22,7 @@
 
       <ul class="flex flex-col gap-2.5">
         <li
-          v-for="item in activeItems"
+          v-for="item in displayActiveItems"
           :key="item.key"
           class="flex items-center gap-3"
         >
@@ -166,6 +166,14 @@
             {{ t('home.jumpBackIn') }}
           </h2>
         </div>
+        <button
+          type="button"
+          class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-line-2 bg-surface px-3 py-1 text-xs font-semibold text-muted transition-colors hover:border-accent/40 hover:text-fg lg:hidden"
+          @click="openAllRecent"
+        >
+          <span>Show all</span>
+          <AppIcon name="chevron-right" :size="13" />
+        </button>
       </div>
 
       <div
@@ -176,9 +184,9 @@
             : ''
         "
       >
-        <!-- Large Spotlight Panel: song / item that just played -->
+        <!-- Large Spotlight Panel (desktop lg+ only) -->
         <article
-          class="group relative flex flex-col justify-center overflow-hidden rounded-panel border border-line-2 bg-surface p-4 shadow-lg transition-colors hover:border-line-3 sm:p-5"
+          class="group relative hidden flex-col justify-center overflow-hidden rounded-panel border border-line-2 bg-surface p-4 shadow-lg transition-colors hover:border-line-3 sm:p-5 lg:flex"
         >
           <!-- Ambient blurred artwork glow -->
           <img
@@ -313,57 +321,60 @@
           </div>
         </article>
 
-        <!-- Mobile strip (< lg): compact horizontal recently played songs -->
-        <div v-if="jumpRail.length" class="flex flex-col gap-2.5 lg:hidden">
-          <div class="flex items-center justify-between px-0.5 text-[11px] font-semibold tracking-wider text-muted uppercase">
-            <span>Recently Played</span>
-            <button
-              type="button"
-              class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-line-2 bg-surface px-2.5 py-0.5 text-[11px] font-semibold tracking-normal text-muted normal-case transition-colors hover:border-accent/40 hover:text-fg"
-              @click="openAllRecent"
+        <!-- Mobile strip (< lg): newest recently played locked leftmost, expanding right off-screen -->
+        <div
+          v-if="mobileRecentItems.length"
+          ref="mobileRecentRailRef"
+          class="-mx-4 flex gap-3.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:hidden"
+        >
+          <button
+            v-for="(entry, idx) in mobileRecentItems"
+            :key="`m-${entry.id}`"
+            type="button"
+            class="group flex w-32 shrink-0 cursor-pointer flex-col gap-1.5 text-left"
+            @click="playJumpItem(entry)"
+          >
+            <div
+              class="relative size-32 overflow-hidden rounded-[14px] bg-surface-3 shadow-md ring-1"
+              :class="
+                isJumpItemPlaying(entry) || idx === 0
+                  ? 'ring-accent/60'
+                  : 'ring-line-2/70'
+              "
             >
-              <span>Show all</span>
-              <AppIcon name="chevron-right" :size="12" />
-            </button>
-          </div>
-          <div class="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
-            <button
-              v-for="entry in jumpRail"
-              :key="`m-${entry.id}`"
-              type="button"
-              class="group flex w-28 shrink-0 cursor-pointer flex-col gap-1.5 text-left"
-              @click="playJumpItem(entry)"
-            >
-              <div class="relative size-28 overflow-hidden rounded-[12px] bg-surface-3 shadow-sm ring-1 ring-line-2/60">
-                <CoverArt
-                  :src="entry.cover"
-                  :covers="entry.covers"
-                  :fallback="entry.fallback"
-                  :name="entry.title"
-                  :icon="jumpIcon(entry.type)"
-                  rounded="rounded-[12px]"
-                  :letter-size="24"
-                  :icon-size="26"
-                  class="size-28"
-                />
-                <span
-                  class="absolute right-1.5 bottom-1.5 flex size-7 items-center justify-center rounded-full bg-black/65 text-white shadow"
-                >
-                  <EqBars v-if="isJumpItemPlaying(entry)" :size="11" />
-                  <AppIcon v-else name="play" :size="13" />
-                </span>
-              </div>
+              <CoverArt
+                :src="entry.cover"
+                :covers="entry.covers"
+                :fallback="entry.fallback"
+                :name="entry.title"
+                :icon="jumpIcon(entry.type)"
+                rounded="rounded-[14px]"
+                :letter-size="28"
+                :icon-size="30"
+                class="size-32"
+              />
               <span
-                class="truncate text-xs font-semibold leading-tight"
-                :class="isJumpItemPlaying(entry) ? 'text-accent' : 'text-fg'"
+                class="absolute right-2 bottom-2 flex size-8 items-center justify-center rounded-full shadow-md"
+                :class="
+                  isJumpItemPlaying(entry)
+                    ? 'bg-accent text-on-accent'
+                    : 'bg-black/65 text-white'
+                "
               >
-                {{ entry.title }}
+                <EqBars v-if="isJumpItemPlaying(entry)" :size="12" />
+                <AppIcon v-else name="play" :size="14" />
               </span>
-              <span v-if="entry.subtitle" class="truncate text-[11px] text-muted">
-                {{ entry.subtitle }}
-              </span>
-            </button>
-          </div>
+            </div>
+            <span
+              class="truncate text-xs font-semibold leading-tight"
+              :class="isJumpItemPlaying(entry) ? 'text-accent' : 'text-fg'"
+            >
+              {{ entry.title }}
+            </span>
+            <span v-if="entry.subtitle" class="truncate text-[11px] text-muted">
+              {{ entry.subtitle }}
+            </span>
+          </button>
         </div>
 
         <!-- Side Rail (desktop lg+): Recently played songs from library -->
@@ -769,7 +780,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import API from '/src/model/api'
 import AppIcon from '/src/components/ui/AppIcon.vue'
 import CoverArt from '/src/components/ui/CoverArt.vue'
@@ -811,6 +822,39 @@ const waiting = computed(
   () => queueItems.value.filter((item) => item.state === 'queued').length
 )
 const pending = computed(() => activeItems.value.length + waiting.value)
+const showActiveDownloads = ref(false)
+const lastActiveSnapshot = ref([])
+let hideDownloadsTimer = null
+
+watch(
+  [pending, activeItems],
+  ([count, active]) => {
+    if (active.length) lastActiveSnapshot.value = active
+    if (count > 0) {
+      if (hideDownloadsTimer) {
+        clearTimeout(hideDownloadsTimer)
+        hideDownloadsTimer = null
+      }
+      showActiveDownloads.value = true
+    } else if (showActiveDownloads.value) {
+      if (hideDownloadsTimer) clearTimeout(hideDownloadsTimer)
+      hideDownloadsTimer = setTimeout(() => {
+        showActiveDownloads.value = false
+        lastActiveSnapshot.value = []
+        hideDownloadsTimer = null
+      }, 650)
+    }
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  if (hideDownloadsTimer) clearTimeout(hideDownloadsTimer)
+})
+
+const displayActiveItems = computed(() =>
+  activeItems.value.length ? activeItems.value : lastActiveSnapshot.value
+)
 
 const recentAlbums = computed(() =>
   [...library.albums.value].sort((a, b) => b.added - a.added).slice(0, 12)
@@ -1096,7 +1140,7 @@ const jumpItems = computed(() => {
     if (seen.has(resolved.file)) continue
     seen.add(resolved.file)
     list.push(resolved)
-    if (list.length >= 5) break
+    if (list.length >= 15) break
   }
 
   if (list.length < 5) {
@@ -1117,6 +1161,15 @@ const jumpItems = computed(() => {
 
 const jumpSpotlight = computed(() => jumpItems.value[0] || null)
 const jumpRail = computed(() => jumpItems.value.slice(1, 5))
+const mobileRecentItems = computed(() => jumpItems.value.slice(0, 15))
+const mobileRecentRailRef = ref(null)
+
+watch(
+  () => mobileRecentItems.value[0]?.id,
+  () => {
+    mobileRecentRailRef.value?.scrollTo({ left: 0, behavior: 'smooth' })
+  }
+)
 
 const showAllRecent = ref(false)
 const loadingAllRecent = ref(false)

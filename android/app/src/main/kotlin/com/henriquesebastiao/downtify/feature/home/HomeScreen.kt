@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -37,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -605,24 +607,36 @@ private fun JumpBackInSpotlightSection(
     onOpenAlbum: (String) -> Unit,
 ) {
     val spotlight = tracks.firstOrNull() ?: return
-    val distinctRest = tracks.drop(1).distinctBy { it.id }.filterNot { it.id == spotlight.id }
-    val desktopRail = distinctRest.take(4)
-    val mobileStrip = distinctRest.take(8)
+    val distinctAll = tracks.distinctBy { it.id }
+    val desktopRail = distinctAll.drop(1).take(4)
+    val mobileStrip = distinctAll.take(15)
     var showAllRecent by rememberSaveable { mutableStateOf(false) }
-    Column(
-        Modifier.padding(vertical = Spacing.md),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = Spacing.md),
     ) {
-        Text(
-            stringResource(R.string.home_jump_back_in),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .padding(horizontal = Spacing.screen)
-                .semantics { heading() },
-        )
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val wide = maxWidth >= 800.dp && desktopRail.isNotEmpty()
+        val wide = maxWidth >= 800.dp
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.screen),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    stringResource(R.string.home_jump_back_in),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() },
+                )
+                if (!wide) {
+                    TextButton(onClick = { showAllRecent = true }) {
+                        Text("Show all", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
             if (wide) {
                 Row(
                     Modifier
@@ -638,36 +652,24 @@ private fun JumpBackInSpotlightSection(
                         onOpenAlbum = onOpenAlbum,
                         modifier = Modifier.weight(1.15f),
                     )
-                    RecentlyPlayedRail(
-                        tracks = desktopRail,
-                        playingTrackId = playingTrackId,
-                        isPlaying = isPlaying,
-                        onPlayTrack = onPlayTrack,
-                        onShowAll = { showAllRecent = true },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    JumpSpotlightCard(
-                        track = spotlight,
-                        isPlaying = isPlaying && playingTrackId == spotlight.id,
-                        onPlay = { onPlayTrack(spotlight) },
-                        onOpenAlbum = onOpenAlbum,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = Spacing.screen),
-                    )
-                    if (mobileStrip.isNotEmpty()) {
-                        RecentlyPlayedStrip(
-                            tracks = mobileStrip,
+                    if (desktopRail.isNotEmpty()) {
+                        RecentlyPlayedRail(
+                            tracks = desktopRail,
                             playingTrackId = playingTrackId,
                             isPlaying = isPlaying,
                             onPlayTrack = onPlayTrack,
                             onShowAll = { showAllRecent = true },
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
+            } else {
+                RecentlyPlayedStrip(
+                    tracks = mobileStrip,
+                    playingTrackId = playingTrackId,
+                    isPlaying = isPlaying,
+                    onPlayTrack = onPlayTrack,
+                )
             }
         }
     }
@@ -812,62 +814,55 @@ private fun RecentlyPlayedStrip(
     playingTrackId: String?,
     isPlaying: Boolean,
     onPlayTrack: (Track) -> Unit,
-    onShowAll: () -> Unit,
 ) {
     val covers = LocalCoverUrls.current
     val scheme = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.screen),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = "Recently played",
-                style = MaterialTheme.typography.labelLarge,
-                color = scheme.onSurfaceVariant,
-                fontWeight = FontWeight.SemiBold,
-            )
-            TextButton(onClick = onShowAll) {
-                Text("Show all", style = MaterialTheme.typography.labelMedium)
-            }
+    val listState = rememberLazyListState()
+    LaunchedEffect(tracks.firstOrNull()?.id) {
+        if (tracks.isNotEmpty()) {
+            listState.scrollToItem(0)
         }
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = Spacing.screen),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            items(tracks, key = { it.id }) { track ->
-                val active = playingTrackId == track.id
-                Column(
-                    modifier = Modifier
-                        .width(104.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onPlayTrack(track) }
-                        .padding(bottom = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+    }
+    LazyRow(
+        state = listState,
+        contentPadding = PaddingValues(horizontal = Spacing.screen),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        itemsIndexed(tracks, key = { _, it -> it.id }) { idx, track ->
+            val active = playingTrackId == track.id
+            Column(
+                modifier = Modifier
+                    .width(120.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { onPlayTrack(track) }
+                    .padding(bottom = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    border = if (active || idx == 0) {
+                        BorderStroke(1.5.dp, scheme.primary.copy(alpha = 0.65f))
+                    } else {
+                        null
+                    },
+                    modifier = Modifier.size(120.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(104.dp)
-                            .clip(RoundedCornerShape(14.dp)),
-                    ) {
+                    Box(Modifier.fillMaxSize()) {
                         Artwork(
                             url = covers.track(track.id.takeIf { track.hasCover }, ServerUrls.COVER_MEDIUM),
                             contentDescription = track.displayTitle,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(16.dp),
                             placeholderIcon = DowntifyIcons.Song,
                             modifier = Modifier.fillMaxSize(),
                         )
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .padding(6.dp)
-                                .size(28.dp)
+                                .padding(7.dp)
+                                .size(30.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (active) scheme.primary else Color.Black.copy(alpha = 0.62f),
+                                    if (active) scheme.primary else Color.Black.copy(alpha = 0.65f),
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -877,26 +872,26 @@ private fun RecentlyPlayedStrip(
                                 ),
                                 contentDescription = null,
                                 tint = if (active) scheme.onPrimary else Color.White,
-                                modifier = Modifier.size(15.dp),
+                                modifier = Modifier.size(16.dp),
                             )
                         }
                     }
-                    Text(
-                        text = track.displayTitle,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (active) scheme.primary else scheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = track.displayArtist,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
+                Text(
+                    text = track.displayTitle,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (active) scheme.primary else scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = track.displayArtist,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

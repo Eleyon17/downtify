@@ -14,9 +14,9 @@ import os
 import re
 import tempfile
 import threading
-import urllib.parse
 from collections import OrderedDict
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
@@ -303,8 +303,22 @@ _MEM_CACHE: OrderedDict[tuple[str, int, str], TranslatedLyrics] = OrderedDict()
 
 _HTTP_CLIENT_LOCK = threading.Lock()
 _HTTP_CLIENT: Optional[httpx.Client] = None
+_INFLIGHT_LOCK = threading.Lock()
+_INFLIGHT_LOCKS: dict[tuple[str, str], threading.Lock] = {}
 
 _global_translation_store: Optional[LyricsTranslationStore] = None
+
+
+def _inflight_lock(file_key: str, target_lang: str) -> threading.Lock:
+    key = (file_key, target_lang)
+    with _INFLIGHT_LOCK:
+        lock = _INFLIGHT_LOCKS.get(key)
+        if lock is None:
+            if len(_INFLIGHT_LOCKS) > 512:
+                _INFLIGHT_LOCKS.clear()
+            lock = threading.Lock()
+            _INFLIGHT_LOCKS[key] = lock
+        return lock
 
 
 def _http_client() -> httpx.Client:
@@ -313,7 +327,10 @@ def _http_client() -> httpx.Client:
         with _HTTP_CLIENT_LOCK:
             if _HTTP_CLIENT is None:
                 _HTTP_CLIENT = httpx.Client(
-                    timeout=_TIMEOUT,
+                    timeout=httpx.Timeout(6.0, connect=3.0),
+                    limits=httpx.Limits(
+                        max_connections=16, max_keepalive_connections=8
+                    ),
                     headers={'User-Agent': _USER_AGENT},
                 )
     return _HTTP_CLIENT
@@ -385,14 +402,16 @@ def read_cached_translation(
 
     # 0. Bounded in-memory LRU cache
     mem_hit = _mem_cache_get(file_key, mtime_ns, norm_target)
-    if mem_hit is not None and mem_hit.has_any():
+    if mem_hit is not None and (
+        mem_hit.has_any() or mem_hit.source_lang == norm_target
+    ):
         return mem_hit
 
     store = get_translation_store()
 
     # 1. SQLite database
     hit = store.get(file_key, norm_target)
-    if hit and hit.has_any():
+    if hit and (hit.has_any() or hit.source_lang == norm_target):
         _mem_cache_put(file_key, mtime_ns, norm_target, hit)
         return hit
 
@@ -460,7 +479,7 @@ def write_cached_translation(
         source_lang=source_lang,
         target_lang=norm_target,
     )
-    if cached_entry.has_any():
+    if cached_entry.has_any() or source_lang == norm_target:
         _mem_cache_put(
             file_key, _audio_mtime_ns(audio_path), norm_target, cached_entry
         )
@@ -506,46 +525,73 @@ def _translate_line_offline(text: str, source_lang: str, target_lang: str) -> Op
     return result if matched else None
 
 
-def _translate_text_api(text: str, source_lang: str, target_lang: str) -> str:
-    """Translate text using free keyless translation APIs with graceful fallbacks."""
-    if not text.strip():
-        return ''
-
-    # Clean text to translate
-    query = text.strip()
-
+def _google_translate_gtx(
+    query: str, source_lang: str, target_lang: str
+) -> str:
+    """Translate text via Google Translate gtx POST (handles large batches cleanly)."""
     client = _http_client()
-
-    # 1. MyMemory free keyless API
     try:
-        url = 'https://api.mymemory.translated.net/get'
-        params = {'q': query, 'langpair': f'{source_lang}|{target_lang}'}
-        resp = client.get(url, params=params, timeout=_TIMEOUT)
+        resp = client.post(
+            'https://translate.googleapis.com/translate_a/single',
+            params={
+                'client': 'gtx',
+                'sl': source_lang,
+                'tl': target_lang,
+                'dt': 't',
+            },
+            data={'q': query},
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            if data and isinstance(data, list) and data[0]:
+                chunks = [
+                    chunk[0] for chunk in data[0] if chunk and chunk[0]
+                ]
+                return ''.join(chunks).strip()
+    except Exception:
+        logger.debug('Google translate gtx request failed')
+    return ''
+
+
+def _mymemory_translate(
+    query: str, source_lang: str, target_lang: str
+) -> str:
+    """Fallback keyless translation via MyMemory (capped at 450 chars)."""
+    if len(query) > 450:
+        return ''
+    client = _http_client()
+    try:
+        resp = client.get(
+            'https://api.mymemory.translated.net/get',
+            params={'q': query, 'langpair': f'{source_lang}|{target_lang}'},
+        )
         if resp.status_code == 200:
             data = resp.json()
             translated = (data.get('responseData') or {}).get('translatedText')
             if translated and not str(translated).startswith(
-                'MYMEMORY WARNING'
+                ('MYMEMORY WARNING', 'QUERY LENGTH LIMIT')
             ):
                 return str(translated).strip()
     except Exception:
         logger.debug('MyMemory translation request failed')
+    return ''
 
-    # 2. Google Translate client gtx fallback
-    try:
-        url = (
-            'https://translate.googleapis.com/translate_a/single'
-            f'?client=gtx&sl={source_lang}&tl={target_lang}&dt=t'
-            f'&q={urllib.parse.quote(query)}'
-        )
-        resp = client.get(url, timeout=_TIMEOUT)
-        if resp.status_code == 200:
-            data = resp.json()
-            if data and isinstance(data, list) and data[0]:
-                chunks = [chunk[0] for chunk in data[0] if chunk and chunk[0]]
-                return ''.join(chunks).strip()
-    except Exception:
-        logger.debug('Google translate gtx request failed')
+
+def _translate_text_api(text: str, source_lang: str, target_lang: str) -> str:
+    """Translate text using fast Google gtx POST first, then MyMemory, then offline."""
+    query = text.strip()
+    if not query:
+        return ''
+
+    # 1. Google Translate gtx (fast, supports large multiline batches, preserves newlines)
+    translated = _google_translate_gtx(query, source_lang, target_lang)
+    if translated:
+        return translated
+
+    # 2. MyMemory fallback (only for short queries within its 500-char limit)
+    translated = _mymemory_translate(query, source_lang, target_lang)
+    if translated:
+        return translated
 
     # 3. Offline dictionary fallback
     offline = _translate_line_offline(text, source_lang, target_lang)
@@ -555,58 +601,98 @@ def _translate_text_api(text: str, source_lang: str, target_lang: str) -> str:
     return ''
 
 
+def _translate_unique_batch(
+    batch: list[str], source_lang: str, target_lang: str
+) -> list[str]:
+    """Translate a batch of unique non-empty lines in 1 call, splitting only if needed."""
+    if not batch:
+        return []
+    if len(batch) == 1:
+        return [_translate_text_api(batch[0], source_lang, target_lang)]
+
+    joined = '\n'.join(batch)
+    translated_joined = _google_translate_gtx(joined, source_lang, target_lang)
+    if translated_joined:
+        t_lines = [ln.strip() for ln in translated_joined.splitlines() if ln.strip()]
+        if len(t_lines) == len(batch):
+            return t_lines
+
+    # Subdivide recursively once before falling back to parallel line calls
+    if len(batch) > 6:
+        mid = len(batch) // 2
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            left_f = pool.submit(
+                _translate_unique_batch, batch[:mid], source_lang, target_lang
+            )
+            right_f = pool.submit(
+                _translate_unique_batch, batch[mid:], source_lang, target_lang
+            )
+            return left_f.result() + right_f.result()
+
+    # Small mismatched chunk: translate in parallel instead of sequentially
+    with ThreadPoolExecutor(max_workers=min(6, len(batch))) as pool:
+        return list(
+            pool.map(
+                lambda ln: _translate_text_api(ln, source_lang, target_lang),
+                batch,
+            )
+        )
+
+
 def translate_lines(
     lines: Sequence[str], source_lang: str, target_lang: str
 ) -> list[str]:
-    """Translate a list of lines, preserving line order and blank lines."""
+    """Translate lines fast: deduplicate repeated choruses and batch up to ~3200 chars."""
     norm_source = normalize_lang_code(source_lang)
     norm_target = normalize_lang_code(target_lang)
     if norm_source == norm_target:
         return list(lines)
-    results: list[str] = []
-    # Batch chunks of up to 10 lines separated by newline to preserve rate limits
-    chunk_size = 10
-    for i in range(0, len(lines), chunk_size):
-        chunk = lines[i : i + chunk_size]
-        non_empty_indices = [
-            idx for idx, line in enumerate(chunk) if line.strip()
-        ]
-        if not non_empty_indices:
-            results.extend(['' for _ in chunk])
-            continue
 
-        non_empty_lines = [chunk[idx].strip() for idx in non_empty_indices]
-        if len(non_empty_lines) == 1:
-            single = _translate_text_api(
-                non_empty_lines[0], source_lang, target_lang
-            )
-            chunk_out = ['' for _ in chunk]
-            chunk_out[non_empty_indices[0]] = single or ''
-            results.extend(chunk_out)
-            continue
+    # Deduplicate non-empty lines so repeated choruses are only translated once
+    unique_lines: list[str] = list(
+        dict.fromkeys(ln.strip() for ln in lines if ln.strip())
+    )
+    if not unique_lines:
+        return ['' for _ in lines]
 
-        joined = '\n'.join(non_empty_lines)
-        translated_joined = _translate_text_api(
-            joined, source_lang, target_lang
+    # Pack into large character-budgeted chunks (~3200 chars / 80 lines max)
+    chunks: list[list[str]] = []
+    curr: list[str] = []
+    curr_chars = 0
+    for ln in unique_lines:
+        ln_len = len(ln) + 1
+        if curr and (curr_chars + ln_len > 3200 or len(curr) >= 80):
+            chunks.append(curr)
+            curr = [ln]
+            curr_chars = ln_len
+        else:
+            curr.append(ln)
+            curr_chars += ln_len
+    if curr:
+        chunks.append(curr)
+
+    if len(chunks) == 1:
+        translated_unique = _translate_unique_batch(
+            chunks[0], norm_source, norm_target
         )
-        if translated_joined:
-            t_lines = [ln.strip() for ln in translated_joined.splitlines()]
-            if len(t_lines) == len(non_empty_indices):
-                chunk_out = ['' for _ in chunk]
-                for idx, trans_line in zip(non_empty_indices, t_lines):
-                    chunk_out[idx] = trans_line
-                results.extend(chunk_out)
-                continue
+    else:
+        with ThreadPoolExecutor(max_workers=min(4, len(chunks))) as pool:
+            batch_results = list(
+                pool.map(
+                    lambda ch: _translate_unique_batch(
+                        ch, norm_source, norm_target
+                    ),
+                    chunks,
+                )
+            )
+        translated_unique = [
+            item for sub in batch_results for item in sub
+        ]
 
-        # Fallback line by line if chunk split count mismatched
-        for line in chunk:
-            if not line.strip():
-                results.append('')
-            else:
-                t = _translate_text_api(line, source_lang, target_lang)
-                results.append(t or '')
-
-    return results
+    trans_map = dict(zip(unique_lines, translated_unique))
+    return [
+        trans_map.get(ln.strip(), '') if ln.strip() else '' for ln in lines
+    ]
 
 
 def translate_lyrics(
@@ -657,12 +743,14 @@ def translate_lyrics(
                 out_synced_lines.append(f'{stamp_part}{orig}')
         translated_synced = '\n'.join(out_synced_lines).strip() or None
 
-    if plain:
-        plain_lines = plain.splitlines()
-        translated_plain_lines = translate_lines(plain_lines, norm_src, norm_target)
-        translated_plain = '\n'.join(translated_plain_lines).strip() or None
-    elif translated_synced:
+    if translated_synced:
         translated_plain = _LRC_STAMP.sub('', translated_synced).strip() or None
+    elif plain:
+        plain_lines = plain.splitlines()
+        translated_plain_lines = translate_lines(
+            plain_lines, norm_src, norm_target
+        )
+        translated_plain = '\n'.join(translated_plain_lines).strip() or None
 
     return TranslatedLyrics(
         synced=translated_synced,
@@ -681,57 +769,63 @@ def get_or_translate_lyrics(
     """Retrieve translation from offline cache or translate and cache it."""
     norm_target = normalize_lang_code(target_lang)
 
-    # 1. Check local offline cache
-    cached = read_cached_translation(audio_path, norm_target)
-    if cached and cached.has_any():
-        return {
-            'synced': original_synced or '',
-            'plain': original_plain or '',
-            'source_lang': cached.source_lang,
-            'target_lang': norm_target,
-            'translated_synced': cached.synced,
-            'translated_plain': cached.plain,
-            'same_language': cached.source_lang == norm_target,
-        }
+    file_key = str(audio_path.resolve())
+    with _inflight_lock(file_key, norm_target):
+        # 1. Check local offline cache (including cached same-language hits)
+        cached = read_cached_translation(audio_path, norm_target)
+        if cached and (cached.has_any() or cached.source_lang == norm_target):
+            return {
+                'synced': original_synced or '',
+                'plain': original_plain or '',
+                'source_lang': cached.source_lang,
+                'target_lang': norm_target,
+                'translated_synced': cached.synced,
+                'translated_plain': cached.plain,
+                'same_language': cached.source_lang == norm_target,
+            }
 
-    # 2. Detect source language
-    sample_text = original_plain or _LRC_STAMP.sub('', original_synced or '')
-    detected_src = detect_lyrics_language(sample_text)
-    norm_src = normalize_lang_code(detected_src)
+        # 2. Detect source language
+        sample_text = original_plain or _LRC_STAMP.sub(
+            '', original_synced or ''
+        )
+        detected_src = detect_lyrics_language(sample_text)
+        norm_src = normalize_lang_code(detected_src)
 
-    if norm_src == norm_target:
-        # Same language: remember in cache so we don't re-detect every time
-        write_cached_translation(audio_path, norm_target, norm_src, None, None)
+        if norm_src == norm_target:
+            write_cached_translation(
+                audio_path, norm_target, norm_src, None, None
+            )
+            return {
+                'synced': original_synced or '',
+                'plain': original_plain or '',
+                'source_lang': norm_src,
+                'target_lang': norm_target,
+                'translated_synced': None,
+                'translated_plain': None,
+                'same_language': True,
+            }
+
+        # 3. Perform fast batched translation
+        result = translate_lyrics(
+            original_synced, original_plain, norm_target, source_lang=norm_src
+        )
+
+        # 4. Save to disk & database cache only when translation succeeded
+        if result.has_any():
+            write_cached_translation(
+                audio_path,
+                norm_target,
+                norm_src,
+                result.synced,
+                result.plain,
+            )
+
         return {
             'synced': original_synced or '',
             'plain': original_plain or '',
             'source_lang': norm_src,
             'target_lang': norm_target,
-            'translated_synced': None,
-            'translated_plain': None,
-            'same_language': True,
+            'translated_synced': result.synced,
+            'translated_plain': result.plain,
+            'same_language': False,
         }
-
-    # 3. Perform translation
-    result = translate_lyrics(
-        original_synced, original_plain, norm_target, source_lang=norm_src
-    )
-
-    # 4. Save to disk & database cache
-    write_cached_translation(
-        audio_path,
-        norm_target,
-        norm_src,
-        result.synced,
-        result.plain,
-    )
-
-    return {
-        'synced': original_synced or '',
-        'plain': original_plain or '',
-        'source_lang': norm_src,
-        'target_lang': norm_target,
-        'translated_synced': result.synced,
-        'translated_plain': result.plain,
-        'same_language': False,
-    }

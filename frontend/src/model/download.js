@@ -237,6 +237,12 @@ API.onMessage((data) => {
     syncQueueFromServer().catch(() => {})
     return
   }
+  if (data.type === 'queue_remove' || data.status === 'removed') {
+    const target = data.song || (data.song_id ? { song_id: data.song_id } : null)
+    if (target) removeSong(target)
+    ensureQueuePoll()
+    return
+  }
   if (!data.song) return
   const item = findItem(data.song) || appendSong(data.song)
   if (data.status === 'done') {

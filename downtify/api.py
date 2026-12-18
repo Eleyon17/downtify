@@ -6434,6 +6434,21 @@ def report_upgrade_queue_job(event: dict[str, Any]) -> None:
     if not isinstance(song, dict):
         return
     status = str(event.get('status') or 'downloading')
+    if status == 'removed':
+        song_id = str(song.get('song_id') or '')
+        if song_id:
+            state.download_jobs.pop(song_id, None)
+        loop = state.loop
+        if loop is not None:
+            asyncio.run_coroutine_threadsafe(
+                state.connections.broadcast({
+                    'type': 'queue_remove',
+                    'song_id': song_id,
+                    'song': song,
+                }),
+                loop,
+            )
+        return
     origin = _clean_origin(event.get('origin') or 'Upgrade from Library')
     song_id = _register_job(song, status=status, origin=origin)
     job = state.download_jobs.get(song_id)
