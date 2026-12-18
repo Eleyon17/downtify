@@ -73,7 +73,7 @@ function retitlePlaylist(previous, name) {
 }
 
 const TRACKS_KEY = 'downtify-recent-tracks'
-const TRACKS_LIMIT = 12
+const TRACKS_LIMIT = 100
 
 function readTracks() {
   try {
@@ -129,10 +129,11 @@ function rememberTrack(track) {
     streamVideoId: String(track.streamVideoId || ''),
     playedAt: Date.now(),
   }
-  const next = [
-    entry,
-    ...recentTracks.value.filter((item) => item.key !== key),
-  ].slice(0, TRACKS_LIMIT)
+  const prev = recentTracks.value
+  const next =
+    prev.length && prev[0]?.key === key
+      ? [entry, ...prev.slice(1)]
+      : [entry, ...prev].slice(0, TRACKS_LIMIT)
   recentTracks.value = next
   persistTracks(next)
 }

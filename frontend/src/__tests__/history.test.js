@@ -55,4 +55,19 @@ describe('history', () => {
       cover: '/cover?file=1989.mp3',
     })
   })
+
+  it('retains the last 100 played library tracks with most recent first', () => {
+    const history = useHistory()
+    history.recentTracks.value = []
+    for (let i = 1; i <= 115; i += 1) {
+      history.rememberTrack({
+        file: `artist/track-${i}.flac`,
+        title: `Track ${i}`,
+        artist: 'Artist',
+      })
+    }
+    expect(history.recentTracks.value).toHaveLength(100)
+    expect(history.recentTracks.value[0].title).toBe('Track 115')
+    expect(history.recentTracks.value[99].title).toBe('Track 16')
+  })
 })

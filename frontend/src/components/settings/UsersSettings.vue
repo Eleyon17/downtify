@@ -1,32 +1,34 @@
 <template>
   <div class="flex min-w-0 flex-col gap-8">
     <SettingGroup :title="t('users.title')" :description="t('users.hint')">
-      <div class="flex items-center justify-between gap-3 px-5 py-4">
-        <p class="text-sm text-muted">
-          {{ t('users.count', { count: users.length }) }}
-        </p>
+      <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+          <span class="font-medium text-fg">
+            {{ t('users.count', { count: users.length }) }}
+          </span>
+          <span v-if="stats?.totals" class="text-xs tabular">
+            {{ formatGb(stats.totals.bytes) }} total music · {{ stats.totals.playlists || 0 }} playlists
+          </span>
+        </div>
         <UiButton variant="primary" icon="plus" @click="openCreate">
           {{ t('users.add') }}
         </UiButton>
       </div>
-      <p v-if="totalsLine()" class="px-5 pb-4 text-[12px] text-muted">
-        {{ t('users.usageTotal') }}: {{ totalsLine() }}
-      </p>
-      <ul class="flex flex-col">
+      <ul class="flex flex-col divide-y divide-line-2">
         <li
           v-for="user in users"
           :key="user.id"
-          class="flex items-center gap-3 px-5 py-3"
+          class="flex flex-col gap-3 px-5 py-4"
         >
-          <span
-            class="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm font-bold text-muted uppercase"
-            aria-hidden="true"
-          >
-            {{ (user.display_name || user.username).slice(0, 1) }}
-          </span>
-          <span class="flex min-w-0 flex-1 flex-col">
-            <span class="flex items-center gap-2">
-              <span class="truncate text-sm font-semibold">{{
+          <div class="flex items-center gap-3">
+            <span
+              class="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent/12 text-sm font-bold text-accent uppercase"
+              aria-hidden="true"
+            >
+              {{ (user.display_name || user.username).slice(0, 1) }}
+            </span>
+            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+              <span class="truncate text-sm font-semibold text-fg">{{
                 user.display_name || user.username
               }}</span>
               <span
@@ -41,22 +43,61 @@
                 >{{ t('account.roleAdmin') }}</UiBadge
               >
               <UiBadge v-if="user.id === me?.id">{{ t('users.you') }}</UiBadge>
-            </span>
-            <span class="truncate text-[12px] text-muted">
-              {{ details(user) }}
-            </span>
-          </span>
-          <UiIconButton
-            icon="pencil"
-            :label="t('users.edit', { name: user.username })"
-            @click="openEdit(user)"
-          />
-          <UiIconButton
-            v-if="user.id !== me?.id"
-            icon="trash"
-            :label="t('users.delete', { name: user.username })"
-            @click="remove(user)"
-          />
+              <UiBadge v-if="user.default_password" tone="warn">
+                {{ t('users.defaultPassword') }}
+              </UiBadge>
+            </div>
+            <div class="flex shrink-0 items-center gap-1">
+              <UiIconButton
+                icon="pencil"
+                :label="t('users.edit', { name: user.username })"
+                @click="openEdit(user)"
+              />
+              <UiIconButton
+                v-if="user.id !== me?.id"
+                icon="trash"
+                :label="t('users.delete', { name: user.username })"
+                @click="remove(user)"
+              />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div class="flex flex-col gap-0.5 rounded-[12px] border border-line-2/80 bg-surface-2/45 px-3 py-2">
+              <span class="text-[11px] font-medium text-muted">Sign-up date</span>
+              <span
+                class="truncate text-xs font-semibold text-fg tabular"
+                :title="user.created_at || ''"
+              >
+                {{ formatDate(user.created_at) }}
+              </span>
+            </div>
+            <div class="flex flex-col gap-0.5 rounded-[12px] border border-line-2/80 bg-surface-2/45 px-3 py-2">
+              <span class="text-[11px] font-medium text-muted">Last login</span>
+              <span
+                class="truncate text-xs font-semibold text-fg tabular"
+                :title="user.last_login_at ? formatDateTime(user.last_login_at) : ''"
+              >
+                {{
+                  user.last_login_at
+                    ? timeAgo(user.last_login_at, locale)
+                    : 'Never'
+                }}
+              </span>
+            </div>
+            <div class="flex flex-col gap-0.5 rounded-[12px] border border-line-2/80 bg-surface-2/45 px-3 py-2">
+              <span class="text-[11px] font-medium text-muted">Requested music</span>
+              <span class="truncate text-xs font-semibold text-accent tabular">
+                {{ formatGb(userStatsOf(user)?.bytes) }}
+              </span>
+            </div>
+            <div class="flex flex-col gap-0.5 rounded-[12px] border border-line-2/80 bg-surface-2/45 px-3 py-2">
+              <span class="text-[11px] font-medium text-muted">Playlists</span>
+              <span class="truncate text-xs font-semibold text-fg tabular">
+                {{ userStatsOf(user)?.playlists ?? 0 }}
+              </span>
+            </div>
+          </div>
         </li>
       </ul>
     </SettingGroup>
@@ -203,7 +244,7 @@ import SettingRow from './SettingRow.vue'
 import API from '/src/model/api'
 import { useAuth } from '/src/model/auth'
 import { useUi } from '/src/model/ui'
-import { formatBytes, timeAgo } from '/src/lib/format'
+import { timeAgo } from '/src/lib/format'
 import { useI18n } from '/src/i18n'
 
 const { t, locale } = useI18n()
@@ -235,44 +276,35 @@ async function load() {
   }
 }
 
-function usageParts(row) {
-  return [
-    t('users.tracksStat', { count: row.tracks }),
-    formatBytes(row.bytes),
-    t('users.likesStat', { count: row.likes }),
-    t('users.playlistsStat', { count: row.playlists }),
-    t('users.trafficStat', {
-      down: formatBytes(row.traffic_in),
-      up: formatBytes(row.traffic_out),
-    }),
-  ].join(' · ')
+function userStatsOf(user) {
+  return stats.value?.users?.find((entry) => entry.id === user.id) || null
 }
 
-function usageOf(user) {
-  const row = stats.value?.users?.find((entry) => entry.id === user.id)
-  if (!row) return ''
-  return usageParts(row)
+function formatGb(bytes) {
+  const gb = (Number(bytes) || 0) / (1024 * 1024 * 1024)
+  return `${gb.toFixed(2)} GB`
 }
 
-function details(user) {
-  const parts = [
-    user.last_login_at
-      ? t('users.lastSignIn', {
-          when: timeAgo(user.last_login_at, locale.value),
-        })
-      : t('users.neverSignedIn'),
-  ]
-  if (user.devices) parts.push(t('apps.deviceCount', { count: user.devices }))
-  if (user.default_password) parts.push(t('users.defaultPassword'))
-  const usage = usageOf(user)
-  if (usage) parts.push(usage)
-  return parts.join(' · ')
+function formatDate(iso) {
+  if (!iso) return '—'
+  try {
+    return new Date(iso).toLocaleDateString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    })
+  } catch {
+    return String(iso).slice(0, 10)
+  }
 }
 
-function totalsLine() {
-  const totals = stats.value?.totals
-  if (!totals) return ''
-  return usageParts(totals)
+function formatDateTime(iso) {
+  if (!iso) return ''
+  try {
+    return new Date(iso).toLocaleString()
+  } catch {
+    return String(iso)
+  }
 }
 
 function openCreate() {

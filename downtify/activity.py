@@ -863,7 +863,7 @@ class ActivityLog:
             'by_day_series': by_day_series,
             'by_weekday': by_weekday_list,
             'by_hour': by_hour_list,
-            'recent_plays': list(reversed(recent_plays[-15:])),
+            'recent_plays': list(reversed(recent_plays[-100:])),
             'library_coverage': {
                 'tracks_played': unique_tracks_count,
                 'total_tracks': lib_tracks,

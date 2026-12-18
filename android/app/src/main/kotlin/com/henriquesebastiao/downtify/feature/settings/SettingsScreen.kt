@@ -5,8 +5,12 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -21,21 +25,29 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,6 +57,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
@@ -52,8 +65,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -62,6 +78,7 @@ import com.henriquesebastiao.downtify.R
 import com.henriquesebastiao.downtify.core.data.session.ConnectionState
 import com.henriquesebastiao.downtify.core.data.settings.ThemeMode
 import com.henriquesebastiao.downtify.core.data.settings.UserSettings
+import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
 import com.henriquesebastiao.downtify.core.designsystem.component.ChoiceGroup
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyLogo
@@ -83,7 +100,9 @@ import com.henriquesebastiao.downtify.core.model.StreamFormat
 import com.henriquesebastiao.downtify.core.model.StreamQuality
 import com.henriquesebastiao.downtify.core.model.Transcoding
 import com.henriquesebastiao.downtify.core.model.formatBytes
+import com.henriquesebastiao.downtify.core.network.dto.ListeningStatsWindowDto
 import com.henriquesebastiao.downtify.ui.common.GroupTitle
+import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.GroupedList
 import com.henriquesebastiao.downtify.ui.common.GroupedRow
 import com.henriquesebastiao.downtify.ui.common.RowAction
@@ -419,6 +438,7 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StatsDialog(
     state: SettingsUiState,
@@ -429,12 +449,18 @@ private fun StatsDialog(
     var allTime by rememberSaveable { mutableStateOf(false) }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     val stats = state.stats
+    val covers = LocalCoverUrls.current
+    val scheme = MaterialTheme.colorScheme
 
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Clear listening data?") },
-            text = { Text("Reset all your listening history, play counts, and skip counts on the server?") },
+            text = {
+                Text(
+                    "Reset your 30-day and lifetime listening stats on the server? Your library, playlists, and liked songs are untouched.",
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -442,7 +468,7 @@ private fun StatsDialog(
                         onClear()
                     },
                 ) {
-                    Text("Clear data", color = MaterialTheme.colorScheme.error)
+                    Text("Clear data", color = scheme.error)
                 }
             },
             dismissButton = {
@@ -452,67 +478,583 @@ private fun StatsDialog(
         return
     }
 
-    AlertDialog(
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text("Listening stats") },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            topBar = {
+                TopAppBar(
+                    title = { Text("Listening stats", fontWeight = FontWeight.Bold) },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(painterResource(DowntifyIcons.Back), contentDescription = "Close")
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = onRefresh) {
+                            Icon(painterResource(DowntifyIcons.Refresh), contentDescription = "Refresh")
+                        }
+                    },
+                )
+            },
+        ) { innerPadding ->
+            val window: ListeningStatsWindowDto? = stats?.window(allTime)
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    OutlinedButton(onClick = { allTime = false }) {
-                        Text(if (!allTime) "● Last 30 days" else "Last 30 days")
-                    }
-                    OutlinedButton(onClick = { allTime = true }) {
-                        Text(if (allTime) "● Lifetime" else "Lifetime")
-                    }
+                item(key = "scope") {
+                    ChoiceGroup(
+                        options = listOf(false, true),
+                        selected = allTime,
+                        label = { if (it) "Lifetime" else "Last 30 days" },
+                        onSelect = { allTime = it },
+                        containerColor = scheme.surfaceContainerHigh,
+                    )
                 }
+
                 when {
-                    state.statsLoading -> Text("Loading stats...")
-                    stats == null -> Text("No listening stats available yet.")
+                    state.statsLoading && stats == null -> item(key = "loading") {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = Spacing.xxl),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    }
+
+                    window == null || window.totalPlays == 0 -> item(key = "empty") {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = scheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(Spacing.xl),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            ) {
+                                Icon(
+                                    painterResource(DowntifyIcons.Graphic),
+                                    contentDescription = null,
+                                    tint = scheme.primary,
+                                    modifier = Modifier.size(36.dp),
+                                )
+                                Text(
+                                    text = if (!allTime && (stats?.window(true)?.totalPlays ?: 0) > 0) {
+                                        "No plays in the last 30 days"
+                                    } else {
+                                        "No listening stats yet"
+                                    },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = if (!allTime && (stats?.window(true)?.totalPlays ?: 0) > 0) {
+                                        "Switch to Lifetime to view your all-time listening history."
+                                    } else {
+                                        "Play songs from your library and your stats will appear here."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = scheme.onSurfaceVariant,
+                                )
+                                if (!allTime && (stats?.window(true)?.totalPlays ?: 0) > 0) {
+                                    TextButton(onClick = { allTime = true }) {
+                                        Text("View Lifetime Stats")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     else -> {
-                        val totals = if (allTime) stats.lifetime else stats.totals
-                        val plays = totals.plays
-                        val hours = totals.hours
-                        val topArtists = stats.topArtists
-                        val topGenres = stats.topGenres
-                        Text(
-                            "$plays plays · $hours hrs listened",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        if (topArtists.isNotEmpty()) {
-                            Text("Top Artists", style = MaterialTheme.typography.labelLarge)
-                            topArtists.take(5).forEachIndexed { idx, artist ->
-                                Text(
-                                    "${idx + 1}. ${artist.artist} (${artist.plays} plays)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
+                        item(key = "kpis") {
+                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                ) {
+                                    StatsKpiCard(
+                                        label = "Time listened",
+                                        value = formatListeningDuration(window.totalDuration),
+                                        detail = "${formatListeningDuration(window.avgDailyDuration)} / active day",
+                                        accent = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    StatsKpiCard(
+                                        label = "Total plays",
+                                        value = "${window.totalPlays}",
+                                        detail = "${window.activeDays} active ${if (window.activeDays == 1) "day" else "days"}",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                ) {
+                                    StatsKpiCard(
+                                        label = "Streak",
+                                        value = "${window.currentStreak}d",
+                                        detail = "Best: ${window.longestStreak}d",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    StatsKpiCard(
+                                        label = "Explored",
+                                        value = "${window.uniqueArtists} artists",
+                                        detail = "${window.uniqueTracks} songs · ${window.libraryCoverage?.tracksPct?.roundToInt() ?: 0}%",
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
                             }
                         }
-                        if (topGenres.isNotEmpty()) {
-                            Text("Top Genres", style = MaterialTheme.typography.labelLarge)
-                            topGenres.take(5).forEachIndexed { idx, g ->
-                                Text(
-                                    "${idx + 1}. ${g.genre} (${g.plays})",
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
+
+                        if (window.peakHour != null || window.topGenres.isNotEmpty()) {
+                            item(key = "signature") {
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = scheme.surfaceContainerHigh,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(Spacing.md),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(42.dp)
+                                                .clip(CircleShape)
+                                                .background(scheme.primaryContainer),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                painterResource(DowntifyIcons.Graphic),
+                                                contentDescription = null,
+                                                tint = scheme.onPrimaryContainer,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                text = window.peakHour?.persona?.ifBlank { "Listening rhythm" }
+                                                    ?: "Listening rhythm",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                            val parts = buildList {
+                                                window.topGenres.firstOrNull()?.let {
+                                                    add("Top genre: ${it.genre} (${it.percentage.roundToInt()}%)")
+                                                }
+                                                window.peakHour?.takeIf { it.label.isNotBlank() }?.let {
+                                                    add("Peak ${it.label}")
+                                                }
+                                            }
+                                            if (parts.isNotEmpty()) {
+                                                Text(
+                                                    text = parts.joinToString(" · "),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = scheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
-                        TextButton(onClick = { confirmClear = true }) {
-                            Text("Clear listening data", color = MaterialTheme.colorScheme.error)
+
+                        if (window.byWeekday.any { it.plays > 0 }) {
+                            item(key = "weekday") {
+                                val maxPlays = window.byWeekday.maxOf { it.plays }.coerceAtLeast(1)
+                                StatsSectionCard(title = "Weekly rhythm") {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(112.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                                        verticalAlignment = Alignment.Bottom,
+                                    ) {
+                                        window.byWeekday.forEach { day ->
+                                            val ratio = day.plays.toFloat() / maxPlays.toFloat()
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                Text(
+                                                    text = if (day.plays > 0) "${day.plays}" else "",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = scheme.onSurfaceVariant,
+                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth(0.65f)
+                                                        .height((64f * ratio).coerceAtLeast(4f).dp)
+                                                        .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                                                        .background(
+                                                            if (day.plays > 0) scheme.primary else scheme.surfaceContainerHighest,
+                                                        ),
+                                                )
+                                                Text(
+                                                    text = day.weekday,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = scheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (window.topArtists.isNotEmpty()) {
+                            item(key = "artists") {
+                                val maxPlays = window.topArtists.first().plays.coerceAtLeast(1)
+                                StatsSectionCard(title = "Top artists") {
+                                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                        window.topArtists.take(8).forEachIndexed { idx, artist ->
+                                            Row(
+                                                Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                            ) {
+                                                Text(
+                                                    text = "${idx + 1}",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (idx < 3) scheme.primary else scheme.onSurfaceVariant,
+                                                    modifier = Modifier.width(20.dp),
+                                                )
+                                                Artwork(
+                                                    url = covers.artistPhoto(artist.artist),
+                                                    contentDescription = null,
+                                                    shape = CircleShape,
+                                                    placeholderIcon = DowntifyIcons.Artist,
+                                                    modifier = Modifier.size(40.dp),
+                                                )
+                                                Column(
+                                                    Modifier.weight(1f),
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                ) {
+                                                    Row(
+                                                        Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        Text(
+                                                            text = artist.artist,
+                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.weight(1f),
+                                                        )
+                                                        Text(
+                                                            text = "${artist.plays} plays · ${formatListeningDuration(artist.duration)}",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = scheme.onSurfaceVariant,
+                                                            modifier = Modifier.padding(start = Spacing.xs),
+                                                        )
+                                                    }
+                                                    LinearProgressIndicator(
+                                                        progress = { (artist.plays.toFloat() / maxPlays).coerceIn(0.05f, 1f) },
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .height(5.dp)
+                                                            .clip(CircleShape),
+                                                        trackColor = scheme.surfaceContainerHighest,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (window.topTracks.isNotEmpty()) {
+                            item(key = "tracks") {
+                                StatsSectionCard(title = "Top tracks") {
+                                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                        window.topTracks.take(8).forEachIndexed { idx, track ->
+                                            val artUrl = track.file.takeIf { it.isNotBlank() }?.let {
+                                                covers.resolve("/cover?file=${Uri.encode(it)}")
+                                            }
+                                            Row(
+                                                Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                            ) {
+                                                Text(
+                                                    text = "${idx + 1}",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (idx < 3) scheme.primary else scheme.onSurfaceVariant,
+                                                    modifier = Modifier.width(20.dp),
+                                                )
+                                                Artwork(
+                                                    url = artUrl,
+                                                    contentDescription = null,
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    placeholderIcon = DowntifyIcons.Song,
+                                                    modifier = Modifier.size(40.dp),
+                                                )
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = track.title.ifBlank { track.track },
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    val sub = listOf(track.artist, track.album)
+                                                        .filter { it.isNotBlank() }
+                                                        .joinToString(" · ")
+                                                    if (sub.isNotBlank()) {
+                                                        Text(
+                                                            text = sub,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = scheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
+                                                }
+                                                Column(horizontalAlignment = Alignment.End) {
+                                                    Text(
+                                                        text = "${track.plays} plays",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = scheme.primary,
+                                                    )
+                                                    if (track.duration > 0) {
+                                                        Text(
+                                                            text = formatListeningDuration(track.duration),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = scheme.onSurfaceVariant,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (window.topAlbums.isNotEmpty()) {
+                            item(key = "albums") {
+                                StatsSectionCard(title = "Top albums") {
+                                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                        window.topAlbums.take(6).forEachIndexed { idx, album ->
+                                            val artUrl = album.file.takeIf { it.isNotBlank() }?.let {
+                                                covers.resolve("/cover?file=${Uri.encode(it)}")
+                                            }
+                                            Row(
+                                                Modifier.fillMaxWidth(),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                            ) {
+                                                Text(
+                                                    text = "${idx + 1}",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (idx < 3) scheme.primary else scheme.onSurfaceVariant,
+                                                    modifier = Modifier.width(20.dp),
+                                                )
+                                                Artwork(
+                                                    url = artUrl,
+                                                    contentDescription = null,
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    placeholderIcon = DowntifyIcons.Album,
+                                                    modifier = Modifier.size(40.dp),
+                                                )
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = album.album,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    if (album.artist.isNotBlank()) {
+                                                        Text(
+                                                            text = album.artist,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = scheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
+                                                }
+                                                Text(
+                                                    text = "${album.plays} plays",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = scheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (window.topGenres.isNotEmpty()) {
+                            item(key = "genres") {
+                                StatsSectionCard(title = "Top genres") {
+                                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                        window.topGenres.take(6).forEach { genre ->
+                                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Row(
+                                                    Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                ) {
+                                                    Text(
+                                                        text = genre.genre,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                    )
+                                                    Text(
+                                                        text = "${genre.percentage.roundToInt()}% · ${genre.plays} plays",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = scheme.onSurfaceVariant,
+                                                    )
+                                                }
+                                                LinearProgressIndicator(
+                                                    progress = { (genre.percentage.toFloat() / 100f).coerceIn(0.05f, 1f) },
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(6.dp)
+                                                        .clip(CircleShape),
+                                                    trackColor = scheme.surfaceContainerHighest,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        item(key = "clear") {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = Spacing.xs, bottom = Spacing.lg),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                TextButton(onClick = { confirmClear = true }) {
+                                    Icon(
+                                        painterResource(DowntifyIcons.Delete),
+                                        contentDescription = null,
+                                        tint = scheme.error,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(Spacing.xs))
+                                    Text("Clear listening data", color = scheme.error)
+                                }
+                            }
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onRefresh) { Text("Refresh") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Close") }
-        },
-    )
+        }
+    }
+}
+
+@Composable
+private fun StatsKpiCard(
+    label: String,
+    value: String,
+    detail: String,
+    modifier: Modifier = Modifier,
+    accent: Boolean = false,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = if (accent) scheme.primaryContainer.copy(alpha = 0.45f) else scheme.surfaceContainerHigh,
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.5f)),
+        modifier = modifier,
+    ) {
+        Column(
+            Modifier.padding(Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+            )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (accent) scheme.primary else scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatsSectionCard(
+    title: String,
+    content: @Composable () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = scheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.5f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            content()
+        }
+    }
+}
+
+private fun formatListeningDuration(seconds: Double): String {
+    val secs = seconds.roundToInt().coerceAtLeast(0)
+    if (secs <= 0) return "0m"
+    if (secs < 60) return "${secs}s"
+    val mins = secs / 60
+    if (mins < 60) return "${mins}m"
+    val hrs = mins / 60
+    val remMins = mins % 60
+    if (hrs < 24) return "${hrs}h ${remMins}m"
+    val days = hrs / 24
+    val remHrs = hrs % 24
+    return "${days}d ${remHrs}h"
 }
 
 @Composable

@@ -178,7 +178,7 @@
       >
         <!-- Large Spotlight Panel: song / item that just played -->
         <article
-          class="group relative flex flex-col justify-center overflow-hidden rounded-panel border border-line-2 bg-surface p-5 shadow-lg transition-colors hover:border-line-3 sm:p-6"
+          class="group relative flex flex-col justify-center overflow-hidden rounded-panel border border-line-2 bg-surface p-4 shadow-lg transition-colors hover:border-line-3 sm:p-5"
         >
           <!-- Ambient blurred artwork glow -->
           <img
@@ -203,7 +203,7 @@
           >
             <button
               type="button"
-              class="group/cover relative block size-44 shrink-0 cursor-pointer overflow-hidden rounded-[16px] leading-none shadow-2xl ring-1 ring-white/15 transition-transform duration-200 hover:scale-[1.02] sm:size-52"
+              class="group/cover relative block size-56 shrink-0 cursor-pointer overflow-hidden rounded-[18px] leading-none shadow-2xl ring-1 ring-white/15 transition-transform duration-200 hover:scale-[1.02] sm:size-64 lg:size-[272px]"
               :aria-label="jumpSpotlight.title"
               @click="playJumpItem(jumpSpotlight)"
             >
@@ -317,6 +317,14 @@
         <div v-if="jumpRail.length" class="flex flex-col gap-2.5 lg:hidden">
           <div class="flex items-center justify-between px-0.5 text-[11px] font-semibold tracking-wider text-muted uppercase">
             <span>Recently Played</span>
+            <button
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-line-2 bg-surface px-2.5 py-0.5 text-[11px] font-semibold tracking-normal text-muted normal-case transition-colors hover:border-accent/40 hover:text-fg"
+              @click="openAllRecent"
+            >
+              <span>Show all</span>
+              <AppIcon name="chevron-right" :size="12" />
+            </button>
           </div>
           <div class="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
             <button
@@ -367,7 +375,14 @@
             class="flex items-center justify-between px-2 pb-2.5 text-[11px] font-semibold tracking-wider text-muted uppercase"
           >
             <span>Recently Played</span>
-            <span class="tabular text-faint">{{ jumpRail.length }}</span>
+            <button
+              type="button"
+              class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-line-2 bg-surface-2/80 px-2.5 py-0.5 text-[11px] font-semibold tracking-normal text-muted normal-case transition-colors hover:border-accent/40 hover:text-fg"
+              @click="openAllRecent"
+            >
+              <span>Show all</span>
+              <AppIcon name="chevron-right" :size="12" />
+            </button>
           </div>
           <div class="flex flex-1 flex-col justify-center gap-1.5">
             <div
@@ -448,7 +463,7 @@
       <div class="flex items-center justify-between gap-4">
         <div class="flex items-center gap-2.5">
           <span
-            class="flex size-8 items-center justify-center rounded-[10px] bg-accent-2/15 text-accent-2"
+            class="flex size-8 items-center justify-center rounded-[10px] bg-accent/12 text-accent"
           >
             <AppIcon name="playlist" :size="16" />
           </span>
@@ -662,6 +677,94 @@
         <p class="text-[13px] text-pretty text-muted">{{ step.body }}</p>
       </div>
     </section>
+
+    <!-- Recently Played: Last 100 Songs Modal -->
+    <UiModal
+      :open="showAllRecent"
+      title="Recently Played"
+      :description="
+        allRecentTracks.length
+          ? `Last ${allRecentTracks.length} songs played · most recent first`
+          : 'Your last 100 played songs from your library'
+      "
+      width="max-w-2xl"
+      @close="showAllRecent = false"
+    >
+      <div
+        v-if="loadingAllRecent && !allRecentTracks.length"
+        class="py-10 text-center text-sm text-muted"
+      >
+        Loading listening history…
+      </div>
+      <div
+        v-else-if="!allRecentTracks.length"
+        class="py-10 text-center text-sm text-muted"
+      >
+        No recently played songs recorded yet.
+      </div>
+      <ul v-else class="flex flex-col divide-y divide-line-2/70">
+        <li
+          v-for="(entry, idx) in allRecentTracks"
+          :key="`${entry.id}-${entry.playedAt || idx}-${idx}`"
+          role="button"
+          tabindex="0"
+          class="group flex cursor-pointer items-center gap-3 rounded-[10px] px-2 py-2.5 transition-colors hover:bg-surface-2/75"
+          @click="playJumpItem(entry)"
+          @keydown.enter.prevent="playJumpItem(entry)"
+        >
+          <span class="w-6 shrink-0 text-right text-xs font-semibold text-faint tabular">
+            {{ idx + 1 }}
+          </span>
+          <div class="relative size-11 shrink-0 overflow-hidden rounded-[9px] bg-surface-3 shadow-sm">
+            <CoverArt
+              :src="entry.cover"
+              :covers="entry.covers"
+              :fallback="entry.fallback"
+              :name="entry.title"
+              :icon="jumpIcon(entry.type)"
+              rounded="rounded-[9px]"
+              :letter-size="16"
+              :icon-size="18"
+              class="size-11"
+            />
+            <span
+              class="absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+            >
+              <AppIcon
+                :name="isJumpItemPlaying(entry) ? 'pause' : 'play'"
+                :size="15"
+              />
+            </span>
+          </div>
+          <div class="flex min-w-0 flex-1 flex-col">
+            <span
+              class="truncate text-sm font-semibold transition-colors"
+              :class="
+                isJumpItemPlaying(entry)
+                  ? 'text-accent'
+                  : 'text-fg group-hover:text-accent'
+              "
+            >
+              {{ entry.title }}
+            </span>
+            <span class="truncate text-xs text-muted">
+              <template v-if="entry.subtitle">{{ entry.subtitle }}</template>
+              <template v-if="entry.subtitle && entry.album"> · </template>
+              <template v-if="entry.album">{{ entry.album }}</template>
+            </span>
+          </div>
+          <div class="flex shrink-0 items-center gap-2.5 text-xs text-faint tabular">
+            <EqBars v-if="isJumpItemPlaying(entry)" :size="12" />
+            <span v-else-if="entry.playedAt" class="hidden sm:inline">
+              {{ timeAgo(entry.playedAt, locale) }}
+            </span>
+            <span v-if="entry.duration">
+              {{ formatDuration(entry.duration) }}
+            </span>
+          </div>
+        </li>
+      </ul>
+    </UiModal>
   </div>
 </template>
 
@@ -673,10 +776,11 @@ import CoverArt from '/src/components/ui/CoverArt.vue'
 import EqBars from '/src/components/ui/EqBars.vue'
 import SourceBadge from '/src/components/ui/SourceBadge.vue'
 import UiButton from '/src/components/ui/UiButton.vue'
+import UiModal from '/src/components/ui/UiModal.vue'
 import UiProgress from '/src/components/ui/UiProgress.vue'
 import { useRouter } from 'vue-router'
 import { useProgressTracker } from '/src/model/download'
-import { formatDuration } from '/src/lib/format'
+import { formatDuration, timeAgo } from '/src/lib/format'
 import { useHistory } from '/src/model/history'
 import { useLibrary } from '/src/model/library'
 import { usePlayer } from '/src/model/player'
@@ -687,7 +791,7 @@ import { coverURL } from '/src/lib/paths'
 import { proxiedArtistPhotoUrl } from '/src/lib/artistPhotoProxy'
 import { useI18n } from '/src/i18n'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const router = useRouter()
 const library = useLibrary()
 const history = useHistory()
@@ -933,6 +1037,7 @@ function resolveRecentTrackItem(entry) {
     covers: [],
     fallback,
     duration: Number(src.duration || 0),
+    playedAt: entry.playedAt || entry.at || 0,
     file,
     track: liveTrack || normalizeTrack(src),
     route: albumExists
@@ -1012,6 +1117,66 @@ const jumpItems = computed(() => {
 
 const jumpSpotlight = computed(() => jumpItems.value[0] || null)
 const jumpRail = computed(() => jumpItems.value.slice(1, 5))
+
+const showAllRecent = ref(false)
+const loadingAllRecent = ref(false)
+const serverRecentPlays = ref([])
+
+async function openAllRecent() {
+  showAllRecent.value = true
+  loadingAllRecent.value = true
+  try {
+    const res = await API.getMyStats(0)
+    const plays = res.data?.lifetime?.recent_plays || res.data?.recent_plays || []
+    serverRecentPlays.value = Array.isArray(plays) ? plays : []
+  } catch {
+    // Keep local history when offline or unavailable.
+  } finally {
+    loadingAllRecent.value = false
+  }
+}
+
+const allRecentTracks = computed(() => {
+  const list = []
+  const pushResolved = (raw) => {
+    const resolved = resolveRecentTrackItem(raw)
+    if (!resolved) return
+    const prev = list[list.length - 1]
+    if (prev && prev.file === resolved.file && prev.playedAt === resolved.playedAt) {
+      return
+    }
+    list.push(resolved)
+  }
+
+  for (const tEntry of history.recentTracks.value) {
+    pushResolved(tEntry)
+    if (list.length >= 100) return list
+  }
+
+  // Fill with server-recorded plays if local browser history has fewer than 100
+  const localKeys = new Set(
+    list.map((it) => `${it.file}|${Math.floor(Number(it.playedAt || 0) / 60000)}`)
+  )
+  for (const rp of serverRecentPlays.value) {
+    if (list.length >= 100) break
+    const ts = rp.at ? Date.parse(rp.at) || 0 : 0
+    const resolved = resolveRecentTrackItem({
+      file: rp.file || '',
+      title: rp.title || '',
+      artist: rp.artist || '',
+      album: rp.album || '',
+      duration: rp.duration || 0,
+      playedAt: ts,
+    })
+    if (!resolved) continue
+    const key = `${resolved.file}|${Math.floor(ts / 60000)}`
+    if (localKeys.has(key)) continue
+    localKeys.add(key)
+    list.push(resolved)
+  }
+
+  return list.slice(0, 100)
+})
 
 function jumpIcon(type) {
   if (type === 'artist') return 'user'

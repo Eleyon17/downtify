@@ -453,52 +453,144 @@ data class ShareDto(
 )
 
 @Serializable
-data class ListeningStatsTotalsDto(
-    val plays: Int = 0,
-    val hours: Double = 0.0,
-    val seconds: Int = 0,
-    @SerialName("unique_tracks") val uniqueTracks: Int = 0,
-    @SerialName("unique_artists") val uniqueArtists: Int = 0,
-    @SerialName("unique_albums") val uniqueAlbums: Int = 0,
-    val skips: Int = 0,
-)
-
-@Serializable
 data class ListeningStatsArtistDto(
     val artist: String = "",
     val plays: Int = 0,
-    val seconds: Int = 0,
-    val hours: Double = 0.0,
-    @SerialName("cover_file") val coverFile: String? = null,
+    val duration: Double = 0.0,
+    @SerialName("unique_tracks") val uniqueTracks: Int = 0,
+    val percentage: Double = 0.0,
 )
 
 @Serializable
 data class ListeningStatsTrackDto(
+    val track: String = "",
     val title: String = "",
     val artist: String = "",
     val album: String = "",
-    val file: String? = null,
+    val file: String = "",
     val plays: Int = 0,
-    val seconds: Int = 0,
-    @SerialName("has_cover") val hasCover: Boolean = false,
+    val duration: Double = 0.0,
+)
+
+@Serializable
+data class ListeningStatsAlbumDto(
+    val album: String = "",
+    val artist: String = "",
+    val file: String = "",
+    val plays: Int = 0,
+    val duration: Double = 0.0,
 )
 
 @Serializable
 data class ListeningStatsGenreDto(
     val genre: String = "",
     val plays: Int = 0,
-    val share: Double = 0.0,
+    val duration: Double = 0.0,
+    val percentage: Double = 0.0,
+)
+
+@Serializable
+data class ListeningStatsWeekdayDto(
+    val weekday: String = "",
+    val index: Int = 0,
+    val plays: Int = 0,
+    val duration: Double = 0.0,
+)
+
+@Serializable
+data class ListeningStatsPeakHourDto(
+    val hour: Int = 0,
+    val label: String = "",
+    val plays: Int = 0,
+    val duration: Double = 0.0,
+    val persona: String = "",
+)
+
+@Serializable
+data class ListeningStatsCoverageDto(
+    @SerialName("tracks_played") val tracksPlayed: Int = 0,
+    @SerialName("total_tracks") val totalTracks: Int = 0,
+    @SerialName("tracks_pct") val tracksPct: Double = 0.0,
+    @SerialName("artists_played") val artistsPlayed: Int = 0,
+    @SerialName("total_artists") val totalArtists: Int = 0,
+    @SerialName("artists_pct") val artistsPct: Double = 0.0,
+)
+
+@Serializable
+data class ListeningStatsWindowDto(
+    val mode: String = "rolling",
+    val days: Int = 30,
+    @SerialName("total_plays") val totalPlays: Int = 0,
+    @SerialName("total_duration") val totalDuration: Double = 0.0,
+    @SerialName("unique_artists") val uniqueArtists: Int = 0,
+    @SerialName("unique_tracks") val uniqueTracks: Int = 0,
+    @SerialName("unique_albums") val uniqueAlbums: Int = 0,
+    @SerialName("active_days") val activeDays: Int = 0,
+    @SerialName("current_streak") val currentStreak: Int = 0,
+    @SerialName("longest_streak") val longestStreak: Int = 0,
+    @SerialName("avg_daily_plays") val avgDailyPlays: Double = 0.0,
+    @SerialName("avg_daily_duration") val avgDailyDuration: Double = 0.0,
+    @SerialName("first_play_at") val firstPlayAt: String = "",
+    @SerialName("peak_hour") val peakHour: ListeningStatsPeakHourDto? = null,
+    @SerialName("top_artists") val topArtists: List<ListeningStatsArtistDto> = emptyList(),
+    @SerialName("top_tracks") val topTracks: List<ListeningStatsTrackDto> = emptyList(),
+    @SerialName("top_albums") val topAlbums: List<ListeningStatsAlbumDto> = emptyList(),
+    @SerialName("top_genres") val topGenres: List<ListeningStatsGenreDto> = emptyList(),
+    @SerialName("by_weekday") val byWeekday: List<ListeningStatsWeekdayDto> = emptyList(),
+    @SerialName("library_coverage") val libraryCoverage: ListeningStatsCoverageDto? = null,
 )
 
 @Serializable
 data class ListeningStatsDto(
-    @SerialName("window_days") val windowDays: Int = 30,
-    val totals: ListeningStatsTotalsDto = ListeningStatsTotalsDto(),
-    val lifetime: ListeningStatsTotalsDto = ListeningStatsTotalsDto(),
+    val days: Int = 30,
+    @SerialName("total_plays") val totalPlays: Int = 0,
+    @SerialName("total_duration") val totalDuration: Double = 0.0,
+    @SerialName("unique_artists") val uniqueArtists: Int = 0,
+    @SerialName("unique_tracks") val uniqueTracks: Int = 0,
+    @SerialName("unique_albums") val uniqueAlbums: Int = 0,
+    @SerialName("active_days") val activeDays: Int = 0,
+    @SerialName("current_streak") val currentStreak: Int = 0,
+    @SerialName("longest_streak") val longestStreak: Int = 0,
+    @SerialName("avg_daily_plays") val avgDailyPlays: Double = 0.0,
+    @SerialName("avg_daily_duration") val avgDailyDuration: Double = 0.0,
+    @SerialName("first_play_at") val firstPlayAt: String = "",
+    @SerialName("peak_hour") val peakHour: ListeningStatsPeakHourDto? = null,
     @SerialName("top_artists") val topArtists: List<ListeningStatsArtistDto> = emptyList(),
     @SerialName("top_tracks") val topTracks: List<ListeningStatsTrackDto> = emptyList(),
+    @SerialName("top_albums") val topAlbums: List<ListeningStatsAlbumDto> = emptyList(),
     @SerialName("top_genres") val topGenres: List<ListeningStatsGenreDto> = emptyList(),
-)
+    @SerialName("by_weekday") val byWeekday: List<ListeningStatsWeekdayDto> = emptyList(),
+    @SerialName("library_coverage") val libraryCoverage: ListeningStatsCoverageDto? = null,
+    val rolling: ListeningStatsWindowDto? = null,
+    val lifetime: ListeningStatsWindowDto? = null,
+) {
+    fun window(allTime: Boolean): ListeningStatsWindowDto {
+        val selected = if (allTime) lifetime else rolling
+        if (selected != null) return selected
+        return ListeningStatsWindowDto(
+            mode = if (allTime) "lifetime" else "rolling",
+            days = days,
+            totalPlays = totalPlays,
+            totalDuration = totalDuration,
+            uniqueArtists = uniqueArtists,
+            uniqueTracks = uniqueTracks,
+            uniqueAlbums = uniqueAlbums,
+            activeDays = activeDays,
+            currentStreak = currentStreak,
+            longestStreak = longestStreak,
+            avgDailyPlays = avgDailyPlays,
+            avgDailyDuration = avgDailyDuration,
+            firstPlayAt = firstPlayAt,
+            peakHour = peakHour,
+            topArtists = topArtists,
+            topTracks = topTracks,
+            topAlbums = topAlbums,
+            topGenres = topGenres,
+            byWeekday = byWeekday,
+            libraryCoverage = libraryCoverage,
+        )
+    }
+}
 
 @Serializable
 data class UpdateMeRequest(

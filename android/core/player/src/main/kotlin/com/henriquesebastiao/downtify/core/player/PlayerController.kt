@@ -142,8 +142,9 @@ class PlayerController @Inject constructor(
     fun recordRecentTrack(trackId: String) {
         if (trackId.isBlank() || StreamIds.isStream(trackId) || EpisodeIds.isEpisode(trackId)) return
         val owner = sessions.current?.playbackOwner ?: return
-        val updated = (listOf(trackId) + mutableRecentTrackIds.value.filterNot { it == trackId })
-            .take(RECENT_TRACKS_LIMIT)
+        val prev = mutableRecentTrackIds.value
+        if (prev.firstOrNull() == trackId) return
+        val updated = (listOf(trackId) + prev).take(RECENT_TRACKS_LIMIT)
         if (updated == mutableRecentTrackIds.value) return
         mutableRecentTrackIds.value = updated
         main.launch(Dispatchers.IO) {
@@ -462,7 +463,7 @@ class PlayerController @Inject constructor(
         const val TICK_MS = 500L
         const val RECENT_TRACKS_PREFS = "downtify_recent_tracks"
         const val RECENT_TRACKS_SEP = "\n"
-        const val RECENT_TRACKS_LIMIT = 15
+        const val RECENT_TRACKS_LIMIT = 100
         val QUEUE_EVENTS = intArrayOf(
             Player.EVENT_TIMELINE_CHANGED,
             Player.EVENT_MEDIA_ITEM_TRANSITION,

@@ -154,12 +154,11 @@ class HomeViewModel @Inject constructor(
             null
         }
         val resolvedRecentTracks = if (snapshot != null) {
-            val seen = LinkedHashSet<String>()
             val list = ArrayList<Track>(RECENT_TRACK_LIMIT)
             fun addTrack(track: Track?) {
-                if (track != null && seen.add(track.id) && list.size < RECENT_TRACK_LIMIT) {
-                    list += track
-                }
+                if (track == null || list.size >= RECENT_TRACK_LIMIT) return
+                if (list.lastOrNull()?.id == track.id) return
+                list += track
             }
             playing.trackId?.let { addTrack(snapshot.byId[it]) }
             playedIds.forEach { addTrack(snapshot.byId[it]) }
@@ -257,7 +256,7 @@ class HomeViewModel @Inject constructor(
 
     private companion object {
         const val JUMP_BACK_IN_SIZE = 6
-        const val RECENT_TRACK_LIMIT = 9
+        const val RECENT_TRACK_LIMIT = 100
         const val HOME_PLAYLIST_LIMIT = 6
         const val RECENT_CONTEXT_LIMIT = 12
         const val RECENTLY_ADDED_SIZE = 12
