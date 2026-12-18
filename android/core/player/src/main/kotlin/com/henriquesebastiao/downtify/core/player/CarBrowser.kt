@@ -1,12 +1,9 @@
 package com.henriquesebastiao.downtify.core.player
 
-import android.app.SearchManager
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
-import android.provider.MediaStore
-import androidx.annotation.DrawableRes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -119,7 +116,7 @@ internal open class CarBrowser(
         folder(
             CarLibrary.TRACKS,
             context.getString(R.string.car_tracks),
-            MediaMetadata.MEDIA_TYPE_FOLDER_TITLES,
+            MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
             R.drawable.ic_car_songs,
         ),
         folder(
@@ -152,12 +149,12 @@ internal open class CarBrowser(
         folder(
             CarLibrary.TRACKS,
             context.getString(R.string.car_tracks),
-            MediaMetadata.MEDIA_TYPE_FOLDER_TITLES,
+            MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
             R.drawable.ic_car_songs,
         ),
     )
 
-    private fun resourceUri(@DrawableRes resId: Int): Uri = Uri.Builder()
+    private fun resourceUri(resId: Int): Uri = Uri.Builder()
         .scheme(ContentResolver.SCHEME_ANDROID_RESOURCE)
         .authority(context.resources.getResourcePackageName(resId))
         .appendPath(context.resources.getResourceTypeName(resId))
@@ -168,7 +165,7 @@ internal open class CarBrowser(
         id: String,
         title: String,
         mediaType: Int = MediaMetadata.MEDIA_TYPE_FOLDER_MIXED,
-        @DrawableRes iconRes: Int? = null,
+        iconRes: Int? = null,
     ): MediaItem = MediaItem.Builder().setMediaId(id)
         .setMediaMetadata(
             MediaMetadata.Builder()
@@ -362,14 +359,13 @@ internal open class CarBrowser(
             catalog.playback(selected.mediaId)
         } else {
             val reqExtras = selected.requestMetadata.extras
-            val focus = reqExtras?.getString(MediaStore.EXTRA_MEDIA_FOCUS)
-            val extraTitle = reqExtras?.getString(MediaStore.EXTRA_MEDIA_TITLE)
-            val extraArtist = reqExtras?.getString(MediaStore.EXTRA_MEDIA_ARTIST)
-            val extraAlbum = reqExtras?.getString(MediaStore.EXTRA_MEDIA_ALBUM)
-            val extraPlaylist = reqExtras?.getString(MediaStore.EXTRA_MEDIA_PLAYLIST)
+            val focus = reqExtras?.getString(EXTRA_MEDIA_FOCUS)
+            val extraTitle = reqExtras?.getString(EXTRA_MEDIA_TITLE)
+            val extraArtist = reqExtras?.getString(EXTRA_MEDIA_ARTIST)
+            val extraAlbum = reqExtras?.getString(EXTRA_MEDIA_ALBUM)
+            val extraPlaylist = reqExtras?.getString(EXTRA_MEDIA_PLAYLIST)
             val query = selected.requestMetadata.searchQuery
-                ?: reqExtras?.getString(SearchManager.QUERY)
-                ?: reqExtras?.getString("query")
+                ?: reqExtras?.getString(EXTRA_SEARCH_QUERY)
                 ?: ""
             withContext(Dispatchers.Default) {
                 catalog.resolveVoice(
@@ -429,7 +425,7 @@ internal open class CarBrowser(
             entry.id.startsWith("auto:artist:") -> MediaMetadata.MEDIA_TYPE_ARTIST
             entry.id.startsWith("auto:album:") -> MediaMetadata.MEDIA_TYPE_ALBUM
             entry.id.startsWith("auto:playlist:") -> MediaMetadata.MEDIA_TYPE_PLAYLIST
-            entry.id.startsWith("auto:artist_songs:") -> MediaMetadata.MEDIA_TYPE_FOLDER_TITLES
+            entry.id.startsWith("auto:artist_songs:") -> MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
             else -> MediaMetadata.MEDIA_TYPE_FOLDER_MIXED
         }
         val isFolder = entry.track == null
@@ -488,5 +484,11 @@ internal open class CarBrowser(
         const val EXTRA_CONTENT_STYLE_PLAYABLE = "android.media.browse.CONTENT_STYLE_PLAYABLE_HINT"
         const val EXTRA_CONTENT_STYLE_GROUP_TITLE = "android.media.browse.CONTENT_STYLE_GROUP_TITLE_HINT"
         const val CONTENT_STYLE_LIST_ITEM = 1
+        const val EXTRA_MEDIA_FOCUS = "android.intent.extra.focus"
+        const val EXTRA_MEDIA_TITLE = "android.intent.extra.title"
+        const val EXTRA_MEDIA_ARTIST = "android.intent.extra.artist"
+        const val EXTRA_MEDIA_ALBUM = "android.intent.extra.album"
+        const val EXTRA_MEDIA_PLAYLIST = "android.intent.extra.playlist"
+        const val EXTRA_SEARCH_QUERY = "query"
     }
 }
