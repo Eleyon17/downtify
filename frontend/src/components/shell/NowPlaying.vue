@@ -3,7 +3,7 @@
     <Transition name="now-playing">
       <div
         v-if="nowPlaying.isOpen.value && track"
-        class="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#07080b] text-white"
+        class="fixed inset-0 z-50 flex flex-col overflow-clip overscroll-none bg-[#07080b] text-white"
         role="dialog"
         aria-modal="true"
         :aria-label="t('player.nowPlaying')"
@@ -90,7 +90,7 @@
 
           <!-- Body -->
           <div
-            class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-6 overflow-hidden py-4 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-stretch lg:gap-10 lg:py-4 xl:grid-cols-[auto_minmax(0,1fr)_minmax(220px,340px)] xl:gap-12"
+            class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-6 overflow-clip py-4 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-stretch lg:gap-10 lg:py-4 xl:grid-cols-[auto_minmax(0,1fr)_minmax(220px,340px)] xl:gap-12"
           >
             <!-- Artwork + title (hidden on phones while a panel is open) -->
             <div

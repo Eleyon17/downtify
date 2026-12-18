@@ -517,6 +517,17 @@ data class ListeningStatsCoverageDto(
 )
 
 @Serializable
+data class ListeningStatsRecentPlayDto(
+    @SerialName("played_at") val playedAt: String = "",
+    val title: String = "",
+    val artist: String = "",
+    val album: String = "",
+    val genre: String = "",
+    val duration: Double = 0.0,
+    val file: String = "",
+)
+
+@Serializable
 data class ListeningStatsWindowDto(
     val mode: String = "rolling",
     val days: Int = 30,
@@ -537,6 +548,7 @@ data class ListeningStatsWindowDto(
     @SerialName("top_albums") val topAlbums: List<ListeningStatsAlbumDto> = emptyList(),
     @SerialName("top_genres") val topGenres: List<ListeningStatsGenreDto> = emptyList(),
     @SerialName("by_weekday") val byWeekday: List<ListeningStatsWeekdayDto> = emptyList(),
+    @SerialName("recent_plays") val recentPlays: List<ListeningStatsRecentPlayDto> = emptyList(),
     @SerialName("library_coverage") val libraryCoverage: ListeningStatsCoverageDto? = null,
 )
 
@@ -560,6 +572,7 @@ data class ListeningStatsDto(
     @SerialName("top_albums") val topAlbums: List<ListeningStatsAlbumDto> = emptyList(),
     @SerialName("top_genres") val topGenres: List<ListeningStatsGenreDto> = emptyList(),
     @SerialName("by_weekday") val byWeekday: List<ListeningStatsWeekdayDto> = emptyList(),
+    @SerialName("recent_plays") val recentPlays: List<ListeningStatsRecentPlayDto> = emptyList(),
     @SerialName("library_coverage") val libraryCoverage: ListeningStatsCoverageDto? = null,
     val rolling: ListeningStatsWindowDto? = null,
     val lifetime: ListeningStatsWindowDto? = null,
@@ -587,6 +600,7 @@ data class ListeningStatsDto(
             topAlbums = topAlbums,
             topGenres = topGenres,
             byWeekday = byWeekday,
+            recentPlays = recentPlays,
             libraryCoverage = libraryCoverage,
         )
     }

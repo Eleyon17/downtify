@@ -626,7 +626,7 @@ private fun JumpBackInSpotlightSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    stringResource(R.string.home_jump_back_in),
+                    if (wide) stringResource(R.string.home_jump_back_in) else "Recently played",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.semantics { heading() },

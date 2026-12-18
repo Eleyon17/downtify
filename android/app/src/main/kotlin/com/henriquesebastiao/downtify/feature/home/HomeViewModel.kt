@@ -14,6 +14,7 @@ import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import com.henriquesebastiao.downtify.core.model.Playlist
 import com.henriquesebastiao.downtify.core.model.RecentContext
 import com.henriquesebastiao.downtify.core.model.Track
+import com.henriquesebastiao.downtify.core.network.dto.ListeningStatsRecentPlayDto
 import com.henriquesebastiao.downtify.core.network.dto.SuggestedMixDto
 import com.henriquesebastiao.downtify.core.player.PlayerController
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -70,31 +71,35 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val remoteMix = MutableStateFlow<SuggestedMixDto?>(null)
+    private val remoteRecentPlays = MutableStateFlow<List<ListeningStatsRecentPlayDto>>(emptyList())
 
     init {
         viewModelScope.launch {
+            fetchRemoteHomeData()
             library.successfulSync.collect {
-                remoteMix.value = library.suggestedMix()
+                fetchRemoteHomeData()
+            }
+        }
+    }
+
+    private suspend fun fetchRemoteHomeData() {
+        library.suggestedMix()?.let { remoteMix.value = it }
+        library.myStats(days = 0)?.let { stats ->
+            val plays = stats.window(allTime = true).recentPlays.ifEmpty { stats.recentPlays }
+            if (plays.isNotEmpty()) {
+                remoteRecentPlays.value = plays
             }
         }
     }
 
     val uiState: StateFlow<HomeUiState> = combine(
         combine(library.library, library.likedIds, library.playlists, ::Triple),
-        combine(recents.recents(RECENT_CONTEXT_LIMIT), remoteMix, ::Pair),
+        combine(recents.recents(RECENT_CONTEXT_LIMIT), remoteMix, remoteRecentPlays, ::Triple),
         library.syncStatus,
         combine(server.connection, server.session, server.serverInfo, ::Triple),
         combine(player.nowPlaying, player.recentTrackIds, ::Pair),
-    ) { (snapshot, likedIds, playlists), (recentList, mixDto), syncStatus, (connection, session, info), (playing, playedIds) ->
+    ) { (snapshot, _, playlists), (_, mixDto, serverRecentPlays), syncStatus, (connection, session, info), (playing, playedIds) ->
         val newest = snapshot?.albums.orEmpty().sortedByDescending { it.added }
-        val jump = recentList.ifEmpty {
-            buildList {
-                if (likedIds.isNotEmpty()) add(RecentContext(PlaybackContextType.Liked, "", "", null, 0))
-                newest.take(JUMP_BACK_IN_SIZE - size).forEach {
-                    add(RecentContext(PlaybackContextType.Album, it.id, it.title, it.coverTrackId, 0))
-                }
-            }
-        }
         val mixUi = if (snapshot != null && !snapshot.isEmpty) {
             val byFile = snapshot.tracks.associateBy { it.file }
             val resolvedTracks = mixDto?.tracks.orEmpty().mapNotNull { t ->
@@ -154,6 +159,11 @@ class HomeViewModel @Inject constructor(
             null
         }
         val resolvedRecentTracks = if (snapshot != null) {
+            val byFile = snapshot.tracks.associateBy { it.file }
+            val byNormFile = snapshot.tracks.associateBy { it.file.trimStart('/') }
+            val byTitleArtist = snapshot.tracks.associateBy {
+                it.displayTitle.lowercase() to it.displayArtist.lowercase()
+            }
             val list = ArrayList<Track>(RECENT_TRACK_LIMIT)
             fun addTrack(track: Track?) {
                 if (track == null || list.size >= RECENT_TRACK_LIMIT) return
@@ -162,10 +172,11 @@ class HomeViewModel @Inject constructor(
             }
             playing.trackId?.let { addTrack(snapshot.byId[it]) }
             playedIds.forEach { addTrack(snapshot.byId[it]) }
-            if (list.isEmpty()) {
-                recentList.forEach { ctx ->
-                    addTrack(ctx.coverTrackId?.let { snapshot.byId[it] })
-                }
+            serverRecentPlays.forEach { entry ->
+                val rawFile = entry.file.trim()
+                val match = (if (rawFile.isNotEmpty()) byFile[rawFile] ?: byNormFile[rawFile.trimStart('/')] else null)
+                    ?: byTitleArtist[entry.title.trim().lowercase() to entry.artist.trim().lowercase()]
+                addTrack(match)
             }
             list
         } else {
@@ -188,7 +199,7 @@ class HomeViewModel @Inject constructor(
                 connection == ConnectionState.Unreachable || syncStatus is SyncStatus.Failed -> ServerStatus.Unreachable
                 else -> ServerStatus.Streaming
             },
-            jumpBackIn = jump.take(RECENT_CONTEXT_LIMIT),
+            jumpBackIn = emptyList(),
             recentlyAdded = newest.take(RECENTLY_ADDED_SIZE),
             favoritePlaylists = playlists.filter { it.favorite && !it.liked }.sortedBy { it.title.lowercase() },
             suggestedMix = mixUi,
@@ -255,7 +266,6 @@ class HomeViewModel @Inject constructor(
     }
 
     private companion object {
-        const val JUMP_BACK_IN_SIZE = 6
         const val RECENT_TRACK_LIMIT = 100
         const val HOME_PLAYLIST_LIMIT = 6
         const val RECENT_CONTEXT_LIMIT = 12

@@ -70,7 +70,7 @@
 
     <div
       v-else-if="plain"
-      class="flex-1 overflow-y-auto px-2 py-6 [scrollbar-width:thin]"
+      class="flex-1 overflow-y-auto overscroll-contain px-2 py-6 [scrollbar-width:thin]"
     >
       <div v-if="translateLyrics && pairedPlainLines.length" class="space-y-4">
         <div
@@ -186,6 +186,19 @@ function userScrolled() {
 watch(active, async (index) => {
   if (index < 0 || Date.now() < manualUntil) return
   await nextTick()
-  lineEls.value[index]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  const container = scroller.value
+  const el = lineEls.value[index]
+  if (!container || !el) return
+  const containerRect = container.getBoundingClientRect()
+  const elRect = el.getBoundingClientRect()
+  const targetTop =
+    container.scrollTop +
+    (elRect.top - containerRect.top) -
+    (container.clientHeight - elRect.height) / 2
+  const maxTop = Math.max(0, container.scrollHeight - container.clientHeight)
+  container.scrollTo({
+    top: Math.max(0, Math.min(maxTop, targetTop)),
+    behavior: 'smooth',
+  })
 })
 </script>

@@ -186,15 +186,11 @@ private fun MainShell() {
     RequestNotificationPermission()
 
     val openTab: (TopLevelDestination) -> Unit = { tab ->
-        if (tab == currentTab) {
-            // Re-tapping the open tab closes whatever was opened above it (Discover, an album, a
-            // search) and shows the tab's start view. Falls back to a plain switch when the tab
-            // has no entry in the stack.
-            if (!navController.popBackStack(tab.route, inclusive = false)) navController.navigateTopLevel(tab)
-        } else {
-            currentTab = tab
-            navController.navigateTopLevel(tab)
+        if (expansion.expanded) {
+            scope.launch { expansion.collapse() }
         }
+        currentTab = tab
+        navController.switchToTab(tab)
     }
     val adaptiveLayout = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
     val phone = adaptiveLayout in PhoneBars
@@ -250,7 +246,7 @@ private fun MainShell() {
                     CompositionLocalProvider(LocalBottomBarsInset provides covered) {
                         Box(Modifier.fillMaxSize().then(content)) {
                             MoveToTrashHost(onMessage = { text -> scope.launch { snackbar.showSnackbar(text) } }) {
-                                AppNavHost(navController)
+                                AppNavHost(navController, onOpenTab = openTab)
                             }
                         }
                     }
@@ -294,7 +290,11 @@ private fun MainShell() {
     }
 
 @Composable
-private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit = {}) {
+private fun AppNavHost(
+    navController: NavHostController,
+    onOpenMenu: () -> Unit = {},
+    onOpenTab: (TopLevelDestination) -> Unit = { navController.switchToTab(it) },
+) {
     val toAlbum: (String) -> Unit = { navController.navigate(AlbumRoute(it)) }
     val toArtist: (String) -> Unit = { navController.navigate(ArtistDestination(it)) }
     val toPlaylist: (String) -> Unit = { navController.navigate(PlaylistRoute(it)) }
@@ -305,7 +305,7 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit 
                 onOpenSettings = { navController.navigate(SettingsDestination) },
                 onOpenRecent = { navController.navigate(routeFor(it)) },
                 onOpenAlbum = toAlbum,
-                onSeeAll = { navController.navigateTopLevel(TopLevelDestination.Library) },
+                onSeeAll = { onOpenTab(TopLevelDestination.Library) },
                 onOpenDiscover = { navController.navigate(DiscoverDestination) },
                 onOpenPodcasts = { navController.navigate(PodcastsDestination) },
                 onOpenSimilar = { navController.navigate(SimilarRoute()) },
@@ -353,7 +353,7 @@ private fun AppNavHost(navController: NavHostController, onOpenMenu: () -> Unit 
         composable<LibraryDestination> {
             LibraryRoute(
                 LibraryNavigation(
-                    onSearch = { navController.navigateTopLevel(TopLevelDestination.Discover) },
+                    onSearch = { onOpenTab(TopLevelDestination.Discover) },
                     onAlbum = toAlbum,
                     onArtist = toArtist,
                     onPlaylist = toPlaylist,
@@ -624,11 +624,39 @@ private fun RequestNotificationPermission() {
     }
 }
 
-private fun NavController.navigateTopLevel(tab: TopLevelDestination) {
-    navigate(tab.route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
+private fun NavController.switchToTab(tab: TopLevelDestination) {
+    when (tab) {
+        TopLevelDestination.Home -> {
+            if (currentDestination?.hasRoute<HomeDestination>() == true) return
+            if (!popBackStack(HomeDestination, inclusive = false)) {
+                navigate(HomeDestination) {
+                    popUpTo(graph.findStartDestination().id) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+        }
+
+        TopLevelDestination.Discover -> {
+            if (currentDestination?.hasRoute<SearchDestination>() == true) return
+            if (!popBackStack(SearchDestination, inclusive = false)) {
+                navigate(SearchDestination) {
+                    popUpTo(graph.findStartDestination().id) { saveState = false }
+                    launchSingleTop = true
+                    restoreState = false
+                }
+            }
+        }
+
+        TopLevelDestination.Library -> {
+            if (currentDestination?.hasRoute<LibraryDestination>() == true) return
+            if (!popBackStack(LibraryDestination, inclusive = false)) {
+                navigate(LibraryDestination) {
+                    popUpTo(graph.findStartDestination().id) { saveState = false }
+                    launchSingleTop = true
+                    restoreState = false
+                }
+            }
+        }
     }
 }
 

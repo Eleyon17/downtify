@@ -18,9 +18,7 @@ import com.henriquesebastiao.downtify.core.data.di.ApplicationScope
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
 import com.henriquesebastiao.downtify.core.data.library.RecentsRepository
 import com.henriquesebastiao.downtify.core.data.playback.playbackOwner
-import com.henriquesebastiao.downtify.core.model.EpisodeIds
 import com.henriquesebastiao.downtify.core.model.PlaybackContext
-import com.henriquesebastiao.downtify.core.model.StreamIds
 import com.henriquesebastiao.downtify.core.model.PodcastEpisode
 import com.henriquesebastiao.downtify.core.model.PodcastShow
 import com.henriquesebastiao.downtify.core.model.RemoteSong
@@ -67,6 +65,7 @@ class PlayerController @Inject constructor(
     private val sessions: SessionStore,
     private val resolver: StreamResolver,
     private val readAhead: ReadAheadBuffer,
+    private val recentTracks: RecentTracksStore,
     @ApplicationScope scope: CoroutineScope,
 ) {
     private val main = CoroutineScope(scope.coroutineContext + Dispatchers.Main.immediate)
@@ -75,13 +74,8 @@ class PlayerController @Inject constructor(
     private var ticker: Job? = null
     private val mutableState = MutableStateFlow(PlayerState())
     private val mutableEvents = MutableSharedFlow<PlayerEvent>(extraBufferCapacity = 1)
-    private val recentPrefs by lazy {
-        context.getSharedPreferences(RECENT_TRACKS_PREFS, Context.MODE_PRIVATE)
-    }
-    private val mutableRecentTrackIds = MutableStateFlow<List<String>>(emptyList())
-
     /** Persisted library track IDs played recently on the current server. */
-    val recentTrackIds: StateFlow<List<String>> = mutableRecentTrackIds.asStateFlow()
+    val recentTrackIds: StateFlow<List<String>> = recentTracks.recentTrackIds
 
     /** Everything, position ticks included (twice a second while playing): collect it only where shown. */
     val state: StateFlow<PlayerState> = mutableState.asStateFlow()
@@ -127,37 +121,9 @@ class PlayerController @Inject constructor(
         }
         // Library changes (a sync) can fill in details of the playing track.
         main.launch { library.library.collect { refresh() } }
-        main.launch {
-            sessions.session.collect { session ->
-                val owner = session?.playbackOwner
-                mutableRecentTrackIds.value = if (owner == null) {
-                    emptyList()
-                } else {
-                    withContext(Dispatchers.IO) { loadRecentTrackIds(owner) }
-                }
-            }
-        }
     }
 
-    fun recordRecentTrack(trackId: String) {
-        if (trackId.isBlank() || StreamIds.isStream(trackId) || EpisodeIds.isEpisode(trackId)) return
-        val owner = sessions.current?.playbackOwner ?: return
-        val prev = mutableRecentTrackIds.value
-        if (prev.firstOrNull() == trackId) return
-        val updated = (listOf(trackId) + prev).take(RECENT_TRACKS_LIMIT)
-        if (updated == mutableRecentTrackIds.value) return
-        mutableRecentTrackIds.value = updated
-        main.launch(Dispatchers.IO) {
-            recentPrefs.edit().putString(owner, updated.joinToString(RECENT_TRACKS_SEP)).apply()
-        }
-    }
-
-    private fun loadRecentTrackIds(owner: String): List<String> =
-        recentPrefs.getString(owner, null)
-            ?.split(RECENT_TRACKS_SEP)
-            ?.filter { it.isNotBlank() }
-            ?.take(RECENT_TRACKS_LIMIT)
-            .orEmpty()
+    fun recordRecentTrack(trackId: String) = recentTracks.record(trackId)
 
     suspend fun connect(): MediaController = mutex.withLock {
         controller?.takeIf { it.isConnected }?.let { return it }
@@ -461,9 +427,6 @@ class PlayerController @Inject constructor(
     private companion object {
         const val MS_PER_SECOND = 1000L
         const val TICK_MS = 500L
-        const val RECENT_TRACKS_PREFS = "downtify_recent_tracks"
-        const val RECENT_TRACKS_SEP = "\n"
-        const val RECENT_TRACKS_LIMIT = 100
         val QUEUE_EVENTS = intArrayOf(
             Player.EVENT_TIMELINE_CHANGED,
             Player.EVENT_MEDIA_ITEM_TRANSITION,

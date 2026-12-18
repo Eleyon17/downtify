@@ -117,6 +117,8 @@ class PlaybackService : MediaLibraryService() {
 
     @Inject lateinit var syncCoordinator: SyncCoordinator
 
+    @Inject lateinit var recentTracks: RecentTracksStore
+
     private var session: MediaLibrarySession? = null
     private var artworkTracker: SessionArtworkTracker? = null
     private var listens: ListenTracker? = null
@@ -280,7 +282,17 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(
             object : Player.Listener {
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                    currentId.value = mediaItem?.mediaId
+                    val id = mediaItem?.mediaId
+                    currentId.value = id
+                    if (id != null && (player.playWhenReady || player.isPlaying)) {
+                        recentTracks.record(id)
+                    }
+                }
+
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (isPlaying) {
+                        player.currentMediaItem?.mediaId?.let(recentTracks::record)
+                    }
                 }
             },
         )
