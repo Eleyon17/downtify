@@ -972,7 +972,14 @@ async def check_playlist(
         origin = f'Monitored from {pl_name}'
 
         def _make_cb(s: dict, name: str) -> ProgressCallback:
-            return _progress_cb(s, name, broadcast, loop, origin=origin)
+            return _progress_cb(
+                s,
+                name,
+                broadcast,
+                loop,
+                origin=origin,
+                user_id=playlist.user_id,
+            )
 
         try:
             filename = await loop.run_in_executor(
@@ -987,6 +994,7 @@ async def check_playlist(
                 'message': 'Done',
                 'origin': origin,
                 'playlist_name': pl_name,
+                'user_id': playlist.user_id,
                 'status': 'done',
                 'filename': filename,
             })
@@ -1351,6 +1359,7 @@ def _progress_cb(
     loop: asyncio.AbstractEventLoop,
     *,
     origin: str = '',
+    user_id: int = 0,
 ) -> ProgressCallback:
     """Build a downloader progress callback that broadcasts over the WS."""
 
@@ -1365,6 +1374,7 @@ def _progress_cb(
                 'provider': provider or '',
                 'origin': resolved_origin,
                 'playlist_name': label,
+                'user_id': user_id,
             }),
             loop,
         )
@@ -1502,6 +1512,7 @@ async def check_artist(
                             broadcast,
                             loop,
                             origin=artist_origin,
+                            user_id=playlist.user_id,
                         ),
                     ),
                 )
@@ -1511,6 +1522,7 @@ async def check_artist(
                     'message': 'Done',
                     'origin': artist_origin,
                     'playlist_name': playlist.name,
+                    'user_id': playlist.user_id,
                     'status': 'done',
                     'filename': filename,
                 })

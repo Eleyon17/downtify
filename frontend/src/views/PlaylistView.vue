@@ -203,7 +203,10 @@
                   {{ (song.artists || []).join(', ') || song.artist }}
                 </p>
               </div>
-              <DownloadState :song="song" />
+              <DownloadState
+                :song="song"
+                :origin="`Playlist: ${playlist.title || playlist.name}`"
+              />
             </li>
           </ul>
         </UiPanel>

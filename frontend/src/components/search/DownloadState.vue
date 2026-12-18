@@ -49,7 +49,10 @@ import { useLibrary } from '/src/model/library'
 import { songDownloadState } from '/src/lib/downloadState'
 import { useI18n } from '/src/i18n'
 
-const props = defineProps({ song: { type: Object, required: true } })
+const props = defineProps({
+  song: { type: Object, required: true },
+  origin: { type: String, default: '' },
+})
 
 const { t } = useI18n()
 const tracker = useProgressTracker()
@@ -70,6 +73,6 @@ const state = computed(() => songDownloadState(item.value, inLibrary.value))
 
 function download() {
   if (state.value === 'failed') dm.retry(props.song)
-  else dm.queue(props.song, true, 'Requested from Search')
+  else dm.queue(props.song, true, props.origin || 'Requested from Search')
 }
 </script>

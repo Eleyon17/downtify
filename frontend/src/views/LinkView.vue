@@ -218,7 +218,14 @@
                 :title="row.song.name"
               />
               <div class="flex w-28 shrink-0 justify-end">
-                <DownloadState :song="row.song" />
+                <DownloadState
+                  :song="row.song"
+                  :origin="
+                    details?.kind === 'playlist' && details?.name
+                      ? `Playlist: ${details.name}`
+                      : 'Requested from Link'
+                  "
+                />
               </div>
             </li>
           </ol>

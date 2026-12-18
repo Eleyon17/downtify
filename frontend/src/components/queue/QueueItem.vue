@@ -19,7 +19,7 @@
         :class="compact ? 'size-10' : 'size-14'"
       />
       <div class="min-w-0 flex-1">
-        <div class="flex min-w-0 items-center gap-2">
+        <div class="flex min-w-0 flex-wrap items-center gap-1.5">
           <span
             class="truncate text-sm font-semibold"
             :class="compact ? '' : 'text-[15px]'"
@@ -30,20 +30,18 @@
             :source="item.provider"
             :compact="compact"
           />
+          <span
+            v-if="item.origin"
+            class="inline-flex max-w-[260px] shrink-0 items-center gap-1 rounded-full bg-accent/12 px-2 py-0.5 text-[11px] font-medium text-accent"
+            :title="item.origin"
+          >
+            <span class="truncate">{{ item.origin }}</span>
+          </span>
         </div>
         <p class="truncate text-[13px] text-muted">
           {{ artists
           }}<span v-if="song.album_name"> · {{ song.album_name }}</span>
         </p>
-        <div v-if="item.origin" class="mt-1 flex items-center">
-          <span
-            class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-muted"
-            :title="item.origin"
-          >
-            <span class="size-1.5 shrink-0 rounded-full bg-accent" />
-            <span class="truncate">{{ item.origin }}</span>
-          </span>
-        </div>
         <template v-if="item.state === 'active'">
           <div class="mt-2 flex items-center gap-3">
             <UiProgress

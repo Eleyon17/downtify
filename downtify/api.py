@@ -6478,7 +6478,12 @@ async def broadcast_monitor_event(payload: dict[str, Any]) -> None:
                 else ''
             )
         )
-        song_id = _register_job(song, status=status, origin=origin)
+        song_id = _register_job(
+            song,
+            status=status,
+            user_id=int(payload.get('user_id') or 0),
+            origin=origin,
+        )
         job = state.download_jobs.get(song_id)
         if job is not None:
             job.update(

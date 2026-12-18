@@ -35,9 +35,18 @@
           />
           <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-2">
-              <span class="truncate text-[13px] font-semibold">{{
-                item.song.name
-              }}</span>
+              <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span class="truncate text-[13px] font-semibold">{{
+                  item.song.name
+                }}</span>
+                <span
+                  v-if="item.origin"
+                  class="inline-flex max-w-[220px] shrink-0 items-center rounded-full bg-accent/12 px-2 py-0.5 text-[11px] font-medium text-accent"
+                  :title="item.origin"
+                >
+                  <span class="truncate">{{ item.origin }}</span>
+                </span>
+              </div>
               <SourceBadge
                 v-if="item.provider"
                 :source="item.provider"

@@ -106,7 +106,14 @@
           :title="row.song.name"
         />
         <div class="flex w-28 shrink-0 justify-end">
-          <DownloadState :song="row.song" />
+          <DownloadState
+            :song="row.song"
+            :origin="
+              state.artist?.name
+                ? `Top Songs: ${state.artist.name}`
+                : 'Requested from Top Songs'
+            "
+          />
         </div>
       </li>
     </ol>

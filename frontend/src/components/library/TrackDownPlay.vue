@@ -130,7 +130,7 @@
       @dblclick.stop
     >
       <SimilarButton :artist="firstArtist" :title="song.name" filled />
-      <DownloadState :song="song" />
+      <DownloadState :song="song" origin="Requested from Track Down" />
     </div>
   </div>
 </template>

@@ -63,6 +63,7 @@
       <DownloadState
         v-else-if="resolved || downloadable"
         :song="resolved || song"
+        origin="Requested from Similar"
       />
       <button
         v-else
