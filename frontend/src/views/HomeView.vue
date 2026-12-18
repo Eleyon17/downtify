@@ -409,113 +409,10 @@
       </div>
     </section>
 
-    <!-- Recently added -->
-    <section
-      v-if="recentAlbums.length"
-      class="flex flex-col gap-4 animate-rise [animation-delay:160ms]"
-    >
-      <div class="flex items-center justify-between gap-4">
-        <div class="flex items-center gap-2.5">
-          <span
-            class="flex size-8 items-center justify-center rounded-[10px] bg-accent/12 text-accent"
-          >
-            <AppIcon name="disc" :size="16" />
-          </span>
-          <h2 class="text-display text-xl font-bold tracking-tight sm:text-2xl">
-            {{ t('home.recentlyAdded') }}
-          </h2>
-        </div>
-        <RouterLink
-          :to="{ name: 'Library', params: { tab: 'albums' } }"
-          class="inline-flex items-center gap-1 rounded-full border border-line-2 bg-surface px-3.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:border-accent/40 hover:text-fg"
-        >
-          <span>{{ t('common.seeAll') }}</span>
-          <AppIcon name="chevron-right" :size="14" />
-        </RouterLink>
-      </div>
-
-      <div
-        class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6"
-      >
-        <article
-          v-for="album in recentAlbums"
-          :key="album.key"
-          class="group relative flex flex-col overflow-hidden rounded-[16px] border border-line-2/80 bg-surface p-2.5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-accent/40 hover:bg-surface-2/60 hover:shadow-xl hover:shadow-black/20"
-        >
-          <div
-            class="relative aspect-square w-full overflow-hidden rounded-[11px] bg-surface-3 shadow-md"
-          >
-            <RouterLink
-              :to="{
-                name: 'Album',
-                query: { artist: album.artist, title: album.title },
-              }"
-              class="block size-full"
-              :aria-label="album.title"
-            >
-              <CoverArt
-                :src="album.cover"
-                :name="album.title"
-                icon="disc"
-                rounded="rounded-[11px]"
-                :letter-size="48"
-                class="size-full transition-transform duration-300 group-hover:scale-105"
-              />
-              <div
-                class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100"
-              />
-            </RouterLink>
-
-            <span
-              v-if="isFreshAlbum(album)"
-              class="pointer-events-none absolute top-2 left-2 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold tracking-wide text-on-accent uppercase shadow"
-            >
-              New
-            </span>
-            <span
-              v-else-if="album.year"
-              class="pointer-events-none absolute top-2 left-2 rounded-full bg-black/60 px-2 py-0.5 font-mono text-[10px] font-semibold text-white/95 backdrop-blur-xs"
-            >
-              {{ album.year }}
-            </span>
-
-            <button
-              type="button"
-              class="absolute right-2.5 bottom-2.5 flex size-10 translate-y-2 cursor-pointer items-center justify-center rounded-full bg-accent text-on-accent opacity-0 shadow-lg shadow-accent/35 transition-all duration-200 hover:scale-105 group-hover:translate-y-0 group-hover:opacity-100"
-              :aria-label="t('actions.playItem', { name: album.title })"
-              @click.stop="playAlbum(album)"
-            >
-              <AppIcon name="play" :size="16" />
-            </button>
-          </div>
-
-          <RouterLink
-            :to="{
-              name: 'Album',
-              query: { artist: album.artist, title: album.title },
-            }"
-            class="mt-2.5 flex min-w-0 flex-col gap-0.5 px-1 pb-0.5"
-          >
-            <span
-              class="truncate text-sm font-semibold text-fg transition-colors group-hover:text-accent"
-            >
-              {{ album.title }}
-            </span>
-            <span class="truncate text-xs text-muted">
-              {{ album.artist }}
-              <template v-if="album.tracks?.length">
-                · {{ t('common.tracks', { count: album.tracks.length }) }}
-              </template>
-            </span>
-          </RouterLink>
-        </article>
-      </div>
-    </section>
-
     <!-- Playlists -->
     <section
       v-if="recentPlaylists.length"
-      class="flex flex-col gap-4 animate-rise [animation-delay:240ms]"
+      class="flex flex-col gap-4 animate-rise [animation-delay:160ms]"
     >
       <div class="flex items-center justify-between gap-4">
         <div class="flex items-center gap-2.5">
@@ -623,6 +520,96 @@
           >
             <AppIcon name="play" :size="16" />
           </button>
+        </article>
+      </div>
+    </section>
+
+    <!-- Recently added -->
+    <section
+      v-if="recentAlbums.length"
+      class="flex flex-col gap-4 animate-rise [animation-delay:240ms]"
+    >
+      <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5">
+          <span
+            class="flex size-8 items-center justify-center rounded-[10px] bg-accent/12 text-accent"
+          >
+            <AppIcon name="disc" :size="16" />
+          </span>
+          <h2 class="text-display text-xl font-bold tracking-tight sm:text-2xl">
+            {{ t('home.recentlyAdded') }}
+          </h2>
+        </div>
+        <RouterLink
+          :to="{ name: 'Library', params: { tab: 'albums' } }"
+          class="inline-flex items-center gap-1 rounded-full border border-line-2 bg-surface px-3.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:border-accent/40 hover:text-fg"
+        >
+          <span>{{ t('common.seeAll') }}</span>
+          <AppIcon name="chevron-right" :size="14" />
+        </RouterLink>
+      </div>
+
+      <div
+        class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6"
+      >
+        <article
+          v-for="album in recentAlbums"
+          :key="album.key"
+          class="group relative flex flex-col overflow-hidden rounded-[16px] border border-line-2/80 bg-surface p-2.5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-accent/40 hover:bg-surface-2/60 hover:shadow-xl hover:shadow-black/20"
+        >
+          <div
+            class="relative aspect-square w-full overflow-hidden rounded-[11px] bg-surface-3 shadow-md"
+          >
+            <RouterLink
+              :to="{
+                name: 'Album',
+                query: { artist: album.artist, title: album.title },
+              }"
+              class="block size-full"
+              :aria-label="album.title"
+            >
+              <CoverArt
+                :src="album.cover"
+                :name="album.title"
+                icon="disc"
+                rounded="rounded-[11px]"
+                :letter-size="48"
+                class="size-full transition-transform duration-300 group-hover:scale-105"
+              />
+              <div
+                class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+              />
+            </RouterLink>
+
+            <button
+              type="button"
+              class="absolute right-2.5 bottom-2.5 flex size-10 translate-y-2 cursor-pointer items-center justify-center rounded-full bg-accent text-on-accent opacity-0 shadow-lg shadow-accent/35 transition-all duration-200 hover:scale-105 group-hover:translate-y-0 group-hover:opacity-100"
+              :aria-label="t('actions.playItem', { name: album.title })"
+              @click.stop="playAlbum(album)"
+            >
+              <AppIcon name="play" :size="16" />
+            </button>
+          </div>
+
+          <RouterLink
+            :to="{
+              name: 'Album',
+              query: { artist: album.artist, title: album.title },
+            }"
+            class="mt-2.5 flex min-w-0 flex-col gap-0.5 px-1 pb-0.5"
+          >
+            <span
+              class="truncate text-sm font-semibold text-fg transition-colors group-hover:text-accent"
+            >
+              {{ album.title }}
+            </span>
+            <span class="truncate text-xs text-muted">
+              {{ album.artist }}
+              <template v-if="album.tracks?.length">
+                · {{ t('common.tracks', { count: album.tracks.length }) }}
+              </template>
+            </span>
+          </RouterLink>
         </article>
       </div>
     </section>
@@ -1038,13 +1025,6 @@ async function playJumpItem(entry) {
     }
   }
   if (entry.route) router.push(entry.route)
-}
-
-const FRESH_WINDOW_SECONDS = 7 * 24 * 60 * 60
-function isFreshAlbum(album) {
-  const added = Number(album?.added || 0)
-  if (!added) return false
-  return Date.now() / 1000 - added < FRESH_WINDOW_SECONDS
 }
 
 function playlistBackdrop(playlist) {
