@@ -57,6 +57,8 @@
               class="mt-1.5"
               :value="item.progress"
               :indeterminate="!item.progress"
+              color="bg-emerald-500"
+              track="bg-emerald-500/20"
             />
           </div>
         </li>

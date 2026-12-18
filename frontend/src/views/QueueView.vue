@@ -29,7 +29,35 @@
       </UiButton>
     </PageHeader>
 
-    <UiTabs :items="tabs" :model-value="tab" />
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0 flex-1">
+        <UiTabs :items="tabs" :model-value="tab" />
+      </div>
+      <div
+        v-if="tab === 'active'"
+        class="flex shrink-0 items-center gap-1.5"
+        role="group"
+        aria-label="Filter in-progress downloads"
+      >
+        <button
+          v-for="chip in filterChips"
+          :key="chip.id"
+          type="button"
+          :aria-pressed="statusFilter[chip.id]"
+          :title="chip.label"
+          class="inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-all"
+          :class="
+            statusFilter[chip.id]
+              ? chip.activeClass
+              : 'border-line-2 bg-surface text-muted opacity-50 hover:opacity-80'
+          "
+          @click="toggleStatusFilter(chip.id)"
+        >
+          <AppIcon :name="chip.icon" :size="14" />
+          <span class="tabular">{{ chip.count }}</span>
+        </button>
+      </div>
+    </div>
 
     <div class="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div class="flex min-w-0 flex-col gap-3">
@@ -46,13 +74,8 @@
 
         <UiEmpty
           v-else-if="!items.length"
-          :icon="tab === 'failed' ? 'check-circle' : 'clock'"
+          :icon="tab === 'done' ? 'check-circle' : 'clock'"
           :title="t(`queue.emptyTab.${tab}`)"
-          :body="
-            tab === 'active' && counts.queued
-              ? t('queue.waitingHint', { count: counts.queued })
-              : ''
-          "
         />
 
         <div
@@ -74,9 +97,7 @@
           >
             <QueueItem
               :item="row.item"
-              :compact="
-                row.item.state === 'queued' || row.item.state === 'done'
-              "
+              :compact="row.item.state === 'done'"
             />
           </div>
         </div>
@@ -143,6 +164,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useWindowVirtualizer } from '@tanstack/vue-virtual'
+import AppIcon from '/src/components/ui/AppIcon.vue'
 import UiButton from '/src/components/ui/UiButton.vue'
 import UiEmpty from '/src/components/ui/UiEmpty.vue'
 import UiPanel from '/src/components/ui/UiPanel.vue'
@@ -185,12 +207,69 @@ const counts = computed(() => {
   return result
 })
 
-const TABS = ['active', 'queued', 'done', 'failed', 'all']
+const inProgressCount = computed(
+  () => counts.value.active + counts.value.queued + counts.value.failed
+)
+
 const tab = computed(() => {
   const requested = String(route.params.tab || '')
-  if (TABS.includes(requested)) return requested
-  return counts.value.active || counts.value.queued ? 'active' : 'all'
+  if (requested === 'done') return 'done'
+  if (requested === 'active' || requested === 'queued' || requested === 'failed') {
+    return 'active'
+  }
+  return inProgressCount.value || !counts.value.done ? 'active' : 'done'
 })
+
+const statusFilter = ref({
+  active: true,
+  queued: true,
+  failed: true,
+})
+
+watch(
+  () => route.params.tab,
+  (requested) => {
+    if (requested === 'queued') {
+      statusFilter.value = { active: false, queued: true, failed: false }
+    } else if (requested === 'failed') {
+      statusFilter.value = { active: false, queued: false, failed: true }
+    }
+  },
+  { immediate: true }
+)
+
+function toggleStatusFilter(key) {
+  const next = { ...statusFilter.value, [key]: !statusFilter.value[key] }
+  if (!next.active && !next.queued && !next.failed) {
+    statusFilter.value = { active: true, queued: true, failed: true }
+  } else {
+    statusFilter.value = next
+  }
+}
+
+const filterChips = computed(() => [
+  {
+    id: 'active',
+    icon: 'download',
+    label: t('queue.tabActive'),
+    count: counts.value.active,
+    activeClass: 'border-emerald-500/45 bg-emerald-500/15 text-emerald-500',
+  },
+  {
+    id: 'queued',
+    icon: 'clock',
+    label: t('queue.tabQueued'),
+    count: counts.value.queued,
+    activeClass: 'border-amber-500/45 bg-amber-500/15 text-amber-500',
+  },
+  {
+    id: 'failed',
+    icon: 'alert',
+    label: t('queue.tabFailed'),
+    count: counts.value.failed,
+    activeClass: 'border-danger/45 bg-danger/15 text-danger',
+  },
+])
 
 // Jump to "In progress" as soon as something starts downloading.
 watch(
@@ -204,11 +283,8 @@ watch(
 
 const tabs = computed(() =>
   [
-    ['active', t('queue.tabActive'), counts.value.active],
-    ['queued', t('queue.tabQueued'), counts.value.queued],
+    ['active', t('queue.tabActive'), inProgressCount.value],
     ['done', t('queue.tabDone'), counts.value.done],
-    ['failed', t('queue.tabFailed'), counts.value.failed],
-    ['all', t('queue.tabAll'), queue.value.length],
   ].map(([id, label, count]) => ({
     id,
     label,
@@ -220,14 +296,15 @@ const tabs = computed(() =>
 const ORDER = { active: 0, failed: 1, queued: 2, done: 3 }
 
 const items = computed(() => {
-  if (tab.value === 'all') {
-    return [...queue.value].sort((a, b) => ORDER[a.state] - ORDER[b.state])
+  if (tab.value === 'done') {
+    return queue.value
+      .filter((item) => item.state === 'done')
+      .sort((a, b) => b.updatedAt - a.updatedAt)
   }
-  const list = queue.value.filter((item) => item.state === tab.value)
-  // Newest finished first.
-  return tab.value === 'done'
-    ? list.sort((a, b) => b.updatedAt - a.updatedAt)
-    : list
+  const f = statusFilter.value
+  return queue.value
+    .filter((item) => item.state !== 'done' && f[item.state])
+    .sort((a, b) => ORDER[a.state] - ORDER[b.state])
 })
 
 const virtualizer = useWindowVirtualizer(

@@ -3,10 +3,12 @@
     class="rounded-[14px] border transition-colors"
     :class="[
       item.state === 'failed'
-        ? 'border-danger/25 bg-danger/6'
+        ? 'border-danger/30 bg-danger/6'
         : item.state === 'active'
-          ? 'border-line-2 bg-surface'
-          : 'border-transparent hover:bg-surface',
+          ? 'border-emerald-500/30 bg-surface'
+          : item.state === 'queued'
+            ? 'border-amber-500/25 bg-surface/80'
+            : 'border-transparent hover:bg-surface',
       compact ? 'px-3 py-2' : 'p-3.5',
     ]"
   >
@@ -43,18 +45,27 @@
           }}<span v-if="song.album_name"> · {{ song.album_name }}</span>
         </p>
         <template v-if="item.state === 'active'">
-          <div class="mt-2 flex items-center gap-3">
+          <div class="mt-2 flex items-center gap-2.5">
+            <AppIcon
+              name="download"
+              :size="14"
+              class="shrink-0 text-emerald-500"
+            />
             <UiProgress
               :value="item.progress"
               :indeterminate="!item.progress"
+              color="bg-emerald-500"
+              track="bg-emerald-500/20"
             />
-            <span class="tabular w-9 shrink-0 text-right text-xs text-fg-3">
+            <span
+              class="tabular w-9 shrink-0 text-right text-xs font-medium text-emerald-500"
+            >
               {{ item.progress ? `${Math.round(item.progress)}%` : '' }}
             </span>
             <span
               v-if="item.position != null"
-              class="tabular shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-muted"
-              :title="t('queue.statusQueued')"
+              class="tabular shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-500"
+              :title="t('queue.tabActive')"
             >
               #{{ item.position }}
             </span>
@@ -63,27 +74,48 @@
             {{ item.message }}
           </p>
         </template>
-        <p
-          v-else-if="item.state === 'failed'"
-          class="mt-1 flex items-start gap-1.5 text-xs text-danger"
-        >
-          <AppIcon name="alert" :size="14" class="mt-px" />
-          <span class="line-clamp-2">{{
-            item.message || t('queue.failedGeneric')
-          }}</span>
-        </p>
+        <template v-else-if="item.state === 'queued'">
+          <div class="mt-2 flex items-center gap-2.5">
+            <AppIcon
+              name="clock"
+              :size="14"
+              class="shrink-0 text-amber-500"
+            />
+            <UiProgress
+              :value="100"
+              color="bg-amber-400/70"
+              track="bg-amber-500/20"
+            />
+            <span
+              v-if="item.position != null"
+              class="tabular shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-500"
+              :title="t('queue.statusQueued')"
+            >
+              #{{ item.position }}
+            </span>
+          </div>
+        </template>
+        <template v-else-if="item.state === 'failed'">
+          <div class="mt-2 flex items-center gap-2.5">
+            <AppIcon name="alert" :size="14" class="shrink-0 text-danger" />
+            <UiProgress
+              :value="100"
+              color="bg-danger"
+              track="bg-danger/20"
+            />
+          </div>
+          <p class="mt-1 flex items-start gap-1.5 text-xs text-danger">
+            <span class="line-clamp-2">{{
+              item.message || t('queue.failedGeneric')
+            }}</span>
+          </p>
+        </template>
       </div>
 
       <div class="flex shrink-0 items-center gap-1">
         <span
-          v-if="item.state === 'queued' && item.position != null"
-          class="tabular rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-semibold text-muted max-sm:hidden"
-        >
-          #{{ item.position }}
-        </span>
-        <span
           v-if="item.state === 'queued'"
-          class="text-xs text-faint max-sm:hidden"
+          class="text-xs font-medium text-amber-500 max-sm:hidden"
         >
           {{ t('queue.statusQueued') }}
         </span>

@@ -8,7 +8,11 @@
     aria-valuemin="0"
     aria-valuemax="100"
   >
-    <div v-if="indeterminate" class="shimmer absolute inset-0" />
+    <div
+      v-if="indeterminate"
+      class="absolute inset-0 rounded-full"
+      :class="color ? `${color} opacity-65 animate-pulse` : 'shimmer'"
+    />
     <div
       v-else
       class="h-full rounded-full transition-[width] duration-300 ease-out"
