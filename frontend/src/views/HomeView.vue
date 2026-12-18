@@ -104,7 +104,7 @@
               size="lg"
               icon="play"
               class="!h-13 !px-7 text-base font-semibold shadow-lg shadow-accent/25 hover:shadow-accent/40 hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
-              @click="playSuggestedMix"
+              @click="playSuggestedMix(orb.artist)"
             >
               Play
             </UiButton>
@@ -292,27 +292,13 @@
                 :height="3"
               />
 
-              <!-- Aligned equal-height action buttons -->
               <div
+                v-if="jumpSpotlight.route"
                 class="flex flex-wrap items-center justify-center gap-2.5 pt-1 sm:justify-start"
               >
                 <UiButton
-                  variant="primary"
-                  size="md"
-                  :icon="isJumpItemPlaying(jumpSpotlight) ? 'pause' : 'play'"
-                  class="cursor-pointer shadow-md shadow-accent/25 hover:scale-[1.02] active:scale-[0.98]"
-                  @click="playJumpItem(jumpSpotlight)"
-                >
-                  {{
-                    isJumpItemPlaying(jumpSpotlight)
-                      ? t('player.pause')
-                      : t('actions.play')
-                  }}
-                </UiButton>
-                <UiButton
-                  v-if="jumpSpotlight.route"
                   variant="secondary"
-                  size="md"
+                  size="sm"
                   :to="jumpSpotlight.route"
                   icon-right="arrow-up-right"
                 >
@@ -855,43 +841,59 @@ const jumpBackIn = computed(() =>
 )
 
 function resolveRecentTrackItem(entry) {
-  if (!entry?.title && !entry?.file) return null
+  const file = String(entry?.file || '').trim()
+  if (!file || entry?.stream || entry?.isStream) return null
+
   const liveTrack =
-    (entry.file && library.tracksByFile.value.get(entry.file)) ||
+    library.tracksByFile.value.get(file) ||
     (entry.title ? library.findTrack(entry.artist, entry.title) : null) ||
     null
-  if (!liveTrack) return null
+  if (library.tracksComplete.value && !liveTrack) return null
 
+  const src = liveTrack || entry
+  const title = String(src.title || src.name || '').trim()
+  if (!title) return null
+
+  const artist = String(src.artist || '').trim() || t('common.unknownArtist')
+  const album = String(src.album || '').trim()
+  const albumArtist = String(src.albumArtist || '').trim() || artist
   const cover =
-    liveTrack.cover ||
-    (liveTrack.file ? coverURL(liveTrack.file) : '') ||
-    (liveTrack.artist ? proxiedArtistPhotoUrl(liveTrack.artist) : '')
+    liveTrack?.cover ||
+    coverURL(file) ||
+    normalizeCover(entry.cover) ||
+    (artist ? proxiedArtistPhotoUrl(artist) : '')
   const fallback = [
-    liveTrack.cover,
-    liveTrack.artist ? proxiedArtistPhotoUrl(liveTrack.artist) : '',
+    liveTrack?.cover,
+    coverURL(file),
+    normalizeCover(entry.cover),
+    artist ? proxiedArtistPhotoUrl(artist) : '',
   ].filter((url, idx, arr) => url && arr.indexOf(url) === idx)
-  const artist = liveTrack.artist || t('common.unknownArtist')
-  const album = liveTrack.album || ''
-  const albumArtist = liveTrack.albumArtist || artist
-  const hasLiveAlbum = Boolean(album && library.findAlbum(albumArtist, album))
-  const hasLiveArtist = Boolean(liveTrack.artist && library.findArtist(liveTrack.artist))
+
+  const checkIndex = library.albumsComplete.value || library.tracksComplete.value
+  const albumExists = Boolean(
+    album && (!checkIndex || library.findAlbum(albumArtist, album))
+  )
+  const artistExists = Boolean(
+    src.artist && (!library.artistsComplete.value || library.findArtist(src.artist))
+  )
+
   return {
-    id: `track:${liveTrack.file}`,
+    id: `track:${file}`,
     type: 'track',
-    title: liveTrack.title || entry.title,
+    title,
     subtitle: artist,
     album,
     kindLabel: album || t('home.kind.track'),
     cover,
     covers: [],
     fallback,
-    duration: Number(liveTrack.duration || entry.duration || 0),
-    file: liveTrack.file,
-    track: liveTrack,
-    route: hasLiveAlbum
+    duration: Number(src.duration || 0),
+    file,
+    track: liveTrack || normalizeTrack(src),
+    route: albumExists
       ? { name: 'Album', query: { artist: albumArtist, title: album } }
-      : hasLiveArtist
-        ? { name: 'Artist', query: { name: liveTrack.artist } }
+      : artistExists
+        ? { name: 'Artist', query: { name: src.artist } }
         : null,
   }
 }
@@ -927,6 +929,9 @@ const jumpItems = computed(() => {
       file: cur.file || '',
       title: cur.title || cur.name || '',
       artist: cur.artist || '',
+      album: cur.album || '',
+      albumArtist: cur.albumArtist || '',
+      cover: cur.cover || '',
       duration: cur.duration || 0,
     })
     if (resolved) {
@@ -1223,10 +1228,22 @@ async function loadSuggestedMix() {
   }
 }
 
-function playSuggestedMix() {
+function playSuggestedMix(preferredArtist = '') {
   if (!suggestedMix.value?.tracks?.length) return
   const tracks = suggestedMix.value.tracks.map(normalizeTrack)
-  actions.play(tracks, 0, {
+  const target =
+    typeof preferredArtist === 'string' && preferredArtist.trim()
+      ? preferredArtist.trim().toLowerCase()
+      : ''
+  const startIdx = target
+    ? Math.max(
+        0,
+        tracks.findIndex(
+          (tr) => String(tr.artist || '').trim().toLowerCase() === target
+        )
+      )
+    : 0
+  actions.play(tracks, startIdx, {
     type: 'playlist',
     title: 'Daily Mix',
     subtitle: suggestedMix.value.date,
