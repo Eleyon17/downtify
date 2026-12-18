@@ -35,11 +35,15 @@ internal class CarLibrary(
         addTracks(TRACKS, tracks)
         addTracks(FAVORITES, snapshot.tracks(likedIds))
         addTracks(OFFLINE, tracks.filter { it.id in offlineIds })
-        children[PLAYLISTS] = playlists.sortedBy { normalized(it.title) }.map { playlist ->
-            val id = folder("playlist", playlist.name)
-            addTracks(id, snapshot.tracks(playlist.trackIds))
-            Entry(id, playlist.title, coverTrackId = snapshot.tracks(playlist.trackIds).firstOrNull { it.hasCover }?.id)
-        }
+        children[PLAYLISTS] = playlists
+            .filterNot { it.liked || it.hidden }
+            .sortedBy { normalized(it.title) }
+            .map { playlist ->
+                val id = folder("playlist", playlist.name)
+                val playlistTracks = snapshot.tracks(playlist.trackIds)
+                addTracks(id, playlistTracks)
+                Entry(id, playlist.title, coverTrackId = playlistTracks.firstOrNull { it.hasCover }?.id)
+            }
         children[ALBUMS] = snapshot.albums.sortedWith(compareBy({ normalized(it.title) }, { it.id })).map { album ->
             val id = folder("album", album.id)
             addTracks(id, album.tracks)

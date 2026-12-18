@@ -303,10 +303,13 @@ internal open class CarBrowser(
                 ?: ""
             val results = withContext(Dispatchers.Default) { catalog.search(query) }
             val singleExact = results.firstOrNull { it.title.equals(query.trim(), ignoreCase = true) }
+            val singleTrack = results.filter { it.track != null }.singleOrNull()
             if (singleExact != null) {
                 catalog.playback(singleExact.id)
             } else if (results.size == 1) {
                 catalog.playback(results.single().id)
+            } else if (singleTrack != null) {
+                catalog.playback(singleTrack.id)
             } else {
                 null
             }

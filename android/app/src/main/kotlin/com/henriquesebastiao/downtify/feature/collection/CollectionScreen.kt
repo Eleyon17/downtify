@@ -490,6 +490,7 @@ fun CollectionScreen(
                                 loading = state.loadingSuggestions,
                                 addingIds = state.addingSuggestionIds,
                                 addedIds = state.addedSuggestionIds,
+                                canEdit = state.playlist?.let { it.isOwner || it.canEdit } ?: false,
                                 onRefresh = playlistActions.onLoadSuggestions,
                                 onPlay = playlistActions.onPlaySuggestion,
                                 onAdd = playlistActions.onAddSuggestion,
@@ -620,6 +621,7 @@ private fun PlaylistSuggestionsSection(
     loading: Boolean,
     addingIds: Set<String>,
     addedIds: Set<String>,
+    canEdit: Boolean = true,
     onRefresh: () -> Unit,
     onPlay: (PlaylistSuggestionItemDto) -> Unit,
     onAdd: (PlaylistSuggestionItemDto) -> Unit,
@@ -733,34 +735,36 @@ private fun PlaylistSuggestionsSection(
                             )
                         }
 
-                        when {
-                            isAdded -> {
-                                TextButton(
-                                    onClick = {},
-                                    enabled = false,
-                                ) {
-                                    Icon(
-                                        painter = painterResource(DowntifyIcons.CheckCircle),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Added")
+                        if (canEdit) {
+                            when {
+                                isAdded -> {
+                                    TextButton(
+                                        onClick = {},
+                                        enabled = false,
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(DowntifyIcons.CheckCircle),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Added")
+                                    }
                                 }
-                            }
-                            isAdding -> {
-                                TextButton(
-                                    onClick = {},
-                                    enabled = false,
-                                ) {
-                                    Text("Adding...")
+                                isAdding -> {
+                                    TextButton(
+                                        onClick = {},
+                                        enabled = false,
+                                    ) {
+                                        Text("Adding...")
+                                    }
                                 }
-                            }
-                            else -> {
-                                TextButton(
-                                    onClick = { onAdd(item) },
-                                ) {
-                                    Text("+ Add")
+                                else -> {
+                                    TextButton(
+                                        onClick = { onAdd(item) },
+                                    ) {
+                                        Text("+ Add")
+                                    }
                                 }
                             }
                         }

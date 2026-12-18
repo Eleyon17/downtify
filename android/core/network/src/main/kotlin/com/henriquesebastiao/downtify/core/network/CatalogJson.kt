@@ -106,6 +106,33 @@ object CatalogJson {
         )
     }
 
+    /** Encodes a server-compatible JSON payload for a synthesized [RemoteSong]. */
+    fun encodeSongRaw(
+        id: String,
+        title: String,
+        artists: List<String>,
+        album: String = "",
+        coverUrl: String = "",
+        durationSeconds: Int = 0,
+        url: String = "",
+        source: String = "youtube",
+    ): String = buildJsonObject {
+        put("song_id", id)
+        put("name", title)
+        put("title", title)
+        val cleanArtists = artists.filter { it.isNotBlank() }
+        put("artists", JsonArray(cleanArtists.map { JsonPrimitive(it) }))
+        if (cleanArtists.isNotEmpty()) put("artist", cleanArtists.joinToString(", "))
+        if (album.isNotBlank()) put("album_name", album)
+        if (coverUrl.isNotBlank()) put("cover_url", coverUrl)
+        if (durationSeconds > 0) put("duration", durationSeconds)
+        put(
+            "url",
+            url.ifBlank { if (id.isNotBlank()) "https://music.youtube.com/watch?v=$id" else "" },
+        )
+        put("source", source)
+    }.toString()
+
     /** `POST /api/download/batch`: the songs as the server sent them. */
     fun batch(songs: List<RemoteSong>, playlistUrl: String?): JsonObject = buildJsonObject {
         put("songs", JsonArray(songs.map { NetworkJson.parseToJsonElement(it.raw) }))

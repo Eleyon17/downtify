@@ -194,28 +194,56 @@ class PlayerViewModel @Inject constructor(
         player.addToQueue(track)
     }
 
-    fun playPopularSong(song: ArtistPopularSongDto) {
-        val file = song.localFile
-        val local = file?.let { f -> library.library.value?.tracks?.firstOrNull { it.file == f } }
-            ?: library.library.value?.tracks?.firstOrNull {
-                it.displayTitle.equals(song.displayTitle, ignoreCase = true)
-            }
-        if (local != null) {
-            player.play(listOf(local), 0, PlaybackContext(PlaybackContextType.Songs, "", local.displayTitle))
-        } else if (song.streamVideoId.isNotBlank()) {
-            val remote = RemoteSong(
-                id = song.streamVideoId,
+    private fun findLocalPopularTrack(song: ArtistPopularSongDto): Track? {
+        val tracks = library.library.value?.tracks.orEmpty()
+        val expectedArtist = song.artist.ifBlank { _artistOverview.value?.artist.orEmpty() }.trim()
+        return song.localTrackId?.takeIf { it.isNotBlank() }?.let { id ->
+            tracks.firstOrNull { it.id == id }
+        } ?: song.localFile?.takeIf { it.isNotBlank() }?.let { f ->
+            tracks.firstOrNull { it.file == f }
+        } ?: tracks.firstOrNull { track ->
+            track.displayTitle.equals(song.displayTitle, ignoreCase = true) && (
+                expectedArtist.isBlank() ||
+                    track.displayArtist.contains(expectedArtist, ignoreCase = true) ||
+                    expectedArtist.contains(track.displayArtist, ignoreCase = true)
+                )
+        }
+    }
+
+    private fun popularRemoteSong(song: ArtistPopularSongDto): RemoteSong {
+        val artistName = song.artist.ifBlank { _artistOverview.value?.artist.orEmpty() }.trim()
+        val artists = if (artistName.isNotBlank()) listOf(artistName) else emptyList()
+        val vid = song.streamVideoId
+        val watchUrl = if (vid.isNotBlank()) "https://music.youtube.com/watch?v=$vid" else ""
+        return RemoteSong(
+            id = vid,
+            title = song.displayTitle,
+            artists = artists,
+            album = song.displayAlbum,
+            coverUrl = song.displayCover,
+            durationSeconds = song.duration.toInt(),
+            url = watchUrl,
+            source = CatalogSource.YouTube,
+            previewUrl = "",
+            year = "",
+            raw = CatalogJson.encodeSongRaw(
+                id = vid,
                 title = song.displayTitle,
-                artists = listOf(song.artist),
+                artists = artists,
                 album = song.displayAlbum,
                 coverUrl = song.displayCover,
                 durationSeconds = song.duration.toInt(),
-                url = "",
-                source = CatalogSource.YouTube,
-                previewUrl = "",
-                year = "",
-                raw = "{}",
-            )
+                url = watchUrl,
+            ),
+        )
+    }
+
+    fun playPopularSong(song: ArtistPopularSongDto) {
+        val local = findLocalPopularTrack(song)
+        if (local != null) {
+            player.play(listOf(local), 0, PlaybackContext(PlaybackContextType.Songs, "", local.displayTitle))
+        } else if (song.streamVideoId.isNotBlank()) {
+            val remote = popularRemoteSong(song)
             player.playStreams(
                 listOf(StreamEntry(remote, song.streamVideoId)),
                 0,
@@ -225,20 +253,25 @@ class PlayerViewModel @Inject constructor(
     }
 
     fun queuePopularSong(song: ArtistPopularSongDto) {
-        val file = song.localFile
-        val local = file?.let { f -> library.library.value?.tracks?.firstOrNull { it.file == f } }
-            ?: library.library.value?.tracks?.firstOrNull {
-                it.displayTitle.equals(song.displayTitle, ignoreCase = true)
-            }
+        val local = findLocalPopularTrack(song)
         if (local != null) {
             player.addToQueue(local)
+        } else if (song.streamVideoId.isNotBlank()) {
+            val remote = popularRemoteSong(song)
+            player.appendStreams(listOf(StreamEntry(remote, song.streamVideoId)))
         }
     }
 
     fun queueTopAlbum(album: ArtistTopAlbumDto) {
-        val localTracks = library.library.value?.tracks?.filter {
-            (album.localAlbumId != null && it.albumId == album.localAlbumId) ||
-            it.album.equals(album.displayTitle, ignoreCase = true)
+        val expectedArtist = _artistOverview.value?.artist.orEmpty().trim()
+        val localTracks = library.library.value?.tracks?.filter { track ->
+            (album.localAlbumId != null && track.albumId == album.localAlbumId) || (
+                track.album.equals(album.displayTitle, ignoreCase = true) && (
+                    expectedArtist.isBlank() ||
+                        track.displayArtist.contains(expectedArtist, ignoreCase = true) ||
+                        track.albumArtist.contains(expectedArtist, ignoreCase = true)
+                    )
+                )
         }.orEmpty()
         if (localTracks.isNotEmpty()) {
             localTracks.forEach { player.addToQueue(it) }

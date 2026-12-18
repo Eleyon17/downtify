@@ -1,6 +1,5 @@
 package com.henriquesebastiao.downtify.core.player
 
-import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 
@@ -10,9 +9,11 @@ internal object PlayOrder {
     fun ahead(player: Player, count: Int): List<Int> {
         val timeline = player.currentTimeline
         if (timeline.isEmpty || count <= 0) return emptyList()
-        val result = ArrayList<Int>()
+        val visited = BooleanArray(timeline.windowCount)
+        val result = ArrayList<Int>(minOf(count, timeline.windowCount))
         var index = player.currentMediaItemIndex
-        while (index != C.INDEX_UNSET && index !in result && result.size < count) {
+        while (index in visited.indices && !visited[index] && result.size < count) {
+            visited[index] = true
             result += index
             index = timeline.getNextWindowIndex(index, player.repeatMode, player.shuffleModeEnabled)
         }
@@ -31,9 +32,11 @@ internal object PlayOrder {
         if (timeline.isEmpty) emptyList() else walk(timeline, timeline.getFirstWindowIndex(true), true)
 
     private fun walk(timeline: Timeline, from: Int, shuffle: Boolean): List<Int> {
-        val order = ArrayList<Int>()
+        val visited = BooleanArray(timeline.windowCount)
+        val order = ArrayList<Int>(timeline.windowCount)
         var index = from
-        while (index != C.INDEX_UNSET && index !in order && order.size < timeline.windowCount) {
+        while (index in visited.indices && !visited[index] && order.size < timeline.windowCount) {
+            visited[index] = true
             order += index
             index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, shuffle)
         }

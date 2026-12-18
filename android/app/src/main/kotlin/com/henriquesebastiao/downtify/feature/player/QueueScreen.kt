@@ -222,27 +222,27 @@ fun QueueScreen(
                             onClick = controls.onTogglePlay,
                             containerColor = rowColor,
                             trailing = {
-                                Box {
-                                    IconButton(onClick = { nowMenuExpanded = true }) {
-                                        Icon(
-                                            painterResource(DowntifyIcons.MoreVert),
-                                            contentDescription = "More options",
-                                        )
-                                    }
-                                    DropdownMenu(
-                                        expanded = nowMenuExpanded,
-                                        onDismissRequest = { nowMenuExpanded = false },
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text("Add to playlist") },
-                                            onClick = {
-                                                nowMenuExpanded = false
-                                                val id = state.track?.id ?: state.stream?.videoId.orEmpty()
-                                                if (id.isNotEmpty()) {
-                                                    targetTrackForPlaylist = id to (state.track?.displayTitle ?: state.stream?.title.orEmpty())
-                                                }
-                                            },
-                                        )
+                                val localNow = state.track
+                                if (localNow != null) {
+                                    Box {
+                                        IconButton(onClick = { nowMenuExpanded = true }) {
+                                            Icon(
+                                                painterResource(DowntifyIcons.MoreVert),
+                                                contentDescription = "More options",
+                                            )
+                                        }
+                                        DropdownMenu(
+                                            expanded = nowMenuExpanded,
+                                            onDismissRequest = { nowMenuExpanded = false },
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("Add to playlist") },
+                                                onClick = {
+                                                    nowMenuExpanded = false
+                                                    targetTrackForPlaylist = localNow.id to localNow.displayTitle
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                                 PlayingBars(animate = state.isPlaying)
@@ -331,13 +331,18 @@ private fun LazyListScope.entries(
                                 expanded = itemMenuExpanded,
                                 onDismissRequest = { itemMenuExpanded = false },
                             ) {
-                                DropdownMenuItem(
-                                    text = { Text("Add to playlist") },
-                                    onClick = {
-                                        itemMenuExpanded = false
-                                        onPickTrackForPlaylist(entry.trackId to entry.title)
-                                    },
-                                )
+                                val isLibraryTrack = entry.trackId.isNotBlank() &&
+                                    !entry.trackId.startsWith("stream:") &&
+                                    !entry.trackId.startsWith("episode:")
+                                if (isLibraryTrack) {
+                                    DropdownMenuItem(
+                                        text = { Text("Add to playlist") },
+                                        onClick = {
+                                            itemMenuExpanded = false
+                                            onPickTrackForPlaylist(entry.trackId to entry.title)
+                                        },
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.player_queue_remove)) },
                                     onClick = {

@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.toUpperCase
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -95,7 +96,7 @@ fun PillTabs(
                     contentPadding = PaddingValues(horizontal = 2.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 44.dp)
+                        .heightIn(min = TAB_HEIGHT)
                         .clearAndSetSemantics {
                             role = Role.Tab
                             selected = checked
@@ -113,6 +114,7 @@ fun PillTabs(
                         letterSpacing = LABEL_TRACKING,
                         maxLines = 1,
                         softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 val width by animateDpAsState(

@@ -60,7 +60,8 @@ jobs:
       - name: Package APK & Checksum
         id: package
         run: |
-          TAG="v12"
+          TAG="$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n1)"
+          TAG="${TAG:-v13}"
           APK_NAME="downtify-${TAG}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$APK_NAME"
           sha256sum "$APK_NAME" > "${APK_NAME}.sha256"

@@ -11,6 +11,7 @@ import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import com.henriquesebastiao.downtify.core.model.Playlist
 import com.henriquesebastiao.downtify.core.model.RemoteSong
 import com.henriquesebastiao.downtify.core.model.Track
+import com.henriquesebastiao.downtify.core.network.CatalogJson
 import com.henriquesebastiao.downtify.core.network.dto.MobileUserDto
 import com.henriquesebastiao.downtify.core.network.dto.PlaylistSuggestionItemDto
 import com.henriquesebastiao.downtify.core.player.PlayerController
@@ -228,38 +229,57 @@ class CollectionViewModel @Inject constructor(
         }
     }
 
-    fun playSuggestedSong(item: PlaylistSuggestionItemDto) {
-        val tracks = uiState.value.tracks
-        val matchingLocal = if (item.trackId.isNotBlank()) {
-            tracks.firstOrNull { it.id == item.trackId }
-        } else if (item.displayFile.isNotBlank()) {
-            tracks.firstOrNull { it.id == item.displayFile }
-        } else null
+    private fun findLocalSuggestion(item: PlaylistSuggestionItemDto): Track? {
+        val allTracks = library.library.value?.tracks.orEmpty()
+        return item.trackId.takeIf { it.isNotBlank() }?.let { tid ->
+            allTracks.firstOrNull { it.id == tid }
+        } ?: item.displayFile.takeIf { it.isNotBlank() }?.let { path ->
+            allTracks.firstOrNull { it.file == path }
+        }
+    }
 
+    fun playSuggestedSong(item: PlaylistSuggestionItemDto) {
+        val matchingLocal = findLocalSuggestion(item)
         if (matchingLocal != null) {
-            val idx = tracks.indexOf(matchingLocal).coerceAtLeast(0)
-            player.play(tracks, idx, context(uiState.value.title))
+            val playlistTracks = uiState.value.tracks
+            val idx = playlistTracks.indexOfFirst { it.id == matchingLocal.id }
+            if (idx >= 0) {
+                player.play(playlistTracks, idx, context(uiState.value.title))
+            } else {
+                player.play(listOf(matchingLocal), 0, context(uiState.value.title))
+            }
             return
         }
 
         viewModelScope.launch {
+            val artists = if (item.displayArtist.isNotBlank()) listOf(item.displayArtist) else emptyList()
+            val resolvedUrl = item.url.ifBlank {
+                if (item.displayId.isNotBlank()) "https://music.youtube.com/watch?v=${item.displayId}" else ""
+            }
             val remote = RemoteSong(
                 id = item.displayId,
                 title = item.displayTitle,
-                artists = if (item.displayArtist.isNotBlank()) listOf(item.displayArtist) else emptyList(),
+                artists = artists,
                 album = item.displayAlbum,
                 coverUrl = item.displayCover,
                 durationSeconds = 0,
-                url = item.url,
+                url = resolvedUrl,
                 source = CatalogSource.YouTube,
                 previewUrl = "",
                 year = "",
-                raw = "",
+                raw = CatalogJson.encodeSongRaw(
+                    id = item.displayId,
+                    title = item.displayTitle,
+                    artists = artists,
+                    album = item.displayAlbum,
+                    coverUrl = item.displayCover,
+                    url = resolvedUrl,
+                ),
             )
             remotePlayback.play(
                 listOf(remote),
                 0,
-                PlaybackContext(PlaybackContextType.Playlist, playlistName.orEmpty(), playlistName.orEmpty())
+                PlaybackContext(PlaybackContextType.Playlist, playlistName.orEmpty(), playlistName.orEmpty()),
             )
         }
     }
@@ -271,8 +291,9 @@ class CollectionViewModel @Inject constructor(
         mutableAddingSuggestionIds.update { it + id }
         viewModelScope.launch {
             try {
-                val ok = if (item.inLibrary && item.trackId.isNotBlank()) {
-                    library.addTrackToPlaylist(name, item.trackId)
+                val localTrackId = item.trackId.ifBlank { findLocalSuggestion(item)?.id.orEmpty() }
+                val ok = if (localTrackId.isNotBlank()) {
+                    library.addTrackToPlaylist(name, localTrackId)
                 } else {
                     library.addSuggestionToPlaylist(name, item)
                 }

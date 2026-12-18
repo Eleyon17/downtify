@@ -64,7 +64,9 @@ fun Artwork(
 ) {
     val (container, content) = tone.colors()
     val context = LocalPlatformContext.current
-    var currentUrl by remember(url) { mutableStateOf(url ?: fallbackUrl) }
+    val primary = url?.takeIf { it.isNotBlank() }
+    val fallback = fallbackUrl?.takeIf { it.isNotBlank() }
+    var currentUrl by remember(primary, fallback) { mutableStateOf(primary ?: fallback) }
     val model = remember(currentUrl, crossfade, context) {
         if (crossfade || currentUrl == null) currentUrl else ImageRequest.Builder(context).data(currentUrl).crossfade(false).build()
     }
@@ -80,10 +82,10 @@ fun Artwork(
                 contentScale = ContentScale.Crop,
                 onState = { state ->
                     loaded = state is AsyncImagePainter.State.Success
-                    if (state is AsyncImagePainter.State.Error && currentUrl != fallbackUrl && fallbackUrl != null) {
-                        currentUrl = fallbackUrl
+                    if (state is AsyncImagePainter.State.Error && currentUrl != fallback && fallback != null) {
+                        currentUrl = fallback
                     }
-                    onReady?.invoke(loaded || (state is AsyncImagePainter.State.Error && currentUrl == fallbackUrl))
+                    onReady?.invoke(loaded || (state is AsyncImagePainter.State.Error && currentUrl == fallback))
                 },
                 modifier = Modifier.fillMaxSize(),
             )
