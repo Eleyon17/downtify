@@ -152,49 +152,247 @@
 
     <!-- Jump back in -->
     <section
-      v-if="jumpBackIn.length"
+      v-if="jumpSpotlight"
       class="flex flex-col gap-4 animate-rise [animation-delay:80ms]"
     >
-      <h2 class="text-display text-xl font-semibold">
-        {{ t('home.jumpBackIn') }}
-      </h2>
-      <div class="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-        <RouterLink
-          v-for="entry in jumpBackIn"
-          :key="entry.id"
-          :to="entry.route || { name: 'Home' }"
-          class="group flex h-16 items-center gap-3 overflow-hidden rounded-[12px] bg-surface pr-3 transition-colors hover:bg-surface-2"
-        >
-          <CoverArt
-            :src="entry.cover"
-            :covers="entry.covers"
-            :fallback="entry.fallback"
-            :name="entry.title"
-            :icon="
-              entry.type === 'artist'
-                ? 'user'
-                : entry.type === 'playlist'
-                  ? 'playlist'
-                  : 'disc'
-            "
-            rounded="rounded-none"
-            :letter-size="18"
-            :icon-size="20"
-            class="size-16"
-          />
-          <span class="flex min-w-0 flex-1 flex-col">
-            <span class="truncate text-sm font-semibold">{{
-              entry.title
-            }}</span>
-            <span class="truncate text-xs text-muted">
-              {{ t(`home.kind.${entry.type}`)
-              }}<template v-if="entry.subtitle">
-                · {{ entry.subtitle }}</template
-              >
-            </span>
+      <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5">
+          <span
+            class="flex size-8 items-center justify-center rounded-[10px] bg-accent/12 text-accent"
+          >
+            <AppIcon name="clock" :size="16" />
           </span>
-          <EqBars v-if="isPlaying(entry)" :size="12" />
-        </RouterLink>
+          <h2 class="text-display text-xl font-bold tracking-tight sm:text-2xl">
+            {{ t('home.jumpBackIn') }}
+          </h2>
+        </div>
+      </div>
+
+      <div
+        class="grid gap-4"
+        :class="
+          jumpRail.length
+            ? 'lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]'
+            : ''
+        "
+      >
+        <!-- Large Spotlight Panel: song / item that just played -->
+        <article
+          class="group relative flex flex-col justify-between gap-5 overflow-hidden rounded-panel border border-line-2 bg-surface p-5 shadow-lg transition-colors hover:border-line-3 sm:p-6"
+        >
+          <!-- Ambient blurred artwork glow -->
+          <img
+            v-if="jumpSpotlight.cover"
+            :src="jumpSpotlight.cover"
+            alt=""
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-0 size-full scale-125 object-cover opacity-20 blur-3xl saturate-150 transition-opacity duration-300 group-hover:opacity-28"
+          />
+          <div
+            class="pointer-events-none absolute -top-20 -right-20 size-56 rounded-full bg-accent/15 blur-3xl"
+            aria-hidden="true"
+          />
+          <div
+            class="pointer-events-none absolute inset-0 bg-gradient-to-br from-surface/75 via-surface/85 to-surface/95"
+            aria-hidden="true"
+          />
+
+          <!-- Top status bar -->
+          <div class="relative flex items-center justify-between gap-3">
+            <span
+              v-if="isJumpItemPlaying(jumpSpotlight)"
+              class="inline-flex items-center gap-1.5 rounded-full bg-accent/15 px-3 py-1 text-[11px] font-semibold text-accent"
+            >
+              <EqBars :size="10" />
+              {{ t('player.playing') }}
+            </span>
+            <span
+              v-else
+              class="inline-flex items-center gap-1.5 rounded-full border border-line-2 bg-surface-2/85 px-3 py-1 text-[11px] font-semibold text-muted"
+            >
+              <AppIcon name="music" :size="12" class="text-accent" />
+              Just Played
+            </span>
+
+            <span
+              v-if="jumpSpotlight.duration"
+              class="tabular rounded-full bg-surface-2/80 px-2.5 py-0.5 text-[11px] font-medium text-muted"
+            >
+              {{ formatDuration(jumpSpotlight.duration) }}
+            </span>
+            <span
+              v-else-if="jumpSpotlight.kindLabel"
+              class="rounded-full bg-surface-2/80 px-2.5 py-0.5 text-[11px] font-medium text-muted"
+            >
+              {{ jumpSpotlight.kindLabel }}
+            </span>
+          </div>
+
+          <!-- Center: Large cover + info + controls -->
+          <div
+            class="relative flex flex-col items-center gap-5 sm:flex-row sm:items-end"
+          >
+            <button
+              type="button"
+              class="group/cover relative shrink-0 cursor-pointer overflow-hidden rounded-[14px] shadow-2xl ring-1 ring-white/15 transition-transform duration-200 hover:scale-[1.03]"
+              :aria-label="jumpSpotlight.title"
+              @click="playJumpItem(jumpSpotlight)"
+            >
+              <CoverArt
+                :src="jumpSpotlight.cover"
+                :covers="jumpSpotlight.covers"
+                :fallback="jumpSpotlight.fallback"
+                :name="jumpSpotlight.title"
+                :icon="jumpIcon(jumpSpotlight.type)"
+                rounded="rounded-[14px]"
+                :letter-size="40"
+                :icon-size="34"
+                class="size-32 sm:size-36"
+              />
+              <span
+                class="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition-opacity duration-150 group-hover/cover:opacity-100"
+              >
+                <span
+                  class="flex size-12 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg"
+                >
+                  <AppIcon
+                    :name="isJumpItemPlaying(jumpSpotlight) ? 'pause' : 'play'"
+                    :size="20"
+                  />
+                </span>
+              </span>
+            </button>
+
+            <div
+              class="flex min-w-0 flex-1 flex-col items-center gap-2 text-center sm:items-start sm:text-left"
+            >
+              <div class="w-full min-w-0">
+                <h3
+                  class="text-display line-clamp-2 text-xl font-extrabold leading-tight tracking-tight text-fg sm:text-2xl"
+                >
+                  {{ jumpSpotlight.title }}
+                </h3>
+                <p class="mt-1 truncate text-sm font-medium text-muted">
+                  {{ jumpSpotlight.subtitle }}
+                  <template v-if="jumpSpotlight.album && jumpSpotlight.type === 'track'">
+                    · {{ jumpSpotlight.album }}
+                  </template>
+                </p>
+              </div>
+
+              <UiProgress
+                v-if="isCurrentSpotlight(jumpSpotlight)"
+                class="mt-1"
+                :value="player.progressPct.value"
+                :height="3"
+              />
+
+              <div class="mt-2 flex flex-wrap items-center justify-center gap-2.5 sm:justify-start">
+                <UiButton
+                  variant="primary"
+                  size="md"
+                  :icon="isJumpItemPlaying(jumpSpotlight) ? 'pause' : 'play'"
+                  class="shadow-md shadow-accent/25 hover:scale-[1.02] active:scale-[0.98]"
+                  @click="playJumpItem(jumpSpotlight)"
+                >
+                  {{ isJumpItemPlaying(jumpSpotlight) ? t('player.pause') : t('actions.play') }}
+                </UiButton>
+                <RouterLink
+                  v-if="jumpSpotlight.route"
+                  :to="jumpSpotlight.route"
+                  class="inline-flex h-10 items-center gap-1.5 rounded-control border border-line-2 bg-surface-2/80 px-3.5 text-xs font-semibold text-fg transition-colors hover:border-accent/40 hover:text-accent"
+                >
+                  <span>{{
+                    jumpSpotlight.type === 'track'
+                      ? t('home.kind.album')
+                      : t('search.open')
+                  }}</span>
+                  <AppIcon name="arrow-up-right" :size="14" />
+                </RouterLink>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Side Rail: More recently played songs & contexts -->
+        <div
+          v-if="jumpRail.length"
+          class="flex flex-col rounded-panel border border-line-2 bg-surface/90 p-3.5 shadow-md sm:p-4"
+        >
+          <div
+            class="flex items-center justify-between px-2 pb-2.5 text-[11px] font-semibold tracking-wider text-muted uppercase"
+          >
+            <span>More Recently Played</span>
+            <span class="tabular text-faint">{{ jumpRail.length }}</span>
+          </div>
+          <div class="flex flex-1 flex-col justify-center gap-1.5">
+            <div
+              v-for="entry in jumpRail"
+              :key="entry.id"
+              role="button"
+              tabindex="0"
+              class="group flex cursor-pointer items-center gap-3 rounded-[12px] border border-transparent p-2 transition-all hover:translate-x-0.5 hover:border-line-2 hover:bg-surface-2/85"
+              @click="playJumpItem(entry)"
+              @keydown.enter.prevent="playJumpItem(entry)"
+            >
+              <div
+                class="relative size-12 shrink-0 overflow-hidden rounded-[9px] bg-surface-3 shadow-sm"
+              >
+                <CoverArt
+                  :src="entry.cover"
+                  :covers="entry.covers"
+                  :fallback="entry.fallback"
+                  :name="entry.title"
+                  :icon="jumpIcon(entry.type)"
+                  rounded="rounded-[9px]"
+                  :letter-size="16"
+                  :icon-size="18"
+                  class="size-12"
+                />
+                <span
+                  class="absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+                >
+                  <AppIcon
+                    :name="isJumpItemPlaying(entry) ? 'pause' : 'play'"
+                    :size="16"
+                  />
+                </span>
+              </div>
+
+              <div class="flex min-w-0 flex-1 flex-col">
+                <span
+                  class="truncate text-sm font-semibold text-fg transition-colors group-hover:text-accent"
+                >
+                  {{ entry.title }}
+                </span>
+                <span class="truncate text-xs text-muted">
+                  <template v-if="entry.subtitle">{{ entry.subtitle }}</template>
+                  <template v-if="entry.subtitle && entry.kindLabel"> · </template>
+                  <template v-if="entry.kindLabel">{{ entry.kindLabel }}</template>
+                </span>
+              </div>
+
+              <div class="flex shrink-0 items-center gap-2">
+                <EqBars v-if="isJumpItemPlaying(entry)" :size="12" />
+                <span
+                  v-else-if="entry.duration"
+                  class="tabular text-xs text-faint"
+                >
+                  {{ formatDuration(entry.duration) }}
+                </span>
+                <RouterLink
+                  v-if="entry.route"
+                  :to="entry.route"
+                  class="flex size-7 items-center justify-center rounded-full text-faint transition-colors hover:bg-surface hover:text-fg"
+                  :title="entry.title"
+                  @click.stop
+                >
+                  <AppIcon name="chevron-right" :size="15" />
+                </RouterLink>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -203,32 +401,101 @@
       v-if="recentAlbums.length"
       class="flex flex-col gap-4 animate-rise [animation-delay:160ms]"
     >
-      <div class="flex items-baseline justify-between gap-4">
-        <h2 class="text-display text-xl font-semibold">
-          {{ t('home.recentlyAdded') }}
-        </h2>
+      <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5">
+          <span
+            class="flex size-8 items-center justify-center rounded-[10px] bg-accent/12 text-accent"
+          >
+            <AppIcon name="disc" :size="16" />
+          </span>
+          <h2 class="text-display text-xl font-bold tracking-tight sm:text-2xl">
+            {{ t('home.recentlyAdded') }}
+          </h2>
+        </div>
         <RouterLink
           :to="{ name: 'Library', params: { tab: 'albums' } }"
-          class="text-[13px] font-semibold text-muted hover:text-fg"
-          >{{ t('common.seeAll') }}</RouterLink
+          class="inline-flex items-center gap-1 rounded-full border border-line-2 bg-surface px-3.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:border-accent/40 hover:text-fg"
         >
+          <span>{{ t('common.seeAll') }}</span>
+          <AppIcon name="chevron-right" :size="14" />
+        </RouterLink>
       </div>
+
       <div
-        class="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6"
+        class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6"
       >
-        <MediaTile
+        <article
           v-for="album in recentAlbums"
           :key="album.key"
-          :to="{
-            name: 'Album',
-            query: { artist: album.artist, title: album.title },
-          }"
-          :title="album.title"
-          :subtitle="[album.artist, album.year].filter(Boolean).join(' · ')"
-          :cover="album.cover"
-          :name="album.title"
-          @play="playAlbum(album)"
-        />
+          class="group relative flex flex-col overflow-hidden rounded-[16px] border border-line-2/80 bg-surface p-2.5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-accent/40 hover:bg-surface-2/60 hover:shadow-xl hover:shadow-black/20"
+        >
+          <div
+            class="relative aspect-square w-full overflow-hidden rounded-[11px] bg-surface-3 shadow-md"
+          >
+            <RouterLink
+              :to="{
+                name: 'Album',
+                query: { artist: album.artist, title: album.title },
+              }"
+              class="block size-full"
+              :aria-label="album.title"
+            >
+              <CoverArt
+                :src="album.cover"
+                :name="album.title"
+                icon="disc"
+                rounded="rounded-[11px]"
+                :letter-size="48"
+                class="size-full transition-transform duration-300 group-hover:scale-105"
+              />
+              <div
+                class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+              />
+            </RouterLink>
+
+            <span
+              v-if="isFreshAlbum(album)"
+              class="pointer-events-none absolute top-2 left-2 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold tracking-wide text-on-accent uppercase shadow"
+            >
+              New
+            </span>
+            <span
+              v-else-if="album.year"
+              class="pointer-events-none absolute top-2 left-2 rounded-full bg-black/60 px-2 py-0.5 font-mono text-[10px] font-semibold text-white/95 backdrop-blur-xs"
+            >
+              {{ album.year }}
+            </span>
+
+            <button
+              type="button"
+              class="absolute right-2.5 bottom-2.5 flex size-10 translate-y-2 cursor-pointer items-center justify-center rounded-full bg-accent text-on-accent opacity-0 shadow-lg shadow-accent/35 transition-all duration-200 hover:scale-105 group-hover:translate-y-0 group-hover:opacity-100"
+              :aria-label="t('actions.playItem', { name: album.title })"
+              @click.stop="playAlbum(album)"
+            >
+              <AppIcon name="play" :size="16" />
+            </button>
+          </div>
+
+          <RouterLink
+            :to="{
+              name: 'Album',
+              query: { artist: album.artist, title: album.title },
+            }"
+            class="mt-2.5 flex min-w-0 flex-col gap-0.5 px-1 pb-0.5"
+          >
+            <span
+              class="truncate text-sm font-semibold text-fg transition-colors group-hover:text-accent"
+            >
+              {{ album.title }}
+            </span>
+            <span class="truncate text-xs text-muted">
+              {{ album.artist }}
+              <template v-if="album.tracks?.length">
+                · {{ t('common.tracks', { count: album.tracks.length }) }}
+              </template>
+            </span>
+          </RouterLink>
+        </article>
       </div>
     </section>
 
@@ -237,32 +504,113 @@
       v-if="recentPlaylists.length"
       class="flex flex-col gap-4 animate-rise [animation-delay:240ms]"
     >
-      <div class="flex items-baseline justify-between gap-4">
-        <h2 class="text-display text-xl font-semibold">
-          {{ t('home.playlists') }}
-        </h2>
+      <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5">
+          <span
+            class="flex size-8 items-center justify-center rounded-[10px] bg-accent-2/15 text-accent-2"
+          >
+            <AppIcon name="playlist" :size="16" />
+          </span>
+          <h2 class="text-display text-xl font-bold tracking-tight sm:text-2xl">
+            {{ t('home.playlists') }}
+          </h2>
+        </div>
         <RouterLink
           :to="{ name: 'Library', params: { tab: 'playlists' } }"
-          class="text-[13px] font-semibold text-muted hover:text-fg"
-          >{{ t('common.seeAll') }}</RouterLink
+          class="inline-flex items-center gap-1 rounded-full border border-line-2 bg-surface px-3.5 py-1.5 text-xs font-semibold text-muted transition-colors hover:border-accent/40 hover:text-fg"
         >
+          <span>{{ t('common.seeAll') }}</span>
+          <AppIcon name="chevron-right" :size="14" />
+        </RouterLink>
       </div>
-      <div
-        class="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6"
-      >
-        <MediaTile
+
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <article
           v-for="playlist in recentPlaylists"
           :key="playlist.key"
-          :to="{ name: 'Playlist', query: { name: playlist.name } }"
-          :title="playlist.title"
-          :subtitle="t('common.tracks', { count: itemTrackCount(playlist) })"
-          :cover="playlist.cover"
-          :covers="playlist.covers"
-          :name="playlist.title"
-          :icon="playlist.liked ? 'heart' : 'playlist'"
-          :symbol="playlist.liked"
-          @play="playlistActions.play(playlist)"
-        />
+          class="group relative flex items-center gap-4 overflow-hidden rounded-[18px] border border-line-2 bg-surface p-3.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-xl hover:shadow-black/20"
+        >
+          <!-- Ambient playlist artwork wash -->
+          <img
+            v-if="playlistBackdrop(playlist)"
+            :src="playlistBackdrop(playlist)"
+            alt=""
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-0 size-full scale-125 object-cover opacity-15 blur-2xl saturate-150 transition-opacity duration-300 group-hover:opacity-25"
+          />
+          <div
+            v-else-if="playlist.liked"
+            class="pointer-events-none absolute -top-12 -right-12 size-44 rounded-full bg-rose-500/20 blur-3xl"
+            aria-hidden="true"
+          />
+          <div
+            class="pointer-events-none absolute inset-0 bg-gradient-to-r from-surface/90 via-surface/82 to-surface/70"
+            aria-hidden="true"
+          />
+
+          <RouterLink
+            :to="{ name: 'Playlist', query: { name: playlist.name } }"
+            class="relative shrink-0 overflow-hidden rounded-[12px] shadow-lg ring-1 ring-white/10 transition-transform duration-200 group-hover:scale-[1.03]"
+            :aria-label="playlist.title"
+          >
+            <CoverArt
+              :src="playlist.cover"
+              :covers="playlist.covers"
+              :name="playlist.title"
+              :icon="playlist.liked ? 'heart' : 'playlist'"
+              :symbol="playlist.liked"
+              rounded="rounded-[12px]"
+              :letter-size="24"
+              :icon-size="26"
+              class="size-20"
+            />
+          </RouterLink>
+
+          <RouterLink
+            :to="{ name: 'Playlist', query: { name: playlist.name } }"
+            class="relative flex min-w-0 flex-1 flex-col gap-1"
+          >
+            <span
+              class="inline-flex w-fit items-center gap-1 text-[10px] font-semibold tracking-wider uppercase"
+              :class="playlist.liked ? 'text-rose-400' : 'text-accent'"
+            >
+              <AppIcon
+                :name="
+                  playlist.liked
+                    ? 'heart'
+                    : playlist.monitored
+                      ? 'radar'
+                      : 'playlist'
+                "
+                :size="11"
+              />
+              <span>{{
+                playlist.liked
+                  ? 'Liked'
+                  : playlist.monitored
+                    ? 'Monitored'
+                    : t('home.kind.playlist')
+              }}</span>
+            </span>
+            <span
+              class="text-display truncate text-base font-bold text-fg transition-colors group-hover:text-accent"
+            >
+              {{ playlist.title }}
+            </span>
+            <span class="truncate text-xs text-muted">
+              {{ t('common.tracks', { count: itemTrackCount(playlist) }) }}
+            </span>
+          </RouterLink>
+
+          <button
+            type="button"
+            class="relative flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line-2 bg-surface-2/90 text-fg shadow-md transition-all duration-200 group-hover:scale-105 group-hover:border-accent group-hover:bg-accent group-hover:text-on-accent"
+            :aria-label="t('actions.playItem', { name: playlist.title })"
+            @click.stop="playlistActions.play(playlist)"
+          >
+            <AppIcon name="play" :size="16" />
+          </button>
+        </article>
       </div>
     </section>
 
@@ -295,8 +643,9 @@ import EqBars from '/src/components/ui/EqBars.vue'
 import SourceBadge from '/src/components/ui/SourceBadge.vue'
 import UiButton from '/src/components/ui/UiButton.vue'
 import UiProgress from '/src/components/ui/UiProgress.vue'
-import MediaTile from '/src/components/library/MediaTile.vue'
+import { useRouter } from 'vue-router'
 import { useProgressTracker } from '/src/model/download'
+import { formatDuration } from '/src/lib/format'
 import { useHistory } from '/src/model/history'
 import { useLibrary } from '/src/model/library'
 import { usePlayer } from '/src/model/player'
@@ -308,6 +657,7 @@ import { proxiedArtistPhotoUrl } from '/src/lib/artistPhotoProxy'
 import { useI18n } from '/src/i18n'
 
 const { t } = useI18n()
+const router = useRouter()
 const library = useLibrary()
 const history = useHistory()
 const player = usePlayer()
@@ -504,12 +854,172 @@ const jumpBackIn = computed(() =>
     .slice(0, 6)
 )
 
-function isPlaying(entry) {
+function resolveRecentTrackItem(entry) {
+  if (!entry?.title) return null
+  const liveTrack =
+    (entry.file && library.tracksByFile.value.get(entry.file)) ||
+    library.findTrack(entry.artist, entry.title) ||
+    null
+  const cover =
+    liveTrack?.cover ||
+    (liveTrack?.file ? coverURL(liveTrack.file) : '') ||
+    normalizeCover(entry.cover) ||
+    (entry.artist ? proxiedArtistPhotoUrl(entry.artist) : '')
+  const fallback = [
+    liveTrack?.cover,
+    normalizeCover(entry.cover),
+    entry.artist ? proxiedArtistPhotoUrl(entry.artist) : '',
+  ].filter((url, idx, arr) => url && arr.indexOf(url) === idx)
+  const artist = liveTrack?.artist || entry.artist || t('common.unknownArtist')
+  const album = liveTrack?.album || entry.album || ''
+  const albumArtist = liveTrack?.albumArtist || entry.albumArtist || artist
+  return {
+    id: `track:${entry.key || entry.file || entry.title}`,
+    type: 'track',
+    title: liveTrack?.title || entry.title,
+    subtitle: artist,
+    album,
+    kindLabel: album || t('home.kind.track'),
+    cover,
+    covers: [],
+    fallback,
+    duration: Number(liveTrack?.duration || entry.duration || 0),
+    file: liveTrack?.file || entry.file || '',
+    track: liveTrack,
+    route: album
+      ? { name: 'Album', query: { artist: albumArtist, title: album } }
+      : artist
+        ? { name: 'Artist', query: { name: artist } }
+        : null,
+  }
+}
+
+const jumpItems = computed(() => {
+  const list = []
+  const seen = new Set()
+
+  const cur = player.currentTrack.value
+  if (cur && !cur.isPodcast && !cur.podcast) {
+    const resolved = resolveRecentTrackItem({
+      key: cur.file || cur.streamVideoId || cur.title,
+      file: cur.file || '',
+      title: cur.title || cur.name || '',
+      artist: cur.artist || '',
+      album: cur.album || '',
+      albumArtist: cur.albumArtist || '',
+      cover: cur.cover || '',
+      duration: cur.duration || 0,
+    })
+    if (resolved) {
+      seen.add(resolved.file || resolved.title.toLowerCase())
+      list.push(resolved)
+    }
+  }
+
+  for (const tEntry of history.recentTracks.value) {
+    const resolved = resolveRecentTrackItem(tEntry)
+    if (!resolved) continue
+    const dedup = resolved.file || resolved.title.toLowerCase()
+    if (seen.has(dedup)) continue
+    seen.add(dedup)
+    list.push(resolved)
+    if (list.length >= 5) break
+  }
+
+  if (list.length < 5) {
+    for (const ctxEntry of jumpBackIn.value) {
+      const dedup = `${ctxEntry.type}:${ctxEntry.title.toLowerCase()}`
+      if (seen.has(dedup)) continue
+      seen.add(dedup)
+      list.push({
+        ...ctxEntry,
+        kindLabel: t(`home.kind.${ctxEntry.type}`),
+      })
+      if (list.length >= 5) break
+    }
+  }
+  return list
+})
+
+const jumpSpotlight = computed(() => jumpItems.value[0] || null)
+const jumpRail = computed(() => jumpItems.value.slice(1, 5))
+
+function jumpIcon(type) {
+  if (type === 'artist') return 'user'
+  if (type === 'playlist') return 'playlist'
+  if (type === 'track') return 'music'
+  return 'disc'
+}
+
+function isCurrentSpotlight(entry) {
+  if (!entry) return false
+  const cur = player.currentTrack.value
+  if (entry.type === 'track' && cur) {
+    return Boolean(
+      (entry.file && cur.file === entry.file) ||
+        (cur.title === entry.title && cur.artist === entry.subtitle)
+    )
+  }
   const ctx = player.context.value
+  return Boolean(ctx?.type === entry.type && ctx?.title === entry.title)
+}
+
+function isJumpItemPlaying(entry) {
+  return player.isPlaying.value && isCurrentSpotlight(entry)
+}
+
+async function playJumpItem(entry) {
+  if (!entry) return
+  if (isCurrentSpotlight(entry)) {
+    player.toggle()
+    return
+  }
+  if (entry.type === 'track') {
+    const target =
+      entry.track ||
+      (entry.file && library.tracksByFile.value.get(entry.file)) ||
+      (entry.file ? normalizeTrack(entry.file) : null)
+    if (target) {
+      actions.play([target], 0, {
+        type: 'album',
+        title: target.album || target.title,
+        subtitle: target.artist,
+        cover: target.cover || entry.cover,
+        route: entry.route,
+      })
+      return
+    }
+  }
+  if (entry.type === 'album') {
+    const live = library.findAlbum(entry.subtitle, entry.title)
+    if (live) {
+      await playAlbum(live)
+      return
+    }
+  }
+  if (entry.type === 'playlist') {
+    const name = String(entry.route?.query?.name || entry.title || '')
+    const live = library.findPlaylist(name)
+    if (live) {
+      playlistActions.play(live)
+      return
+    }
+  }
+  if (entry.route) router.push(entry.route)
+}
+
+const FRESH_WINDOW_SECONDS = 7 * 24 * 60 * 60
+function isFreshAlbum(album) {
+  const added = Number(album?.added || 0)
+  if (!added) return false
+  return Date.now() / 1000 - added < FRESH_WINDOW_SECONDS
+}
+
+function playlistBackdrop(playlist) {
   return (
-    player.isPlaying.value &&
-    ctx?.type === entry.type &&
-    ctx?.title === entry.title
+    normalizeCover(playlist?.cover) ||
+    normalizeCover(playlist?.covers?.[0]) ||
+    ''
   )
 }
 

@@ -72,6 +72,62 @@ function retitlePlaylist(previous, name) {
   persist(next)
 }
 
+const TRACKS_KEY = 'downtify-recent-tracks'
+const TRACKS_LIMIT = 12
+
+function readTracks() {
+  try {
+    const list = JSON.parse(localStorage.getItem(TRACKS_KEY) || '[]')
+    return Array.isArray(list) ? list : []
+  } catch {
+    return []
+  }
+}
+
+function persistTracks(list) {
+  try {
+    localStorage.setItem(TRACKS_KEY, JSON.stringify(list))
+  } catch {
+    // ignore
+  }
+}
+
+const recentTracks = ref(readTracks())
+
+function trackKeyOf(track) {
+  if (track?.file) return `file:${track.file}`
+  if (track?.streamVideoId) return `stream:${track.streamVideoId}`
+  const artist = String(track?.artist || '').trim().toLowerCase()
+  const title = String(track?.title || track?.name || '').trim().toLowerCase()
+  return title ? `meta:${artist}::${title}` : ''
+}
+
+function rememberTrack(track) {
+  if (!track || track.isPodcast || track.podcast) return
+  const title = String(track.title || track.name || '').trim()
+  if (!title) return
+  const key = trackKeyOf(track)
+  if (!key) return
+  const entry = {
+    key,
+    file: String(track.file || ''),
+    title,
+    artist: String(track.artist || ''),
+    album: String(track.album || ''),
+    albumArtist: String(track.albumArtist || ''),
+    cover: String(track.cover || ''),
+    duration: Number(track.duration) || 0,
+    streamVideoId: String(track.streamVideoId || ''),
+    playedAt: Date.now(),
+  }
+  const next = [
+    entry,
+    ...recentTracks.value.filter((item) => item.key !== key),
+  ].slice(0, TRACKS_LIMIT)
+  recentTracks.value = next
+  persistTracks(next)
+}
+
 export function useHistory() {
-  return { recent, remember, retitlePlaylist }
+  return { recent, remember, retitlePlaylist, recentTracks, rememberTrack }
 }

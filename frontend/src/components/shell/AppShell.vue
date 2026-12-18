@@ -67,6 +67,7 @@ import { usePlayer } from '/src/model/player'
 import { usePlayerPrefs } from '/src/model/playerPrefs'
 import { useLibrary } from '/src/model/library'
 import { useDiscover } from '/src/model/discover'
+import { useHistory } from '/src/model/history'
 import { useNowPlaying, useUi } from '/src/model/ui'
 import { useShortcuts } from './shortcuts'
 
@@ -116,6 +117,14 @@ API.onForbidden(() => {
 })
 // Count listens for Discover, whichever page the music is playing on.
 useDiscover().startListenTracking()
+const history = useHistory()
+watch(
+  () => player.currentTrack.value,
+  (track) => {
+    if (track) history.rememberTrack(track)
+  },
+  { immediate: true }
+)
 
 useShortcuts({
   player,
