@@ -1592,4 +1592,68 @@ export default {
     export: "CSV'ye aktar",
     exported: "Çalma listesi CSV'ye aktarıldı",
   },
+  invites: {
+    navTitle: 'Davetler ve Blend',
+    openSettings: 'Profil ve Blend davetleri',
+    profileTitle: 'Blend Profilin',
+    profileHint:
+      'Fotoğrafın ve adın üst bilgide ve zevkinin bir Blend listesine kattığı şarkıların yanında görünür.',
+    photoFormatHint: '5 MB boyutuna kadar PNG, JPEG, WebP veya GIF.',
+    uploadPhoto: 'Fotoğraf yükle',
+    changePhoto: 'Fotoğrafı değiştir',
+    removePhoto: 'Fotoğrafı kaldır',
+    photoSaved: 'Profil fotoğrafı güncellendi',
+    photoRemoved: 'Profil fotoğrafı kaldırıldı',
+    incomingTitle: 'Gelen Davetler',
+    incomingHint:
+      'Bu Downtify sunucusundaki diğer kullanıcılardan gelen Blend davetleri.',
+    unreadBanner: {
+      one: '1 yeni davet',
+      other: '{count} yeni davet',
+    },
+    markAllRead: 'Tümünü okundu işaretle',
+    emptyIncomingTitle: 'Şu anda davet yok',
+    emptyIncomingBody:
+      'Bu sunucudaki biri seni bir Blend listesine davet ettiğinde burada görünür.',
+    statusPending: 'Bekliyor',
+    statusAccepted: 'Kabul edildi',
+    statusDeclined: 'Reddedildi',
+    fromUser: '{name} (@{username}) tarafından davet edildi',
+    toUser: '{name} (@{username}) kullanıcısına gönderildi',
+    accept: 'Kabul et',
+    decline: 'Reddet',
+    sendTitle: 'Birini Blend Listesine Davet Et',
+    sendHint:
+      'Bu sunucudaki başka bir dinleyiciyle ikili veya grup Blend başlat.',
+    recipientLabel: 'Dinleyici',
+    selectRecipient: 'Bir kullanıcı seç…',
+    noPeersAvailable: 'Henüz davet kabul eden başka kullanıcı yok',
+    blendNameLabel: 'Blend adı (isteğe bağlı)',
+    blendNamePlaceholder: 'örn. Gece Karışımı',
+    noteLabel: 'Mesaj (isteğe bağlı)',
+    notePlaceholder: 'Kitaplıklarımızı birleştirelim mi?',
+    sendButton: 'Davet gönder',
+    sentToast: 'Blend daveti gönderildi',
+    acceptedToast: 'Davet kabul edildi',
+    declinedToast: 'Davet reddedildi',
+    toastReceived: '{name} seni bir Blend listesine davet etti',
+    toastAccepted: '{name} Blend davetini kabul etti',
+    prefsTitle: 'Davet ve Bildirim Ayarları',
+    prefsHint:
+      'Seni kimlerin davet edebileceğini ve Blend etkinliğinin nasıl çalışacağını yönet.',
+    allowInvites: 'Sana kimler Blend daveti gönderebilir',
+    allowInvitesHint:
+      'Bu sunucudaki diğer hesapların seni davet edip edemeyeceğini seç.',
+    allowEveryone: 'Herkes',
+    allowNobody: 'Hiç kimse',
+    notificationsToggle: 'Davet bildirimleri ve rozeti',
+    notificationsToggleHint:
+      'Yeni davet geldiğinde profil fotoğrafında rozet ve bildirim göster.',
+    autoAddLibrary: 'Kabul edilen Blend listelerini kitaplığa otomatik ekle',
+    autoAddLibraryHint:
+      'Yeni Blend listelerini kabul eder etmez çalma listelerine ekler.',
+    shareListening: 'Blend listelerinde dinleme zevkini paylaş',
+    shareListeningHint:
+      'Taste Match puanı ve parça eşleşmesi için son dinlemelerini ve beğenilerini kullan.',
+  },
 }

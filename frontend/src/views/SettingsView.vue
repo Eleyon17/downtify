@@ -31,6 +31,12 @@
             :class="section === item.id ? 'text-accent' : ''"
           />
           {{ item.label }}
+          <span
+            v-if="item.badge"
+            class="tabular ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-on-accent"
+          >
+            {{ item.badge > 9 ? '9+' : item.badge }}
+          </span>
         </RouterLink>
       </nav>
 
@@ -817,6 +823,10 @@
             </SettingGroup>
           </template>
 
+          <template v-else-if="section === 'invites'">
+            <InvitesSettings />
+          </template>
+
           <template v-else-if="section === 'apps'">
             <AppsSettings />
           </template>
@@ -974,6 +984,7 @@ import ExternalLibrarySettings from '/src/components/settings/ExternalLibrarySet
 import PathSuggestInput from '/src/components/settings/PathSuggestInput.vue'
 import PresetPicker from '/src/components/settings/PresetPicker.vue'
 import AccountSettings from '/src/components/settings/AccountSettings.vue'
+import InvitesSettings from '/src/components/settings/InvitesSettings.vue'
 import ActivitySettings from '/src/components/settings/ActivitySettings.vue'
 import AppsSettings from '/src/components/settings/AppsSettings.vue'
 import ServerPortSetting from '/src/components/settings/ServerPortSetting.vue'
@@ -995,6 +1006,7 @@ import {
 import { usePlayer } from '/src/model/player'
 import { useAccount } from '/src/model/account'
 import { useAuth } from '/src/model/auth'
+import { useInvites } from '/src/model/invites'
 import { settingsSectionsFor } from '/src/lib/auth'
 import { usePlayerPrefs } from '/src/model/playerPrefs'
 import { useLibrary } from '/src/model/library'
@@ -1011,6 +1023,7 @@ const route = useRoute()
 const sm = useSettingsManager()
 const auth = useAuth()
 const account = useAccount()
+const invites = useInvites()
 const theme = useTheme()
 const { showLyrics, translateLyrics } = usePlayerPrefs()
 const ui = useUi()
@@ -1061,6 +1074,12 @@ const sections = computed(() =>
     auth.user.value?.role,
     [
       { id: 'general', icon: 'sliders', label: t('settings.general') },
+      {
+        id: 'invites',
+        icon: 'bell',
+        label: t('invites.navTitle'),
+        badge: invites.badgeCount.value,
+      },
       {
         id: 'stats',
         icon: 'trending',

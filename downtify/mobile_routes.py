@@ -896,6 +896,64 @@ async def mobile_set_preferences(request: Request) -> dict[str, Any]:
     return await account_routes.set_my_preferences(request)
 
 
+@router.get('/users/{user_id}/avatar')
+async def mobile_user_avatar(user_id: int, request: Request) -> Response:
+    """Serve *user_id*'s profile photo for paired mobile apps."""
+    return await account_routes.get_user_avatar(user_id, request)
+
+
+@router.post('/me/avatar')
+async def mobile_upload_my_avatar(request: Request) -> dict[str, Any]:
+    """Upload profile photo bytes from a paired mobile app."""
+    return await account_routes.upload_my_avatar(request)
+
+
+@router.delete('/me/avatar')
+async def mobile_delete_my_avatar(request: Request) -> dict[str, Any]:
+    """Delete the signed-in mobile user's profile photo."""
+    return await account_routes.delete_my_avatar(request)
+
+
+@router.get('/me/invites')
+async def mobile_list_my_invites(request: Request) -> dict[str, Any]:
+    """List incoming and outgoing invites for the signed-in mobile user."""
+    return await account_routes.list_my_invites(request)
+
+
+@router.get('/me/invites/peers')
+async def mobile_list_invite_peers(request: Request) -> dict[str, Any]:
+    """List other server users who can receive Blend invites."""
+    return await account_routes.list_invite_peers(request)
+
+
+@router.post('/me/invites')
+async def mobile_send_my_invite(request: Request) -> dict[str, Any]:
+    """Send a Blend invite from a paired mobile app."""
+    return await account_routes.send_my_invite(request)
+
+
+@router.post('/me/invites/read')
+async def mobile_mark_invites_read(request: Request) -> dict[str, Any]:
+    """Mark unread incoming invites as read on mobile."""
+    return await account_routes.mark_my_invites_read(request)
+
+
+@router.post('/me/invites/{invite_id}/respond')
+async def mobile_respond_invite(
+    invite_id: int, request: Request
+) -> dict[str, Any]:
+    """Accept or decline a pending invite on mobile."""
+    return await account_routes.respond_to_my_invite(invite_id, request)
+
+
+@router.delete('/me/invites/{invite_id}')
+async def mobile_delete_invite(
+    invite_id: int, request: Request
+) -> dict[str, Any]:
+    """Cancel or remove an invite on mobile."""
+    return await account_routes.delete_my_invite(invite_id, request)
+
+
 @router.get('/users')
 def mobile_list_users(request: Request) -> list[dict[str, Any]]:
     """List user accounts (admins only, for playlist ownership transfer on mobile)."""
@@ -909,6 +967,9 @@ def mobile_list_users(request: Request) -> list[dict[str, Any]]:
             'username': u['username'],
             'display_name': u.get('display_name') or '',
             'role': u.get('role') or 'user',
+            'has_avatar': bool(u.get('has_avatar')),
+            'avatar_version': u.get('avatar_version') or '',
+            'avatar_url': u.get('avatar_url') or '',
         }
         for u in api.state.auth.users.list()
     ]

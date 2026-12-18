@@ -64,7 +64,6 @@ import com.henriquesebastiao.downtify.core.designsystem.component.Artwork
 import com.henriquesebastiao.downtify.core.designsystem.component.ArtworkTone
 import com.henriquesebastiao.downtify.core.designsystem.component.CircleButton
 import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
-import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyLogo
 import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
 import com.henriquesebastiao.downtify.core.designsystem.component.SectionCard
@@ -81,6 +80,7 @@ import com.henriquesebastiao.downtify.core.network.ServerUrls
 import com.henriquesebastiao.downtify.ui.common.CoverCard
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.PreviewData
+import com.henriquesebastiao.downtify.ui.common.UserAvatar
 import com.henriquesebastiao.downtify.ui.common.albumSubtitle
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 
@@ -94,6 +94,7 @@ fun HomeRoute(
     onOpenDiscover: () -> Unit,
     onOpenPodcasts: () -> Unit,
     onOpenSimilar: () -> Unit,
+    onOpenInvites: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -110,6 +111,7 @@ fun HomeRoute(
         onOpenPodcasts,
         onOpenSimilar,
         onOpenMenu = onOpenMenu,
+        onOpenInvites = onOpenInvites,
         onPlaySuggestedMix = { viewModel.playSuggestedMix(null) },
         onPlaySuggestedMixArtist = { artist -> viewModel.playSuggestedMix(artist) },
         onPlayRecentTrack = viewModel::playRecentTrack,
@@ -143,6 +145,7 @@ fun HomeScreen(
     onOpenPodcasts: () -> Unit = {},
     onOpenSimilar: () -> Unit = {},
     onOpenMenu: () -> Unit = {},
+    onOpenInvites: () -> Unit = {},
     onPlaySuggestedMix: () -> Unit = {},
     onPlaySuggestedMixArtist: (String) -> Unit = {},
     onPlayRecentTrack: (Track) -> Unit = {},
@@ -155,16 +158,37 @@ fun HomeScreen(
         topBar = {
             TopAppBar(
                 title = {
+                    val profile = state.profile
+                    val coverUrls = LocalCoverUrls.current
+                    val label = profile?.displayLabel?.takeIf { it.isNotBlank() }
+                        ?: stringResource(R.string.app_name)
+                    val avatarUrl = if (profile != null) {
+                        coverUrls.userAvatar(profile.id, profile.hasAvatar, profile.avatarVersion)
+                    } else {
+                        null
+                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-                        modifier = Modifier.padding(start = Spacing.xs),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(onClick = onOpenInvites)
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
                     ) {
-                        DowntifyLogo(size = 32.dp)
+                        UserAvatar(
+                            avatarUrl = avatarUrl,
+                            initial = profile?.initial.orEmpty(),
+                            contentDescription = stringResource(R.string.invites_open_settings),
+                            size = 34.dp,
+                            badgeCount = state.inviteBadgeCount,
+                        )
                         Text(
-                            stringResource(R.string.app_name),
+                            text = label,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 },

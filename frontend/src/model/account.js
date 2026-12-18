@@ -24,6 +24,10 @@ const sidebarMonitor = ref(true)
 const sidebarPodcasts = ref(true)
 const sidebarCharts = ref(true)
 const sidebarSimilar = ref(true)
+const allowBlendInvites = ref('everyone')
+const inviteNotifications = ref(true)
+const blendAutoAddLibrary = ref(true)
+const blendShareListeningActivity = ref(true)
 const ready = ref(false)
 let started = false
 
@@ -42,6 +46,10 @@ function current() {
     sidebar_podcasts: sidebarPodcasts.value,
     sidebar_charts: sidebarCharts.value,
     sidebar_similar: sidebarSimilar.value,
+    allow_blend_invites: allowBlendInvites.value,
+    invite_notifications: inviteNotifications.value,
+    blend_auto_add_library: blendAutoAddLibrary.value,
+    blend_share_listening_activity: blendShareListeningActivity.value,
   }
 }
 
@@ -69,6 +77,18 @@ function apply(prefs) {
     sidebarCharts.value = prefs.sidebar_charts
   if (typeof prefs.sidebar_similar === 'boolean')
     sidebarSimilar.value = prefs.sidebar_similar
+  if (
+    prefs.allow_blend_invites === 'everyone' ||
+    prefs.allow_blend_invites === 'nobody'
+  ) {
+    allowBlendInvites.value = prefs.allow_blend_invites
+  }
+  if (typeof prefs.invite_notifications === 'boolean')
+    inviteNotifications.value = prefs.invite_notifications
+  if (typeof prefs.blend_auto_add_library === 'boolean')
+    blendAutoAddLibrary.value = prefs.blend_auto_add_library
+  if (typeof prefs.blend_share_listening_activity === 'boolean')
+    blendShareListeningActivity.value = prefs.blend_share_listening_activity
 }
 
 async function save() {
@@ -109,6 +129,10 @@ async function start() {
       sidebarPodcasts,
       sidebarCharts,
       sidebarSimilar,
+      allowBlendInvites,
+      inviteNotifications,
+      blendAutoAddLibrary,
+      blendShareListeningActivity,
     ],
     () => save(),
     {
@@ -264,6 +288,10 @@ export function useAccount() {
     sidebarPodcasts,
     sidebarCharts,
     sidebarSimilar,
+    allowBlendInvites,
+    inviteNotifications,
+    blendAutoAddLibrary,
+    blendShareListeningActivity,
     ready,
     start,
     startPlaybackReports,

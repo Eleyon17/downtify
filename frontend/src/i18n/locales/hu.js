@@ -1600,4 +1600,68 @@ export default {
     export: 'Exportálás CSV-be',
     exported: 'Lejátszási lista exportálva CSV-be',
   },
+  invites: {
+    navTitle: 'Meghívók és Blend',
+    openSettings: 'Profil és Blend meghívók',
+    profileTitle: 'A Blend profilod',
+    profileHint:
+      'A fotód és neved megjelenik a fejlécben, valamint a Blendbe általad behozott dalok mellett.',
+    photoFormatHint: 'PNG, JPEG, WebP vagy GIF legfeljebb 5 MB-ig.',
+    uploadPhoto: 'Fotó feltöltése',
+    changePhoto: 'Fotó módosítása',
+    removePhoto: 'Fotó törlése',
+    photoSaved: 'Profilkép frissítve',
+    photoRemoved: 'Profilkép eltávolítva',
+    incomingTitle: 'Beérkező meghívók',
+    incomingHint:
+      'Más felhasználóktól érkező Blend meghívók ezen a Downtify szerveren.',
+    unreadBanner: {
+      one: '1 új meghívó',
+      other: '{count} új meghívó',
+    },
+    markAllRead: 'Összes megjelölése olvasottként',
+    emptyIncomingTitle: 'Jelenleg nincs meghívód',
+    emptyIncomingBody:
+      'Ha valaki ezen a szerveren meghív egy Blendbe, itt jelenik meg.',
+    statusPending: 'Függőben',
+    statusAccepted: 'Elfogadva',
+    statusDeclined: 'Elutasítva',
+    fromUser: 'Meghívó tőle: {name} (@{username})',
+    toUser: 'Címzett: {name} (@{username})',
+    accept: 'Elfogadás',
+    decline: 'Elutasítás',
+    sendTitle: 'Meghívás Blendbe',
+    sendHint:
+      'Indíts páros vagy csoportos Blendet a szerver egy másik hallgatójával.',
+    recipientLabel: 'Hallgató',
+    selectRecipient: 'Válassz felhasználót…',
+    noPeersAvailable: 'Még nincs más meghívót fogadó felhasználó',
+    blendNameLabel: 'Blend neve (opcionális)',
+    blendNamePlaceholder: 'pl. Éjszakai mix',
+    noteLabel: 'Üzenet (opcionális)',
+    notePlaceholder: 'Összekeverjük a könyvtárunkat?',
+    sendButton: 'Meghívó küldése',
+    sentToast: 'Blend meghívó elküldve',
+    acceptedToast: 'Meghívó elfogadva',
+    declinedToast: 'Meghívó elutasítva',
+    toastReceived: '{name} meghívott egy Blendbe',
+    toastAccepted: '{name} elfogadta a Blend meghívódat',
+    prefsTitle: 'Meghívó- és értesítési beállítások',
+    prefsHint:
+      'Állítsd be, ki hívhat meg, és hogyan működjön a Blend a fiókodban.',
+    allowInvites: 'Ki küldhet Blend meghívót',
+    allowInvitesHint:
+      'Válaszd ki, hogy más fiókok meghívhatnak-e ezen a szerveren.',
+    allowEveryone: 'Mindenki',
+    allowNobody: 'Senki',
+    notificationsToggle: 'Meghívóértesítések és jelvény',
+    notificationsToggleHint:
+      'Olvasatlan jelvény megjelenítése a profilképeden és értesítés új meghívókor.',
+    autoAddLibrary: 'Elfogadott Blendek automatikus hozzáadása a könyvtárhoz',
+    autoAddLibraryHint:
+      'Az új Blendek azonnal bekerülnek a lejátszási listáid közé elfogadáskor.',
+    shareListening: 'Zenei ízlés megosztása a Blendekben',
+    shareListeningHint:
+      'A legutóbbi lejátszások és kedvelések használata a Taste Match pontszámhoz.',
+  },
 }

@@ -275,8 +275,12 @@ for downloads stay shared, and files are never stored twice.
   /api/auth/pairing``, ``GET|DELETE /api/auth/pairing/{id}``, ``POST
   /api/auth/pair`` (pairing an app) and ``POST /api/auth/ws-ticket`` -
   see ``downtify/auth.py`` for who may call what
-* ``GET|PATCH /api/me``, ``PUT /api/me/password``, ``GET|PUT
-  /api/me/preferences``, ``POST /api/me/sign-out-everywhere`` (your
+* ``GET|PATCH /api/me``, ``POST|DELETE /api/me/avatar``,
+  ``GET /api/users/{id}/avatar``, ``PUT /api/me/password``, ``GET|PUT
+  /api/me/preferences``, ``GET|POST /api/me/invites``,
+  ``GET /api/me/invites/peers``, ``POST /api/me/invites/read``,
+  ``POST /api/me/invites/{id}/respond``, ``DELETE /api/me/invites/{id}``,
+  ``POST /api/me/sign-out-everywhere`` (your
   account), ``GET|POST /api/users``, ``PATCH|DELETE /api/users/{id}``
   (admins), ``GET /api/activity``, ``GET /api/activity/now`` (admins) and
   ``POST /api/activity/playback`` (players report what they play) - see
@@ -284,7 +288,9 @@ for downloads stay shared, and files are never stored twice.
 * ``/api/v1/...``: the apps' API, by track id - ``GET /api/v1/library``
   (``?since=`` change feed), ``GET /api/v1/tracks/{id}`` (and
   ``/stream``, ``/cover``, ``/lyrics``), ``GET /api/v1/playlists``,
-  ``GET|PUT /api/v1/likes`` and ``POST /api/v1/sign`` - see
+  ``GET|PUT /api/v1/likes``, ``POST|DELETE /api/v1/me/avatar``,
+  ``GET /api/v1/users/{id}/avatar``, ``GET|POST /api/v1/me/invites...``
+  and ``POST /api/v1/sign`` - see
   ``downtify/mobile_routes.py`` and ``docs/mobile-client-contract.md``
 * ``WS   /api/ws`` (also ``library_changed``, ``device_paired``
   messages; a device token, session cookie or ``?ticket=`` is needed)

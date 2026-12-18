@@ -25,6 +25,11 @@ object ServerUrls {
     fun artistPhoto(baseUrl: String, name: String): String =
         baseUrl.trimEnd('/') + "/api/artists/photo-proxy?name=" + URLEncoder.encode(name, "UTF-8")
 
+    fun userAvatar(baseUrl: String, userId: Int, version: String = ""): String {
+        val path = "${baseUrl.trimEnd('/')}/api/v1/users/$userId/avatar"
+        return if (version.isNotBlank()) "$path?v=" + URLEncoder.encode(version, "UTF-8") else path
+    }
+
     fun webSocket(baseUrl: String, clientId: String): String =
         "$baseUrl/api/ws?client_id=" + URLEncoder.encode(clientId, "UTF-8")
 }

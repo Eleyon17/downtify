@@ -88,6 +88,8 @@ jobs:
           git push origin "refs/tags/$TAG" --force
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" "${APK}.sha256" --clobber
+          elif [ -f "docs/releases/${TAG}.md" ]; then
+            gh release create "$TAG" "$APK" "${APK}.sha256" --title "$TAG" --notes-file "docs/releases/${TAG}.md"
           else
             gh release create "$TAG" "$APK" "${APK}.sha256" --title "$TAG" --notes "Downtify $TAG release with native Android APK"
           fi

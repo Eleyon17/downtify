@@ -2379,7 +2379,26 @@ Your own account, every account (admins), and what everyone does — see [Users 
 
 ### `GET /api/me`
 
-Client. Who is signed in, and their preferences: `{ "user": { … }, "preferences": { "theme": "dark", "locale": "pt-BR", "show_lyrics": true, "search_albums": false } }` — a preference not set yet is missing.
+Client. Who is signed in, their preferences, and unread invite count: `{ "user": { "id": 1, "username": "alex", "display_name": "Alex", "has_avatar": true, "avatar_version": "1700000000", "avatar_url": "/api/users/1/avatar?v=1700000000", … }, "preferences": { "theme": "dark", "locale": "pt-BR", "show_lyrics": true, "search_albums": false, "allow_blend_invites": "everyone", "invite_notifications": true, "blend_auto_add_library": true, "blend_share_listening_activity": true }, "unread_invites": 0 }`.
+
+---
+
+### `POST /api/me/avatar` · `DELETE /api/me/avatar` · `GET /api/users/{id}/avatar`
+
+Client. Upload a profile photo as raw image bytes (`image/png`, `image/jpeg`, `image/webp` or `image/gif`, up to 5 MB; or JSON `{ "data_url": "data:image/png;base64,…" }`), remove your photo (`DELETE`), or fetch any user's profile photo (`GET /api/users/{id}/avatar`, `404` when unset). Paired apps may also call `POST|DELETE /api/v1/me/avatar` and `GET /api/v1/users/{id}/avatar`. **Upload/Delete response:** `{ "user": { … } }`.
+
+---
+
+### `GET /api/me/invites` · `POST /api/me/invites` · `POST /api/me/invites/{id}/respond`
+
+Client. Manage user-to-user Blend invitations (also available under `/api/v1/me/invites…`):
+
+- `GET /api/me/invites` — `{ "incoming": […], "outgoing": […], "unread_count": 1, "pending_count": 1 }`.
+- `GET /api/me/invites/peers` — `{ "peers": [{ "id": 2, "username": "sam", "display_name": "Sam", "has_avatar": false, "accepts_invites": true }] }`.
+- `POST /api/me/invites` — `{ "recipient_id": 2, "title": "Alex + Sam", "message": "…" }` (`403` when recipient set `allow_blend_invites` to `"nobody"`, `409` if an invite is already pending). Pushes `{ "type": "invite_received", "invite": { … } }` over `WS /api/ws`.
+- `POST /api/me/invites/read` — `{ "invite_ids": [1] }` (or `{}` to mark all read) → `{ "unread_count": 0 }`.
+- `POST /api/me/invites/{id}/respond` — `{ "action": "accept" | "decline" }` → `{ "invite": { … } }`. Pushes `{ "type": "invite_updated", "invite": { … } }` over `WS /api/ws`.
+- `DELETE /api/me/invites/{id}` — cancel a pending outgoing invite or dismiss a completed invite → `{ "id": 1, "deleted": true }`.
 
 ---
 

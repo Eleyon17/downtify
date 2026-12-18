@@ -551,4 +551,43 @@
     <string name="settings_normalization_louder">По-силно</string>
     <string name="settings_normalization_maximum">Максимум</string>
     <string name="settings_normalization_level_hint">Увеличава звука до безопасната граница за всяка песен. Аудиофайловете не се променят.</string>
+
+    <!-- Profile photo & Blend invites -->
+    <string name="invites_title">Покани и Blend</string>
+    <string name="invites_open_settings">Профил и Blend покани</string>
+    <string name="invites_settings_summary">Профилна снимка, Blend покани и настройки за известия</string>
+    <string name="invites_profile_title">Твоят Blend профил</string>
+    <string name="invites_profile_hint">Снимката и името ти се показват в заглавката и до песните, които вкусът ти добавя в Blend.</string>
+    <string name="invites_upload_photo">Качи снимка</string>
+    <string name="invites_change_photo">Смени снимката</string>
+    <string name="invites_remove_photo">Премахни снимката</string>
+    <string name="invites_incoming_title">Входящи покани</string>
+    <string name="invites_empty_title">Няма покани в момента</string>
+    <string name="invites_empty_body">Когато някой на този сървър те покани в Blend, поканата се появява тук.</string>
+    <string name="invites_from_user">Покана от %1$s (@%2$s)</string>
+    <string name="invites_to_user">Изпратена до %1$s (@%2$s)</string>
+    <string name="invites_accept">Приеми</string>
+    <string name="invites_decline">Откажи</string>
+    <string name="invites_clear">Изчисти</string>
+    <string name="invites_status_pending">Чакаща</string>
+    <string name="invites_status_accepted">Приета</string>
+    <string name="invites_status_declined">Отказана</string>
+    <string name="invites_send_title">Покани някого в Blend</string>
+    <string name="invites_send_hint">Започни Duo или групов Blend с друг слушател на този сървър.</string>
+    <string name="invites_select_peer">Избери слушател</string>
+    <string name="invites_no_peers">Все още няма други потребители, приемащи покани</string>
+    <string name="invites_blend_name_label">Име на Blend (по избор)</string>
+    <string name="invites_note_label">Съобщение (по избор)</string>
+    <string name="invites_send_button">Изпрати покана</string>
+    <string name="invites_prefs_title">Настройки за покани и известия</string>
+    <string name="invites_allow_label">Кой може да ти изпраща Blend покани</string>
+    <string name="invites_allow_hint">Избери дали другите профили на този сървър могат да те канят.</string>
+    <string name="invites_allow_everyone">Всички</string>
+    <string name="invites_allow_nobody">Никой</string>
+    <string name="invites_notifications_label">Известия и значка за покани</string>
+    <string name="invites_notifications_hint">Показва значка върху профилната ти снимка при нови покани.</string>
+    <string name="invites_auto_add_label">Автоматично добавяне на приетите Blend в библиотеката</string>
+    <string name="invites_auto_add_hint">Добавя новите Blend към плейлистите ти веднага щом приемеш.</string>
+    <string name="invites_share_listening_label">Споделяне на музикалния вкус в Blend</string>
+    <string name="invites_share_listening_hint">Използва скорошните ти слушания и харесани песни за Taste Match.</string>
 </resources>

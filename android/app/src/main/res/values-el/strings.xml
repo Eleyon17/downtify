@@ -551,4 +551,43 @@
     <string name="settings_normalization_louder">Πιο δυνατά</string>
     <string name="settings_normalization_maximum">Μέγιστο</string>
     <string name="settings_normalization_level_hint">Αυξάνει την ένταση εντός του ασφαλούς ορίου κάθε τραγουδιού. Τα αρχεία ήχου δεν αλλάζουν.</string>
+
+    <!-- Profile photo & Blend invites -->
+    <string name="invites_title">Προσκλήσεις &amp; Blend</string>
+    <string name="invites_open_settings">Προφίλ &amp; προσκλήσεις Blend</string>
+    <string name="invites_settings_summary">Φωτογραφία προφίλ, προσκλήσεις Blend και ρυθμίσεις ειδοποιήσεων</string>
+    <string name="invites_profile_title">Το προφίλ Blend σου</string>
+    <string name="invites_profile_hint">Η φωτογραφία και το όνομά σου εμφανίζονται στην κεφαλίδα και δίπλα στα τραγούδια σου σε ένα Blend.</string>
+    <string name="invites_upload_photo">Μεταφόρτωση φωτογραφίας</string>
+    <string name="invites_change_photo">Αλλαγή φωτογραφίας</string>
+    <string name="invites_remove_photo">Αφαίρεση φωτογραφίας</string>
+    <string name="invites_incoming_title">Εισερχόμενες προσκλήσεις</string>
+    <string name="invites_empty_title">Δεν υπάρχουν προσκλήσεις τώρα</string>
+    <string name="invites_empty_body">Όταν κάποιος σε αυτόν τον διακομιστή σε προσκαλέσει σε Blend, εμφανίζεται εδώ.</string>
+    <string name="invites_from_user">Πρόσκληση από %1$s (@%2$s)</string>
+    <string name="invites_to_user">Στάλθηκε σε %1$s (@%2$s)</string>
+    <string name="invites_accept">Αποδοχή</string>
+    <string name="invites_decline">Απόρριψη</string>
+    <string name="invites_clear">Εκκαθάριση</string>
+    <string name="invites_status_pending">Σε αναμονή</string>
+    <string name="invites_status_accepted">Εγκρίθηκε</string>
+    <string name="invites_status_declined">Απορρίφθηκε</string>
+    <string name="invites_send_title">Πρόσκληση σε Blend</string>
+    <string name="invites_send_hint">Ξεκίνα ένα Duo ή ομαδικό Blend με άλλον ακροατή στον διακομιστή.</string>
+    <string name="invites_select_peer">Επίλεξε ακροατή</string>
+    <string name="invites_no_peers">Δεν υπάρχουν άλλοι χρήστες διαθέσιμοι για προσκλήσεις</string>
+    <string name="invites_blend_name_label">Όνομα Blend (προαιρετικό)</string>
+    <string name="invites_note_label">Μήνυμα (προαιρετικό)</string>
+    <string name="invites_send_button">Αποστολή πρόσκλησης</string>
+    <string name="invites_prefs_title">Ρυθμίσεις προσκλήσεων &amp; ειδοποιήσεων</string>
+    <string name="invites_allow_label">Ποιος μπορεί να σου στέλνει προσκλήσεις Blend</string>
+    <string name="invites_allow_hint">Επίλεξε αν άλλοι λογαριασμοί στον διακομιστή μπορούν να σε προσκαλούν.</string>
+    <string name="invites_allow_everyone">Όλοι</string>
+    <string name="invites_allow_nobody">Κανείς</string>
+    <string name="invites_notifications_label">Ειδοποιήσεις &amp; σήμα προσκλήσεων</string>
+    <string name="invites_notifications_hint">Εμφάνιση σήματος στη φωτογραφία προφίλ σου για νέες προσκλήσεις.</string>
+    <string name="invites_auto_add_label">Αυτόματη προσθήκη εγκεκριμένων Blend στη βιβλιοθήκη</string>
+    <string name="invites_auto_add_hint">Αυτόματη προσθήκη νέων Blend στις λίστες σου μόλις τα αποδεχτείς.</string>
+    <string name="invites_share_listening_label">Κοινοποίηση μουσικού γούστου στα Blend</string>
+    <string name="invites_share_listening_hint">Χρήση πρόσφατων ακροάσεων και αγαπημένων για Taste Match.</string>
 </resources>

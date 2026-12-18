@@ -39,10 +39,21 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
+from .image_size import image_dimensions
 from .sqlite_utils import connect_sqlite
 
 #: Shortest password accepted.
 MIN_PASSWORD_LENGTH = 8
+
+#: Largest profile photo upload accepted (5 MiB).
+MAX_AVATAR_BYTES = 5 * 1024 * 1024
+ALLOW_INVITES_VALUES = ('everyone', 'nobody')
+_AVATAR_EXT_TO_MIME: dict[str, str] = {
+    'png': 'image/png',
+    'jpg': 'image/jpeg',
+    'webp': 'image/webp',
+    'gif': 'image/gif',
+}
 
 # scrypt: N=2**15, r=8, p=1 (~32 MiB, ~50-100 ms) - the OWASP minimum.
 _SCRYPT_N = 2**15
@@ -122,6 +133,10 @@ PREFERENCES: dict[str, type] = {
     'sidebar_podcasts': bool,
     'sidebar_charts': bool,
     'sidebar_similar': bool,
+    'allow_blend_invites': str,
+    'invite_notifications': bool,
+    'blend_auto_add_library': bool,
+    'blend_share_listening_activity': bool,
 }
 
 
@@ -226,6 +241,9 @@ def clean_preferences(values: Any) -> dict[str, Any]:
         value = values[key]
         if kind is bool:
             clean[key] = bool(value)
+        elif key == 'allow_blend_invites':
+            val = str(value or '').strip().lower()
+            clean[key] = val if val in ALLOW_INVITES_VALUES else 'everyone'
         elif value is None:
             clean[key] = ''
         else:
@@ -233,12 +251,52 @@ def clean_preferences(values: Any) -> dict[str, Any]:
     return clean
 
 
+def detect_avatar_format(data: bytes) -> tuple[str, str]:
+    """Return ``(ext, mime_type)`` for *data*, or raise :class:`UserError`."""
+
+    if not data:
+        raise UserError('Profile photo is empty')
+    if len(data) > MAX_AVATAR_BYTES:
+        raise UserError('Profile photo must be 5 MB or smaller')
+    dims = image_dimensions(data)
+    if dims is None or dims[0] > 8192 or dims[1] > 8192:
+        raise UserError('Use a PNG, JPEG, WebP or GIF image')
+    if data[:8] == b'\x89PNG\r\n\x1a\n':
+        return 'png', 'image/png'
+    if data[:3] == b'\xff\xd8\xff':
+        return 'jpg', 'image/jpeg'
+    if data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        return 'webp', 'image/webp'
+    if data[:6] in {b'GIF87a', b'GIF89a'}:
+        return 'gif', 'image/gif'
+    raise UserError('Use a PNG, JPEG, WebP or GIF image')
+
+
+def _avatar_version_token() -> str:
+    return str(int(datetime.now(timezone.utc).timestamp() * 1000))
+
+
 def public_user(row: Any) -> dict[str, Any]:
     """A user as the API shows it - never the password hash."""
 
     cols = row.keys() if hasattr(row, 'keys') else []
+    uid = int(row['id'])
+    avatar_ext = (row['avatar_ext'] or '') if 'avatar_ext' in cols else ''
+    ext_url = (row['avatar_url'] or '') if 'avatar_url' in cols else ''
+    avatar_ver = (
+        (row['avatar_updated_at'] or '')
+        if 'avatar_updated_at' in cols
+        else ''
+    )
+    has_avatar = bool(avatar_ext or ext_url)
+    if has_avatar and avatar_ver:
+        served_avatar = f'/api/users/{uid}/avatar?v={avatar_ver}'
+    elif has_avatar:
+        served_avatar = f'/api/users/{uid}/avatar'
+    else:
+        served_avatar = ''
     return {
-        'id': int(row['id']),
+        'id': uid,
         'username': row['username'],
         'role': row['role'],
         'default_password': bool(row['default_password']),
@@ -250,6 +308,9 @@ def public_user(row: Any) -> dict[str, Any]:
         if 'display_name' in cols
         else '',
         'google_id': (row['google_id'] or '') if 'google_id' in cols else '',
+        'has_avatar': has_avatar,
+        'avatar_version': avatar_ver,
+        'avatar_url': served_avatar,
     }
 
 
@@ -258,6 +319,7 @@ class UserStore:  # noqa: PLR0904
 
     def __init__(self, db_path: Path) -> None:
         self._path = str(db_path)
+        self._avatars_dir = Path(db_path).parent / 'avatars'
         self._lock = threading.RLock()
         self._init_db()
         self._dummy: Optional[str] = None
@@ -289,7 +351,10 @@ class UserStore:  # noqa: PLR0904
                     last_login_ip TEXT NOT NULL DEFAULT '',
                     email TEXT COLLATE NOCASE,
                     display_name TEXT NOT NULL DEFAULT '',
-                    google_id TEXT
+                    google_id TEXT,
+                    avatar_ext TEXT NOT NULL DEFAULT '',
+                    avatar_url TEXT NOT NULL DEFAULT '',
+                    avatar_updated_at TEXT NOT NULL DEFAULT ''
                 )
             """)
             cols = {
@@ -306,6 +371,18 @@ class UserStore:  # noqa: PLR0904
                 )
             if 'google_id' not in cols:
                 conn.execute('ALTER TABLE users ADD COLUMN google_id TEXT')
+            if 'avatar_ext' not in cols:
+                conn.execute(
+                    "ALTER TABLE users ADD COLUMN avatar_ext TEXT NOT NULL DEFAULT ''"
+                )
+            if 'avatar_url' not in cols:
+                conn.execute(
+                    "ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''"
+                )
+            if 'avatar_updated_at' not in cols:
+                conn.execute(
+                    "ALTER TABLE users ADD COLUMN avatar_updated_at TEXT NOT NULL DEFAULT ''"
+                )
             conn.execute("""
                 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email
                 ON users(email)
@@ -697,7 +774,11 @@ class UserStore:  # noqa: PLR0904
             return self.get(user_id) or {}
 
     def authenticate_google(
-        self, google_id: str, email: str, display_name: str = ''
+        self,
+        google_id: str,
+        email: str,
+        display_name: str = '',
+        picture_url: str = '',
     ) -> dict[str, Any]:
         """Authenticate or register a user via Google OAuth.
         Automatically merges accounts sharing the same email address.
@@ -709,6 +790,10 @@ class UserStore:  # noqa: PLR0904
         if not clean_em:
             raise UserError('Google account missing valid email address')
         disp_name = clean_display_name(display_name)
+        pic = str(picture_url or '').strip()
+        if not pic.startswith('https://'):
+            pic = ''
+        pic = pic[:1024]
 
         with self._lock:
             with self._connect() as conn:
@@ -718,11 +803,14 @@ class UserStore:  # noqa: PLR0904
                     'SELECT * FROM users WHERE google_id = ?', (gid,)
                 ).fetchone()
                 if row:
-                    updates = {}
+                    updates: dict[str, Any] = {}
                     if not row['email']:
                         updates['email'] = clean_em
                     if not row['display_name'] and disp_name:
                         updates['display_name'] = disp_name
+                    if pic and not row['avatar_ext'] and not row['avatar_url']:
+                        updates['avatar_url'] = pic
+                        updates['avatar_updated_at'] = _avatar_version_token()
                     if updates:
                         assignments = ', '.join(f'{k} = ?' for k in updates)
                         conn.execute(
@@ -743,13 +831,26 @@ class UserStore:  # noqa: PLR0904
                             'WHERE id = ?',
                             (gid, disp_name, row['id']),
                         )
+                        if (
+                            pic
+                            and not row['avatar_ext']
+                            and not row['avatar_url']
+                        ):
+                            conn.execute(
+                                'UPDATE users SET avatar_url = ?, '
+                                'avatar_updated_at = ? WHERE id = ?',
+                                (pic, _avatar_version_token(), row['id']),
+                            )
                         user_id = row['id']
                     else:
                         # 3. Create new user with randomly generated word+numbers username
                         uname = self._random_username(conn)
+                        ver = _avatar_version_token() if pic else ''
                         conn.execute(
                             'INSERT INTO users (username, password_hash, role, created_at, '
-                            'email, display_name, google_id, default_password) VALUES (?, ?, ?, ?, ?, ?, ?, 0)',
+                            'email, display_name, google_id, default_password, '
+                            'avatar_url, avatar_updated_at) '
+                            'VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)',
                             (
                                 uname,
                                 '',
@@ -758,6 +859,8 @@ class UserStore:  # noqa: PLR0904
                                 clean_em,
                                 disp_name,
                                 gid,
+                                pic,
+                                ver,
                             ),
                         )
                         new_row = conn.execute(
@@ -811,6 +914,7 @@ class UserStore:  # noqa: PLR0904
                     'UPDATE users SET email = ?, display_name = ?, google_id = ? WHERE id = ?',
                     (email, disp, gid, target_id),
                 )
+            self._remove_avatar_files(source_id)
             return self.get(target_id) or {}
 
     def create(
@@ -917,7 +1021,88 @@ class UserStore:  # noqa: PLR0904
                 raise UserError('The last admin cannot be deleted')
             with self._connect() as conn:
                 conn.execute('DELETE FROM users WHERE id = ?', (user_id,))
+            self._remove_avatar_files(user_id)
         return current
+
+    # Profile photos
+
+    def _avatar_file(self, user_id: int, ext: str) -> Path:
+        return self._avatars_dir / f'user_{int(user_id)}.{ext}'
+
+    def _remove_avatar_files(self, user_id: int, keep_ext: str = '') -> None:
+        if not self._avatars_dir.is_dir():
+            return
+        for ext in _AVATAR_EXT_TO_MIME:
+            if ext == keep_ext:
+                continue
+            path = self._avatar_file(user_id, ext)
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    def set_avatar_bytes(self, user_id: int, data: bytes) -> dict[str, Any]:
+        """Validate and save *data* as *user_id*'s profile photo."""
+
+        ext, _mime = detect_avatar_format(data)
+        ver = _avatar_version_token()
+        with self._lock:
+            if self.get(user_id) is None:
+                raise UserError('User not found')
+            self._avatars_dir.mkdir(parents=True, exist_ok=True)
+            dest = self._avatar_file(user_id, ext)
+            tmp = self._avatars_dir / f'user_{int(user_id)}.{ver}.tmp'
+            tmp.write_bytes(data)
+            os.replace(tmp, dest)
+            self._remove_avatar_files(user_id, keep_ext=ext)
+            with self._connect() as conn:
+                conn.execute(
+                    'UPDATE users SET avatar_ext = ?, avatar_url = ?, '
+                    'avatar_updated_at = ? WHERE id = ?',
+                    (ext, '', ver, user_id),
+                )
+            return self.get(user_id) or {}
+
+    def clear_avatar(self, user_id: int) -> dict[str, Any]:
+        """Remove *user_id*'s profile photo."""
+
+        with self._lock:
+            if self.get(user_id) is None:
+                raise UserError('User not found')
+            self._remove_avatar_files(user_id)
+            with self._connect() as conn:
+                conn.execute(
+                    'UPDATE users SET avatar_ext = ?, avatar_url = ?, '
+                    'avatar_updated_at = ? WHERE id = ?',
+                    ('', '', '', user_id),
+                )
+            return self.get(user_id) or {}
+
+    def avatar_payload(
+        self, user_id: int
+    ) -> tuple[Optional[bytes], str, str]:
+        """Return ``(local_bytes, mime_type, external_https_url)`` for
+        *user_id*, or raise :class:`UserError` if the user does not exist."""
+
+        with self._connect() as conn:
+            row = conn.execute(
+                'SELECT avatar_ext, avatar_url FROM users WHERE id = ?',
+                (user_id,),
+            ).fetchone()
+        if row is None:
+            raise UserError('User not found')
+        ext = str(row['avatar_ext'] or '').strip().lower()
+        if ext in _AVATAR_EXT_TO_MIME:
+            path = self._avatar_file(user_id, ext)
+            if path.is_file():
+                try:
+                    return path.read_bytes(), _AVATAR_EXT_TO_MIME[ext], ''
+                except OSError:
+                    pass
+        ext_url = str(row['avatar_url'] or '').strip()
+        if ext_url.startswith('https://'):
+            return None, '', ext_url
+        return None, '', ''
 
     # Preferences
 

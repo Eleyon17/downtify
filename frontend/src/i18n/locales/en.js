@@ -1559,4 +1559,68 @@ export default {
     export: 'Export CSV',
     exported: 'Playlist exported to CSV',
   },
+  invites: {
+    navTitle: 'Invites & Blend',
+    openSettings: 'Profile & Blend invites',
+    profileTitle: 'Your Blend Profile',
+    profileHint:
+      'Your photo and name appear in the header and beside songs your taste brings into a Blend.',
+    photoFormatHint: 'PNG, JPEG, WebP or GIF up to 5 MB.',
+    uploadPhoto: 'Upload photo',
+    changePhoto: 'Change photo',
+    removePhoto: 'Remove photo',
+    photoSaved: 'Profile photo updated',
+    photoRemoved: 'Profile photo removed',
+    incomingTitle: 'Incoming Invites',
+    incomingHint:
+      'Blend invitations from other users on this Downtify server.',
+    unreadBanner: {
+      one: '1 new invite',
+      other: '{count} new invites',
+    },
+    markAllRead: 'Mark all read',
+    emptyIncomingTitle: 'No invites right now',
+    emptyIncomingBody:
+      'When someone on this server invites you to a Blend, it appears here.',
+    statusPending: 'Pending',
+    statusAccepted: 'Accepted',
+    statusDeclined: 'Declined',
+    fromUser: 'Invited by {name} (@{username})',
+    toUser: 'Sent to {name} (@{username})',
+    accept: 'Accept',
+    decline: 'Decline',
+    sendTitle: 'Invite Someone to a Blend',
+    sendHint:
+      'Start a Duo or Group Blend with another listener on this server.',
+    recipientLabel: 'Listener',
+    selectRecipient: 'Choose a user…',
+    noPeersAvailable: 'No other users accepting invites yet',
+    blendNameLabel: 'Blend name (optional)',
+    blendNamePlaceholder: 'e.g. Late Night Mix',
+    noteLabel: 'Message (optional)',
+    notePlaceholder: 'Want to blend our libraries?',
+    sendButton: 'Send invite',
+    sentToast: 'Blend invite sent',
+    acceptedToast: 'Invite accepted',
+    declinedToast: 'Invite declined',
+    toastReceived: '{name} invited you to a Blend',
+    toastAccepted: '{name} accepted your Blend invite',
+    prefsTitle: 'Invite & Notification Settings',
+    prefsHint:
+      'Control who can invite you and how Blend activity works for your account.',
+    allowInvites: 'Who can send you Blend invites',
+    allowInvitesHint:
+      'Choose whether other accounts on this server can invite you.',
+    allowEveryone: 'Everyone',
+    allowNobody: 'No one',
+    notificationsToggle: 'Invite notifications & badge',
+    notificationsToggleHint:
+      'Show an unread badge on your profile photo and alerts when invites arrive.',
+    autoAddLibrary: 'Auto-add accepted Blends to library',
+    autoAddLibraryHint:
+      'Automatically add new Blends to your playlists as soon as you accept.',
+    shareListening: 'Share listening taste in Blends',
+    shareListeningHint:
+      'Use your recent plays and liked songs for Taste Match scores and track attribution.',
+  },
 }

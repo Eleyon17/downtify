@@ -1614,4 +1614,68 @@ export default {
     export: 'Exporter en CSV',
     exported: 'Playlist exportée en CSV',
   },
+  invites: {
+    navTitle: 'Invitations et Blend',
+    openSettings: 'Profil et invitations Blend',
+    profileTitle: 'Votre profil Blend',
+    profileHint:
+      'Votre photo et votre nom apparaissent dans l’en-tête et à côté des titres que vos goûts apportent à un Blend.',
+    photoFormatHint: 'PNG, JPEG, WebP ou GIF jusqu’à 5 Mo.',
+    uploadPhoto: 'Importer une photo',
+    changePhoto: 'Changer la photo',
+    removePhoto: 'Supprimer la photo',
+    photoSaved: 'Photo de profil mise à jour',
+    photoRemoved: 'Photo de profil supprimée',
+    incomingTitle: 'Invitations reçues',
+    incomingHint:
+      'Invitations Blend envoyées par d’autres utilisateurs de ce serveur Downtify.',
+    unreadBanner: {
+      one: '1 nouvelle invitation',
+      other: '{count} nouvelles invitations',
+    },
+    markAllRead: 'Tout marquer comme lu',
+    emptyIncomingTitle: 'Aucune invitation pour le moment',
+    emptyIncomingBody:
+      'Lorsqu’un utilisateur de ce serveur vous invite à un Blend, l’invitation s’affiche ici.',
+    statusPending: 'En attente',
+    statusAccepted: 'Acceptée',
+    statusDeclined: 'Refusée',
+    fromUser: 'Invité par {name} (@{username})',
+    toUser: 'Envoyée à {name} (@{username})',
+    accept: 'Accepter',
+    decline: 'Refuser',
+    sendTitle: 'Inviter quelqu’un à un Blend',
+    sendHint:
+      'Créez un Blend en duo ou en groupe avec un autre auditeur de ce serveur.',
+    recipientLabel: 'Auditeur',
+    selectRecipient: 'Choisir un utilisateur…',
+    noPeersAvailable: 'Aucun autre utilisateur n’accepte d’invitations',
+    blendNameLabel: 'Nom du Blend (facultatif)',
+    blendNamePlaceholder: 'ex. Mix nocturne',
+    noteLabel: 'Message (facultatif)',
+    notePlaceholder: 'On fusionne nos bibliothèques ?',
+    sendButton: 'Envoyer l’invitation',
+    sentToast: 'Invitation Blend envoyée',
+    acceptedToast: 'Invitation acceptée',
+    declinedToast: 'Invitation refusée',
+    toastReceived: '{name} vous a invité à un Blend',
+    toastAccepted: '{name} a accepté votre invitation Blend',
+    prefsTitle: 'Paramètres des invitations et notifications',
+    prefsHint:
+      'Choisissez qui peut vous inviter et comment Blend utilise votre activité.',
+    allowInvites: 'Qui peut vous envoyer des invitations Blend',
+    allowInvitesHint:
+      'Définissez si les autres comptes de ce serveur peuvent vous inviter.',
+    allowEveryone: 'Tout le monde',
+    allowNobody: 'Personne',
+    notificationsToggle: 'Notifications et badge d’invitations',
+    notificationsToggleHint:
+      'Afficher un badge sur votre photo de profil et des alertes à l’arrivée d’invitations.',
+    autoAddLibrary: 'Ajouter automatiquement les Blends acceptés à la bibliothèque',
+    autoAddLibraryHint:
+      'Ajoute les nouveaux Blends à vos playlists dès que vous les acceptez.',
+    shareListening: 'Partager vos goûts d’écoute dans les Blends',
+    shareListeningHint:
+      'Utiliser vos écoutes récentes et coups de cœur pour le score Taste Match et l’attribution des titres.',
+  },
 }

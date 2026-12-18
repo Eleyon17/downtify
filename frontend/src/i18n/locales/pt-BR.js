@@ -1589,4 +1589,68 @@ export default {
     export: 'Exportar CSV',
     exported: 'Playlist exportada para CSV',
   },
+  invites: {
+    navTitle: 'Convites e Blend',
+    openSettings: 'Perfil e convites de Blend',
+    profileTitle: 'Seu perfil do Blend',
+    profileHint:
+      'Sua foto e seu nome aparecem no cabeçalho e ao lado das músicas que seu gosto traz para um Blend.',
+    photoFormatHint: 'PNG, JPEG, WebP ou GIF de até 5 MB.',
+    uploadPhoto: 'Enviar foto',
+    changePhoto: 'Trocar foto',
+    removePhoto: 'Remover foto',
+    photoSaved: 'Foto de perfil atualizada',
+    photoRemoved: 'Foto de perfil removida',
+    incomingTitle: 'Convites recebidos',
+    incomingHint:
+      'Convites de Blend enviados por outros usuários deste servidor Downtify.',
+    unreadBanner: {
+      one: '1 novo convite',
+      other: '{count} novos convites',
+    },
+    markAllRead: 'Marcar todos como lidos',
+    emptyIncomingTitle: 'Nenhum convite no momento',
+    emptyIncomingBody:
+      'Quando alguém neste servidor convidar você para um Blend, o convite aparecerá aqui.',
+    statusPending: 'Pendente',
+    statusAccepted: 'Aceito',
+    statusDeclined: 'Recusado',
+    fromUser: 'Convidado por {name} (@{username})',
+    toUser: 'Enviado para {name} (@{username})',
+    accept: 'Aceitar',
+    decline: 'Recusar',
+    sendTitle: 'Convidar alguém para um Blend',
+    sendHint:
+      'Comece um Blend em dupla ou em grupo com outro ouvinte deste servidor.',
+    recipientLabel: 'Ouvinte',
+    selectRecipient: 'Escolha um usuário…',
+    noPeersAvailable: 'Nenhum outro usuário aceitando convites ainda',
+    blendNameLabel: 'Nome do Blend (opcional)',
+    blendNamePlaceholder: 'ex.: Mix da Madrugada',
+    noteLabel: 'Mensagem (opcional)',
+    notePlaceholder: 'Vamos misturar nossas bibliotecas?',
+    sendButton: 'Enviar convite',
+    sentToast: 'Convite de Blend enviado',
+    acceptedToast: 'Convite aceito',
+    declinedToast: 'Convite recusado',
+    toastReceived: '{name} convidou você para um Blend',
+    toastAccepted: '{name} aceitou seu convite de Blend',
+    prefsTitle: 'Configurações de convites e notificações',
+    prefsHint:
+      'Controle quem pode convidar você e como o Blend usa sua atividade.',
+    allowInvites: 'Quem pode enviar convites de Blend',
+    allowInvitesHint:
+      'Escolha se outras contas neste servidor podem convidar você.',
+    allowEveryone: 'Todos',
+    allowNobody: 'Ninguém',
+    notificationsToggle: 'Notificações e selo de convites',
+    notificationsToggleHint:
+      'Mostrar selo na sua foto de perfil e alertas quando novos convites chegarem.',
+    autoAddLibrary: 'Adicionar Blends aceitos automaticamente à biblioteca',
+    autoAddLibraryHint:
+      'Adiciona novos Blends às suas playlists assim que você aceitar.',
+    shareListening: 'Compartilhar gosto musical nos Blends',
+    shareListeningHint:
+      'Usar suas reproduções recentes e músicas curtidas para o Taste Match e atribuição de faixas.',
+  },
 }

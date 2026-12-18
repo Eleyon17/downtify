@@ -39,6 +39,9 @@ class ApiFactory @Inject constructor(@DefaultClient private val client: OkHttpCl
     /** The music trash endpoints ([TrashApi]). */
     fun createTrash(baseUrl: String): TrashApi = retrofit(baseUrl).create(TrashApi::class.java)
 
+    /** Profile photo and Blend/user invite endpoints ([InvitesApi]). */
+    fun createInvites(baseUrl: String): InvitesApi = retrofit(baseUrl).create(InvitesApi::class.java)
+
     private fun retrofit(baseUrl: String, patient: Boolean = false): Retrofit {
         val slot = if (patient) cachedPatient else cached
         slot?.let { (url, retrofit) -> if (url == baseUrl) return retrofit }

@@ -111,7 +111,7 @@ class SettingsViewModel @Inject constructor(
                 mutableRole.value = me.user?.role.orEmpty()
                 mutableDisplayName.value = me.user?.displayName.orEmpty()
                 mutableEmail.value = me.user?.email.orEmpty()
-                mutableHidePublic.value = me.preferences.hidePublicPlaylistsByDefault
+                mutableHidePublic.value = me.preferences.hidePublicPlaylistsByDefault ?: false
             }
             mutableUpdateCheck.value = library.checkUpdate()
         }

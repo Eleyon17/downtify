@@ -1,12 +1,7 @@
 <template>
   <SettingGroup :title="t('account.title')" :description="t('account.hint')">
-    <div class="flex items-center gap-3 px-5 py-4">
-      <span
-        class="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent/15 text-base font-bold text-accent uppercase"
-        aria-hidden="true"
-      >
-        {{ (user?.display_name || user?.username || '?').slice(0, 1) }}
-      </span>
+    <div class="flex flex-wrap items-center gap-3 px-5 py-4">
+      <UserAvatar :user="user" :size="48" />
       <span class="flex min-w-0 flex-1 flex-col">
         <span class="truncate text-sm font-semibold">{{
           user?.display_name || user?.username
@@ -24,9 +19,39 @@
           }}
         </span>
       </span>
-      <UiButton variant="ghost" icon="log-out" @click="auth.signOut">
-        {{ t('account.signOut') }}
-      </UiButton>
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          ref="avatarInput"
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          class="hidden"
+          @change="uploadAvatar"
+        />
+        <UiButton
+          variant="secondary"
+          icon="camera"
+          :loading="savingAvatar"
+          @click="avatarInput?.click()"
+        >
+          {{
+            user?.has_avatar
+              ? t('invites.changePhoto')
+              : t('invites.uploadPhoto')
+          }}
+        </UiButton>
+        <UiButton
+          v-if="user?.has_avatar"
+          variant="ghost"
+          icon="trash"
+          :disabled="savingAvatar"
+          @click="removeAvatar"
+        >
+          {{ t('invites.removePhoto') }}
+        </UiButton>
+        <UiButton variant="ghost" icon="log-out" @click="auth.signOut">
+          {{ t('account.signOut') }}
+        </UiButton>
+      </div>
     </div>
 
     <div
@@ -154,6 +179,7 @@ import { computed, ref, watch } from 'vue'
 import AppIcon from '../ui/AppIcon.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiInput from '../ui/UiInput.vue'
+import UserAvatar from '../ui/UserAvatar.vue'
 import SettingGroup from './SettingGroup.vue'
 import SettingRow from './SettingRow.vue'
 import API from '/src/model/api'
@@ -179,6 +205,37 @@ const displayName = ref(user.value?.display_name || '')
 const email = ref(user.value?.email || '')
 const profileError = ref('')
 const savingProfile = ref(false)
+const avatarInput = ref(null)
+const savingAvatar = ref(false)
+
+async function uploadAvatar(event) {
+  const file = event.target?.files?.[0]
+  if (event.target) event.target.value = ''
+  if (!file) return
+  savingAvatar.value = true
+  try {
+    const res = await API.uploadMyAvatar(file)
+    auth.setUser(res.data.user)
+    ui.toast(t('invites.photoSaved'), { kind: 'success' })
+  } catch (err) {
+    ui.toast(errorOf(err), { kind: 'error' })
+  } finally {
+    savingAvatar.value = false
+  }
+}
+
+async function removeAvatar() {
+  savingAvatar.value = true
+  try {
+    const res = await API.deleteMyAvatar()
+    auth.setUser(res.data.user)
+    ui.toast(t('invites.photoRemoved'), { kind: 'success' })
+  } catch (err) {
+    ui.toast(errorOf(err), { kind: 'error' })
+  } finally {
+    savingAvatar.value = false
+  }
+}
 
 watch(user, (value) => {
   if (value) {

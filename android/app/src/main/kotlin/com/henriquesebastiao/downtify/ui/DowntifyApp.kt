@@ -77,6 +77,7 @@ import com.henriquesebastiao.downtify.feature.connect.ConnectRoute
 import com.henriquesebastiao.downtify.feature.discover.DiscoverRoute
 import com.henriquesebastiao.downtify.feature.downloads.DownloadsRoute
 import com.henriquesebastiao.downtify.feature.home.HomeRoute
+import com.henriquesebastiao.downtify.feature.invites.InvitesRoute
 import com.henriquesebastiao.downtify.feature.library.LibraryNavigation
 import com.henriquesebastiao.downtify.feature.library.LibraryRoute
 import com.henriquesebastiao.downtify.feature.player.ExpandingPlayer
@@ -112,6 +113,7 @@ import com.henriquesebastiao.downtify.ui.navigation.DownloadsRoute as DownloadsD
 import com.henriquesebastiao.downtify.ui.navigation.DrawerDestination
 import com.henriquesebastiao.downtify.ui.navigation.FloatingNavBar
 import com.henriquesebastiao.downtify.ui.navigation.HomeRoute as HomeDestination
+import com.henriquesebastiao.downtify.ui.navigation.InvitesRoute as InvitesDestination
 import com.henriquesebastiao.downtify.ui.navigation.LibraryRoute as LibraryDestination
 import com.henriquesebastiao.downtify.ui.navigation.LicenseRoute as LicenseDestination
 import com.henriquesebastiao.downtify.ui.navigation.LikedRoute
@@ -179,6 +181,7 @@ private fun MainShell() {
     LaunchedEffect(hasMedia) { if (!hasMedia) expansion.snapTo(open = false) }
     var currentTab by rememberSaveable { mutableStateOf(TopLevelDestination.Home) }
     val onSettings = destination?.hasRoute<SettingsDestination>() == true ||
+        destination?.hasRoute<InvitesDestination>() == true ||
         destination?.hasRoute<AboutDestination>() == true ||
         destination?.hasRoute<LicenseDestination>() == true
 
@@ -309,6 +312,7 @@ private fun AppNavHost(
                 onOpenDiscover = { navController.navigate(DiscoverDestination) },
                 onOpenPodcasts = { navController.navigate(PodcastsDestination) },
                 onOpenSimilar = { navController.navigate(SimilarRoute()) },
+                onOpenInvites = { navController.navigate(InvitesDestination) },
             )
         }
         composable<SearchDestination> {
@@ -383,7 +387,11 @@ private fun AppNavHost(
                 onOpenAbout = { navController.navigate(AboutDestination) },
                 onOpenDownloads = { navController.navigate(DownloadsDestination) },
                 onOpenTrash = if (trashOn) ({ navController.navigate(TrashDestination) }) else null,
+                onOpenInvites = { navController.navigate(InvitesDestination) },
             )
+        }
+        composable<InvitesDestination> {
+            InvitesRoute(onBack = navController::popBackStack)
         }
         composable<AboutDestination> {
             AboutRoute(

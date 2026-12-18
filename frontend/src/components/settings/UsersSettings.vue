@@ -21,12 +21,7 @@
           class="flex flex-col gap-3 px-5 py-4"
         >
           <div class="flex items-center gap-3">
-            <span
-              class="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent/12 text-sm font-bold text-accent uppercase"
-              aria-hidden="true"
-            >
-              {{ (user.display_name || user.username).slice(0, 1) }}
-            </span>
+            <UserAvatar :user="user" :size="40" />
             <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2">
               <span class="truncate text-sm font-semibold text-fg">{{
                 user.display_name || user.username
@@ -239,6 +234,7 @@ import UiIconButton from '../ui/UiIconButton.vue'
 import UiInput from '../ui/UiInput.vue'
 import UiModal from '../ui/UiModal.vue'
 import UiSegmented from '../ui/UiSegmented.vue'
+import UserAvatar from '../ui/UserAvatar.vue'
 import SettingGroup from './SettingGroup.vue'
 import SettingRow from './SettingRow.vue'
 import API from '/src/model/api'

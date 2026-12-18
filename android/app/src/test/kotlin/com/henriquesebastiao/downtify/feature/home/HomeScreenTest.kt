@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import com.henriquesebastiao.downtify.core.model.RecentContext
+import com.henriquesebastiao.downtify.core.model.UserProfile
 import com.henriquesebastiao.downtify.ui.common.PreviewData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -43,6 +44,7 @@ class HomeScreenTest {
         onOpenSimilar: () -> Unit = {},
         onOpenDiscover: () -> Unit = {},
         onOpenMenu: () -> Unit = {},
+        onOpenInvites: () -> Unit = {},
     ) {
         compose.setContent {
             DowntifyTheme {
@@ -56,6 +58,7 @@ class HomeScreenTest {
                     onOpenSimilar = onOpenSimilar,
                     onOpenDiscover = onOpenDiscover,
                     onOpenMenu = onOpenMenu,
+                    onOpenInvites = onOpenInvites,
                 )
             }
         }
@@ -113,5 +116,20 @@ class HomeScreenTest {
         // Whole, on a narrow phone too: it says what to do.
         compose.onNodeWithText("Another server answers at this address · sign in again in Settings").assertExists()
         compose.onNodeWithText("Streaming from nas.local").assertDoesNotExist()
+    }
+
+    @Test
+    fun tappingProfileHeaderShowsUserAndOpensInviteSettings() {
+        var openedInvites = 0
+        show(
+            state.copy(
+                profile = UserProfile(id = 3, username = "alex", displayName = "Alex Rivera"),
+                inviteBadgeCount = 2,
+            ),
+            onOpenInvites = { openedInvites++ },
+        )
+        compose.onNodeWithText("2").assertExists()
+        compose.onNodeWithText("Alex Rivera").performClick()
+        assertEquals(1, openedInvites)
     }
 }

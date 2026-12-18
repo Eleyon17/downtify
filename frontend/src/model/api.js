@@ -5,6 +5,7 @@ import config from '/src/config.js'
 import { v4 as uuidv4 } from 'uuid'
 
 import { coverURL, fileURL, saveName } from '/src/lib/paths'
+import { userAvatarPath } from '/src/lib/invites'
 
 const apiPort = config.PORT !== '' ? `:${config.PORT}` : ''
 const API = axios.create({
@@ -658,6 +659,53 @@ function signOutEverywhere() {
   return API.post('/api/me/sign-out-everywhere')
 }
 
+function userAvatarURL(user) {
+  const path = userAvatarPath(user)
+  if (!path) return ''
+  if (path.startsWith('http://') || path.startsWith('https://')) return path
+  const base = String(API.defaults.baseURL || '').replace(/\/+$/, '')
+  return `${base}${path}`
+}
+
+function uploadMyAvatar(file) {
+  return API.post('/api/me/avatar', file, {
+    headers: { 'Content-Type': file.type || 'application/octet-stream' },
+  })
+}
+
+function deleteMyAvatar() {
+  return API.delete('/api/me/avatar')
+}
+
+function getMyInvites() {
+  return API.get('/api/me/invites')
+}
+
+function getInvitePeers() {
+  return API.get('/api/me/invites/peers')
+}
+
+function sendInvite(payload) {
+  return API.post('/api/me/invites', payload)
+}
+
+function markInvitesRead(inviteIds = null) {
+  return API.post(
+    '/api/me/invites/read',
+    Array.isArray(inviteIds) ? { invite_ids: inviteIds } : {}
+  )
+}
+
+function respondInvite(id, action) {
+  return API.post(`/api/me/invites/${encodeURIComponent(id)}/respond`, {
+    action,
+  })
+}
+
+function deleteInvite(id) {
+  return API.delete(`/api/me/invites/${encodeURIComponent(id)}`)
+}
+
 function signUrls(items, ttl = 3600) {
   return API.post('/api/v1/sign', { items, ttl })
 }
@@ -1039,6 +1087,15 @@ export default {
   getSuggestedMix,
   setPreferences,
   signOutEverywhere,
+  userAvatarURL,
+  uploadMyAvatar,
+  deleteMyAvatar,
+  getMyInvites,
+  getInvitePeers,
+  sendInvite,
+  markInvitesRead,
+  respondInvite,
+  deleteInvite,
   signUrls,
   listUsers,
   createUser,

@@ -5,13 +5,19 @@
   >
     <div class="flex items-center gap-2.5 px-2.5">
       <RouterLink
-        :to="{ name: 'Home' }"
-        class="flex items-center gap-2.5"
-        :title="t('nav.home')"
+        :to="{ name: 'Settings', params: { section: 'invites' } }"
+        class="flex min-w-0 items-center gap-2.5 rounded-control py-1 transition-opacity hover:opacity-90"
+        :title="t('invites.openSettings')"
       >
-        <AppLogo :size="28" />
-        <span class="text-display text-[19px] font-bold" :class="labelClass"
-          >Downtify</span
+        <UserAvatar
+          :user="auth.user.value"
+          :size="30"
+          :badge="invites.badgeCount.value"
+        />
+        <span
+          class="text-display text-[17px] font-bold text-fg"
+          :class="labelClass"
+          >{{ userDisplayLabel(auth.user.value) }}</span
         >
       </RouterLink>
     </div>
@@ -160,12 +166,14 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useLocalStorage } from '@vueuse/core'
 import AppIcon from '../ui/AppIcon.vue'
-import AppLogo from '../ui/AppLogo.vue'
 import CoverArt from '../ui/CoverArt.vue'
+import UserAvatar from '../ui/UserAvatar.vue'
 import { useI18n } from '/src/i18n'
+import { userDisplayLabel } from '/src/lib/invites'
 import { itemTrackCount } from '/src/lib/library'
 import { useAuth } from '/src/model/auth'
 import { useAccount } from '/src/model/account'
+import { useInvites } from '/src/model/invites'
 import { useLibrary } from '/src/model/library'
 import { useUpdateCheck } from '/src/model/updateCheck'
 import { usePendingCount } from './navState'
@@ -175,6 +183,7 @@ const route = useRoute()
 const library = useLibrary()
 const auth = useAuth()
 const account = useAccount()
+const invites = useInvites()
 const pending = usePendingCount()
 const update = useUpdateCheck().status
 const collapsed = useLocalStorage('downtify-sidebar-collapsed', false)

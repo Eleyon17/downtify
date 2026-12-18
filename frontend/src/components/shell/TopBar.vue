@@ -25,11 +25,19 @@
       :class="isRevealed ? 'translate-y-0' : '-translate-y-2'"
     >
       <RouterLink
-        :to="{ name: 'Home' }"
-        class="md:hidden"
-        :title="t('nav.home')"
+        :to="{ name: 'Settings', params: { section: 'invites' } }"
+        class="flex shrink-0 items-center gap-2 md:hidden"
+        :title="t('invites.openSettings')"
       >
-        <AppLogo :size="30" />
+        <UserAvatar
+          :user="auth.user.value"
+          :size="30"
+          :badge="invites.badgeCount.value"
+        />
+        <span
+          class="max-w-[96px] truncate text-sm font-bold text-fg sm:max-w-[140px]"
+          >{{ userDisplayLabel(auth.user.value) }}</span
+        >
       </RouterLink>
       <div class="hidden items-center gap-1 md:flex">
         <UiIconButton
@@ -77,15 +85,20 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import AppLogo from '../ui/AppLogo.vue'
 import UiIconButton from '../ui/UiIconButton.vue'
+import UserAvatar from '../ui/UserAvatar.vue'
 import GlobalSearch from './GlobalSearch.vue'
+import { userDisplayLabel } from '/src/lib/invites'
+import { useAuth } from '/src/model/auth'
+import { useInvites } from '/src/model/invites'
 import { useTheme } from '/src/model/theme'
 import { useI18n } from '/src/i18n'
 
 const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
+const auth = useAuth()
+const invites = useInvites()
 const theme = useTheme()
 const isHovered = ref(false)
 const isSearchFocused = ref(false)

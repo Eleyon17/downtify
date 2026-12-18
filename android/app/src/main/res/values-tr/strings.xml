@@ -551,4 +551,43 @@
     <string name="settings_normalization_louder">Daha yüksek</string>
     <string name="settings_normalization_maximum">Maksimum</string>
     <string name="settings_normalization_level_hint">Sesi her parçanın güvenli sınırına kadar artırır. Ses dosyaları değişmez.</string>
+
+    <!-- Profile photo & Blend invites -->
+    <string name="invites_title">Davetler ve Blend</string>
+    <string name="invites_open_settings">Profil ve Blend davetleri</string>
+    <string name="invites_settings_summary">Profil fotoğrafı, Blend davetleri ve bildirim ayarları</string>
+    <string name="invites_profile_title">Blend Profilin</string>
+    <string name="invites_profile_hint">Fotoğrafın ve adın üst bilgide ve zevkinin bir Blend listesine kattığı şarkıların yanında görünür.</string>
+    <string name="invites_upload_photo">Fotoğraf yükle</string>
+    <string name="invites_change_photo">Fotoğrafı değiştir</string>
+    <string name="invites_remove_photo">Fotoğrafı kaldır</string>
+    <string name="invites_incoming_title">Gelen davetler</string>
+    <string name="invites_empty_title">Şu anda davet yok</string>
+    <string name="invites_empty_body">Bu sunucudaki biri seni bir Blend listesine davet ettiğinde burada görünür.</string>
+    <string name="invites_from_user">%1$s (@%2$s) tarafından davet edildi</string>
+    <string name="invites_to_user">%1$s (@%2$s) kullanıcısına gönderildi</string>
+    <string name="invites_accept">Kabul et</string>
+    <string name="invites_decline">Reddet</string>
+    <string name="invites_clear">Temizle</string>
+    <string name="invites_status_pending">Bekliyor</string>
+    <string name="invites_status_accepted">Kabul edildi</string>
+    <string name="invites_status_declined">Reddedildi</string>
+    <string name="invites_send_title">Birini Blend listesine davet et</string>
+    <string name="invites_send_hint">Bu sunucudaki başka bir dinleyiciyle ikili veya grup Blend başlat.</string>
+    <string name="invites_select_peer">Bir dinleyici seç</string>
+    <string name="invites_no_peers">Henüz davet kabul eden başka kullanıcı yok</string>
+    <string name="invites_blend_name_label">Blend adı (isteğe bağlı)</string>
+    <string name="invites_note_label">Mesaj (isteğe bağlı)</string>
+    <string name="invites_send_button">Davet gönder</string>
+    <string name="invites_prefs_title">Davet ve bildirim ayarları</string>
+    <string name="invites_allow_label">Sana kimler Blend daveti gönderebilir</string>
+    <string name="invites_allow_hint">Bu sunucudaki diğer hesapların seni davet edip edemeyeceğini seç.</string>
+    <string name="invites_allow_everyone">Herkes</string>
+    <string name="invites_allow_nobody">Hiç kimse</string>
+    <string name="invites_notifications_label">Davet bildirimleri ve rozeti</string>
+    <string name="invites_notifications_hint">Yeni davet geldiğinde profil fotoğrafında rozet göster.</string>
+    <string name="invites_auto_add_label">Kabul edilen Blend listelerini kitaplığa otomatik ekle</string>
+    <string name="invites_auto_add_hint">Yeni Blend listelerini kabul eder etmez çalma listelerine ekler.</string>
+    <string name="invites_share_listening_label">Blend listelerinde dinleme zevkini paylaş</string>
+    <string name="invites_share_listening_hint">Taste Match puanı için son dinlemelerini ve beğenilerini kullan.</string>
 </resources>

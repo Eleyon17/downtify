@@ -114,6 +114,7 @@ fun SettingsRoute(
     onOpenAbout: () -> Unit,
     onOpenDownloads: () -> Unit = {},
     onOpenTrash: (() -> Unit)? = null,
+    onOpenInvites: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -153,6 +154,7 @@ fun SettingsRoute(
             onOpenAbout = onOpenAbout,
             onOpenDownloads = onOpenDownloads,
             onOpenTrash = onOpenTrash,
+            onOpenInvites = onOpenInvites,
             onOpenLanguage = { openAppLanguageSettings(context) },
             onDownloadWifiOnly = viewModel::setDownloadWifiOnly,
             onOfflineLimit = viewModel::setOfflineLimit,
@@ -192,6 +194,7 @@ data class SettingsActions(
     val onOpenAbout: () -> Unit = {},
     val onOpenDownloads: () -> Unit = {},
     val onOpenTrash: (() -> Unit)? = null,
+    val onOpenInvites: () -> Unit = {},
     val onOpenLanguage: () -> Unit = {},
     val onDownloadWifiOnly: (Boolean) -> Unit = {},
     val onOfflineLimit: (Long) -> Unit = {},
@@ -287,6 +290,12 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
             GroupTitle(stringResource(R.string.settings_server))
             GroupedList(
                 listOfNotNull(
+                    GroupedRow(
+                        title = stringResource(R.string.invites_title),
+                        summary = stringResource(R.string.invites_settings_summary),
+                        icon = DowntifyIcons.Notifications,
+                        action = RowAction.Click(actions.onOpenInvites, DowntifyIcons.ChevronRight),
+                    ),
                     GroupedRow(
                         title = "Listening stats",
                         summary = "View 30-day & lifetime stats or clear history",

@@ -565,4 +565,43 @@
     <string name="settings_normalization_louder">Más alto</string>
     <string name="settings_normalization_maximum">Máximo</string>
     <string name="settings_normalization_level_hint">Aumenta el volumen dentro del límite seguro de cada canción. Los archivos de audio no cambian.</string>
+
+    <!-- Profile photo & Blend invites -->
+    <string name="invites_title">Invitaciones y Blend</string>
+    <string name="invites_open_settings">Perfil e invitaciones de Blend</string>
+    <string name="invites_settings_summary">Foto de perfil, invitaciones de Blend y ajustes de notificaciones</string>
+    <string name="invites_profile_title">Tu perfil de Blend</string>
+    <string name="invites_profile_hint">Tu foto y nombre aparecen en el encabezado y junto a las canciones que tu gusto aporta a un Blend.</string>
+    <string name="invites_upload_photo">Subir foto</string>
+    <string name="invites_change_photo">Cambiar foto</string>
+    <string name="invites_remove_photo">Quitar foto</string>
+    <string name="invites_incoming_title">Invitaciones recibidas</string>
+    <string name="invites_empty_title">No hay invitaciones ahora mismo</string>
+    <string name="invites_empty_body">Cuando alguien en este servidor te invite a un Blend, aparecerá aquí.</string>
+    <string name="invites_from_user">Invitado por %1$s (@%2$s)</string>
+    <string name="invites_to_user">Enviada a %1$s (@%2$s)</string>
+    <string name="invites_accept">Aceptar</string>
+    <string name="invites_decline">Rechazar</string>
+    <string name="invites_clear">Limpiar</string>
+    <string name="invites_status_pending">Pendiente</string>
+    <string name="invites_status_accepted">Aceptada</string>
+    <string name="invites_status_declined">Rechazada</string>
+    <string name="invites_send_title">Invitar a alguien a un Blend</string>
+    <string name="invites_send_hint">Inicia un Blend en dúo o en grupo con otro oyente de este servidor.</string>
+    <string name="invites_select_peer">Elige un oyente</string>
+    <string name="invites_no_peers">Aún no hay otros usuarios que acepten invitaciones</string>
+    <string name="invites_blend_name_label">Nombre del Blend (opcional)</string>
+    <string name="invites_note_label">Mensaje (opcional)</string>
+    <string name="invites_send_button">Enviar invitación</string>
+    <string name="invites_prefs_title">Ajustes de invitaciones y notificaciones</string>
+    <string name="invites_allow_label">Quién puede enviarte invitaciones de Blend</string>
+    <string name="invites_allow_hint">Elige si otras cuentas en este servidor pueden enviarte invitaciones.</string>
+    <string name="invites_allow_everyone">Todos</string>
+    <string name="invites_allow_nobody">Nadie</string>
+    <string name="invites_notifications_label">Notificaciones e insignia de invitaciones</string>
+    <string name="invites_notifications_hint">Muestra una insignia en tu foto de perfil cuando lleguen invitaciones.</string>
+    <string name="invites_auto_add_label">Añadir automáticamente los Blends aceptados a la biblioteca</string>
+    <string name="invites_auto_add_hint">Agrega los nuevos Blends a tus playlists en cuanto los aceptes.</string>
+    <string name="invites_share_listening_label">Compartir gustos de escucha en Blends</string>
+    <string name="invites_share_listening_hint">Usa tus reproducciones recientes y me gusta para el Taste Match.</string>
 </resources>

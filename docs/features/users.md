@@ -58,7 +58,13 @@ Deleting a track takes it out of your library. When nobody else has it, the file
 
 ## Your account and preferences
 
-**Settings → General** starts with your **Account**: change your username or password, or sign out. You can also sign out from the sidebar (or **More** on a phone).
+**Settings → General** starts with your **Account**: upload or remove your **profile photo** (PNG, JPEG, WebP or GIF up to 5 MB), change your display name, email, username or password, or sign out. When signing in with Google OAuth without a custom photo set, your Google profile picture is imported automatically. You can also sign out from the sidebar (or **More** on a phone).
+
+Your profile photo and display name appear in the top-left header/sidebar where the Downtify badge normally sits (both in the web app and in Downtify for Android), along with an unread notification badge when new invites arrive. Clicking or tapping your profile photo opens **Settings → Invites & Blend**, where you can:
+
+- Upload, change or remove your profile photo.
+- Review incoming Blend invitations (accept or decline) and send Blend invites to other users on the server.
+- Configure who can send you Blend invites (`everyone` or `nobody`), toggle unread invite badges and alerts, auto-add accepted Blends to your library, and control listening-taste sharing for Blend attribution.
 
 The rest of **General** — theme, language, showing lyrics in the player, albums in search results — is **yours**: it follows your account to every browser you sign in to, and changes nothing for anyone else.
 

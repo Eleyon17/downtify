@@ -551,4 +551,43 @@
     <string name="settings_normalization_louder">Hangosabb</string>
     <string name="settings_normalization_maximum">Maximum</string>
     <string name="settings_normalization_level_hint">A hangerőt az egyes számok biztonságos határáig növeli. A hangfájlok változatlanok maradnak.</string>
+
+    <!-- Profile photo & Blend invites -->
+    <string name="invites_title">Meghívók és Blend</string>
+    <string name="invites_open_settings">Profil és Blend meghívók</string>
+    <string name="invites_settings_summary">Profilkép, Blend meghívók és értesítési beállítások</string>
+    <string name="invites_profile_title">A Blend profilod</string>
+    <string name="invites_profile_hint">A fotód és neved megjelenik a fejlécben, valamint a Blendbe általad behozott dalok mellett.</string>
+    <string name="invites_upload_photo">Fotó feltöltése</string>
+    <string name="invites_change_photo">Fotó módosítása</string>
+    <string name="invites_remove_photo">Fotó törlése</string>
+    <string name="invites_incoming_title">Beérkező meghívók</string>
+    <string name="invites_empty_title">Jelenleg nincs meghívód</string>
+    <string name="invites_empty_body">Ha valaki ezen a szerveren meghív egy Blendbe, itt jelenik meg.</string>
+    <string name="invites_from_user">Meghívó tőle: %1$s (@%2$s)</string>
+    <string name="invites_to_user">Címzett: %1$s (@%2$s)</string>
+    <string name="invites_accept">Elfogadás</string>
+    <string name="invites_decline">Elutasítás</string>
+    <string name="invites_clear">Törlés</string>
+    <string name="invites_status_pending">Függőben</string>
+    <string name="invites_status_accepted">Elfogadva</string>
+    <string name="invites_status_declined">Elutasítva</string>
+    <string name="invites_send_title">Meghívás Blendbe</string>
+    <string name="invites_send_hint">Indíts páros vagy csoportos Blendet a szerver egy másik hallgatójával.</string>
+    <string name="invites_select_peer">Válassz hallgatót</string>
+    <string name="invites_no_peers">Még nincs más meghívót fogadó felhasználó</string>
+    <string name="invites_blend_name_label">Blend neve (opcionális)</string>
+    <string name="invites_note_label">Üzenet (opcionális)</string>
+    <string name="invites_send_button">Meghívó küldése</string>
+    <string name="invites_prefs_title">Meghívó- és értesítési beállítások</string>
+    <string name="invites_allow_label">Ki küldhet Blend meghívót</string>
+    <string name="invites_allow_hint">Válaszd ki, hogy más fiókok meghívhatnak-e ezen a szerveren.</string>
+    <string name="invites_allow_everyone">Mindenki</string>
+    <string name="invites_allow_nobody">Senki</string>
+    <string name="invites_notifications_label">Meghívóértesítések és jelvény</string>
+    <string name="invites_notifications_hint">Olvasatlan jelvény megjelenítése a profilképeden új meghívókor.</string>
+    <string name="invites_auto_add_label">Elfogadott Blendek automatikus hozzáadása a könyvtárhoz</string>
+    <string name="invites_auto_add_hint">Az új Blendek azonnal bekerülnek a lejátszási listáid közé elfogadáskor.</string>
+    <string name="invites_share_listening_label">Zenei ízlés megosztása a Blendekben</string>
+    <string name="invites_share_listening_hint">A legutóbbi lejátszások és kedvelések használata a Taste Match pontszámhoz.</string>
 </resources>

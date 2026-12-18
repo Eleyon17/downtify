@@ -62,6 +62,7 @@ import TrackArtModal from '../library/TrackArtModal.vue'
 import API from '/src/model/api'
 import { useAccount } from '/src/model/account'
 import { useAuth } from '/src/model/auth'
+import { useInvites } from '/src/model/invites'
 import { useI18n } from '/src/i18n'
 import { usePlayer } from '/src/model/player'
 import { usePlayerPrefs } from '/src/model/playerPrefs'
@@ -73,6 +74,7 @@ import { useShortcuts } from './shortcuts'
 
 const auth = useAuth()
 const account = useAccount()
+const invites = useInvites()
 const { t } = useI18n()
 const player = usePlayer()
 const { showLyrics } = usePlayerPrefs()
@@ -109,6 +111,7 @@ watch(
     if (!id) return
     account.start()
     account.startPlaybackReports()
+    invites.start()
   },
   { immediate: true }
 )

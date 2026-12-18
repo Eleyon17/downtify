@@ -177,4 +177,8 @@ object DowntifyIcons {
     @DrawableRes val Coffee = R.drawable.ic_coffee
 
     @DrawableRes val Description = R.drawable.ic_description
+
+    @DrawableRes val Notifications = R.drawable.ic_notifications
+
+    @DrawableRes val Camera = R.drawable.ic_photo_camera
 }

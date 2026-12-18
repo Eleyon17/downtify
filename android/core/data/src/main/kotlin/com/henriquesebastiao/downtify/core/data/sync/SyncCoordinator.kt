@@ -5,6 +5,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.henriquesebastiao.downtify.core.data.catalog.ServerQueueRepository
 import com.henriquesebastiao.downtify.core.data.di.ApplicationScope
+import com.henriquesebastiao.downtify.core.data.invites.InvitesRepository
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
 import com.henriquesebastiao.downtify.core.data.listens.ListenReporter
 import com.henriquesebastiao.downtify.core.data.session.ConnectionState
@@ -40,7 +41,7 @@ import kotlinx.coroutines.withContext
  * token dropped when the phone was unpaired.
  */
 @Singleton
-class SyncCoordinator @Inject constructor(
+class SyncCoordinator private constructor(
     private val server: ServerRepository,
     private val library: LibraryRepository,
     private val listens: ListenReporter,
@@ -48,7 +49,29 @@ class SyncCoordinator @Inject constructor(
     private val live: LiveUpdatesClient,
     private val serverQueue: ServerQueueRepository,
     @ApplicationScope private val scope: CoroutineScope,
+    private val invites: InvitesRepository?,
 ) {
+    @Inject
+    constructor(
+        server: ServerRepository,
+        library: LibraryRepository,
+        listens: ListenReporter,
+        settings: SettingsRepository,
+        live: LiveUpdatesClient,
+        serverQueue: ServerQueueRepository,
+        @ApplicationScope scope: CoroutineScope,
+        invites: InvitesRepository,
+    ) : this(server, library, listens, settings, live, serverQueue, scope, invites as InvitesRepository?)
+
+    internal constructor(
+        server: ServerRepository,
+        library: LibraryRepository,
+        listens: ListenReporter,
+        settings: SettingsRepository,
+        live: LiveUpdatesClient,
+        serverQueue: ServerQueueRepository,
+        scope: CoroutineScope,
+    ) : this(server, library, listens, settings, live, serverQueue, scope, null)
     private val syncRequests = SyncRequests()
     private var started = false
     private val mediaServiceActive = MutableStateFlow(false)
@@ -113,11 +136,14 @@ class SyncCoordinator @Inject constructor(
                             attempt = 0
                             server.markConnected()
                             serverQueue.refresh()
+                            invites?.refresh()
                         }
 
                         LiveEvent.LibraryChanged -> requestSync()
 
                         LiveEvent.LikesChanged -> library.refreshLikes()
+
+                        LiveEvent.InvitesChanged -> invites?.refreshInvites()
 
                         is LiveEvent.Refused -> server.verifyStillPaired()
 

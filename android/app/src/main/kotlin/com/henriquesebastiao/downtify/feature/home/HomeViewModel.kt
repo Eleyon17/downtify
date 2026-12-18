@@ -2,6 +2,7 @@ package com.henriquesebastiao.downtify.feature.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.henriquesebastiao.downtify.core.data.invites.InvitesRepository
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
 import com.henriquesebastiao.downtify.core.data.library.RecentsRepository
 import com.henriquesebastiao.downtify.core.data.library.SyncStatus
@@ -14,6 +15,7 @@ import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import com.henriquesebastiao.downtify.core.model.Playlist
 import com.henriquesebastiao.downtify.core.model.RecentContext
 import com.henriquesebastiao.downtify.core.model.Track
+import com.henriquesebastiao.downtify.core.model.UserProfile
 import com.henriquesebastiao.downtify.core.network.dto.ListeningStatsRecentPlayDto
 import com.henriquesebastiao.downtify.core.network.dto.SuggestedMixDto
 import com.henriquesebastiao.downtify.core.player.PlayerController
@@ -59,6 +61,8 @@ data class HomeUiState(
     val playingTrackId: String? = null,
     val isPlaying: Boolean = false,
     val playlists: List<Playlist> = emptyList(),
+    val profile: UserProfile? = null,
+    val inviteBadgeCount: Int = 0,
 )
 
 @HiltViewModel
@@ -68,6 +72,7 @@ class HomeViewModel @Inject constructor(
     server: ServerRepository,
     private val sync: SyncCoordinator,
     private val player: PlayerController,
+    private val invites: InvitesRepository,
 ) : ViewModel() {
 
     private val remoteMix = MutableStateFlow<SuggestedMixDto?>(null)
@@ -83,6 +88,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun fetchRemoteHomeData() {
+        invites.refresh()
         library.suggestedMix()?.let { remoteMix.value = it }
         library.myStats(days = 0)?.let { stats ->
             val plays = stats.window(allTime = true).recentPlays.ifEmpty { stats.recentPlays }
@@ -95,10 +101,10 @@ class HomeViewModel @Inject constructor(
     val uiState: StateFlow<HomeUiState> = combine(
         combine(library.library, library.likedIds, library.playlists, ::Triple),
         combine(recents.recents(RECENT_CONTEXT_LIMIT), remoteMix, remoteRecentPlays, ::Triple),
-        library.syncStatus,
+        combine(library.syncStatus, invites.profile, invites.badgeCount, ::Triple),
         combine(server.connection, server.session, server.serverInfo, ::Triple),
         combine(player.nowPlaying, player.recentTrackIds, ::Pair),
-    ) { (snapshot, _, playlists), (_, mixDto, serverRecentPlays), syncStatus, (connection, session, info), (playing, playedIds) ->
+    ) { (snapshot, _, playlists), (_, mixDto, serverRecentPlays), (syncStatus, profile, badgeCount), (connection, session, info), (playing, playedIds) ->
         val newest = snapshot?.albums.orEmpty().sortedByDescending { it.added }
         val mixUi = if (snapshot != null && !snapshot.isEmpty) {
             val byFile = snapshot.tracks.associateBy { it.file }
@@ -211,6 +217,8 @@ class HomeViewModel @Inject constructor(
             playingTrackId = playing.trackId,
             isPlaying = playing.isPlaying,
             playlists = homePlaylists,
+            profile = profile ?: session?.username?.takeIf { it.isNotBlank() }?.let { UserProfile(username = it) },
+            inviteBadgeCount = badgeCount,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
 

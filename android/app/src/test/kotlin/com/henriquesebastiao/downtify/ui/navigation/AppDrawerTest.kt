@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
+import com.henriquesebastiao.downtify.core.model.UserProfile
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -55,5 +56,26 @@ class AppDrawerTest {
     fun theOpenDestinationIsSelected() {
         show(DrawerValue.Open, selected = DrawerDestination.Downloads)
         compose.onNodeWithText("Downloads").assertIsSelected()
+    }
+
+    @Test
+    fun showsUserProfileHeaderWhenProvided() {
+        var openedInvites = 0
+        compose.setContent {
+            DowntifyTheme {
+                AppDrawer(
+                    drawerState = rememberDrawerState(DrawerValue.Open),
+                    selected = null,
+                    onSelect = {},
+                    profile = UserProfile(id = 1, username = "sam", displayName = "Sam Carter"),
+                    inviteBadgeCount = 4,
+                    onOpenInvites = { openedInvites++ },
+                ) {
+                    Text("Home page")
+                }
+            }
+        }
+        compose.onNodeWithText("Sam Carter").assertIsDisplayed().performClick()
+        assertEquals(1, openedInvites)
     }
 }

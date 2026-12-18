@@ -15,20 +15,30 @@ only check *whose* data it is. Stores: :mod:`downtify.users`,
 from __future__ import annotations
 
 import asyncio
+import base64
+import json
 import threading
 import time
 from collections import OrderedDict
-from typing import Any
+from typing import Any, Optional
 
+import httpx
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from loguru import logger
 
 from . import api, artist_profile
 from .activity import KINDS, clean_track, track_label
 from .auth import SESSION_COOKIE, AuthStore, Principal, session_cookie
+from .invites import INVITE_KIND_BLEND, InviteError, InviteStore
 from .library_catalog import entry_content_key, listing_for_request
 from .monitor import delete_user_watches
-from .users import ROLE_USER, UserError, UserStore
+from .users import (
+    MAX_AVATAR_BYTES,
+    ROLE_USER,
+    UserError,
+    UserStore,
+    detect_avatar_format,
+)
 
 router = APIRouter()
 
@@ -75,6 +85,20 @@ def _store() -> AuthStore:
 
 def _users() -> UserStore:
     return _store().users
+
+
+def _invites() -> InviteStore:
+    return _store().invites
+
+
+def _with_default_preferences(prefs: dict[str, Any]) -> dict[str, Any]:
+    out = dict(prefs)
+    out.setdefault('hide_public_playlists_by_default', True)
+    out.setdefault('allow_blend_invites', 'everyone')
+    out.setdefault('invite_notifications', True)
+    out.setdefault('blend_auto_add_library', True)
+    out.setdefault('blend_share_listening_activity', True)
+    return out
 
 
 def _accounts_on() -> None:
@@ -132,10 +156,13 @@ def get_me(request: Request) -> dict[str, Any]:
     user = _users().get(me.user_id)
     if user is None:
         raise HTTPException(status_code=401, detail='Sign in required')
-    prefs = _users().preferences(me.user_id)
-    if 'hide_public_playlists_by_default' not in prefs:
-        prefs['hide_public_playlists_by_default'] = True
-    return {'user': user, 'preferences': prefs}
+    prefs = _with_default_preferences(_users().preferences(me.user_id))
+    unread_invites = _invites().list_for_user(me.user_id)['unread_count']
+    return {
+        'user': user,
+        'preferences': prefs,
+        'unread_invites': unread_invites,
+    }
 
 
 @router.patch('/api/me')
@@ -205,10 +232,9 @@ async def change_my_password(request: Request) -> dict[str, Any]:
 
 @router.get('/api/me/preferences')
 def get_my_preferences(request: Request) -> dict[str, Any]:
-    prefs = _users().preferences(_me(request).user_id)
-    if 'hide_public_playlists_by_default' not in prefs:
-        prefs['hide_public_playlists_by_default'] = True
-    return prefs
+    return _with_default_preferences(
+        _users().preferences(_me(request).user_id)
+    )
 
 
 @router.put('/api/me/preferences')
@@ -241,6 +267,238 @@ async def sign_out_everywhere(
     response.delete_cookie(SESSION_COOKIE, path='/')
     logger.info('User {} signed out everywhere', me.username)
     return {'revoked': True}
+
+
+# ── Profile photos & Blend invites ──────────────────────────────────────
+
+
+def _decode_avatar_body(raw: bytes, content_type: str) -> bytes:
+    if content_type.startswith('application/json'):
+        try:
+            payload = json.loads(raw.decode('utf-8'))
+        except (UnicodeDecodeError, ValueError) as exc:
+            raise UserError('Invalid JSON payload') from exc
+        data_url = str((payload or {}).get('data_url') or '').strip()
+        if ',' in data_url and ';base64' in data_url.split(',', 1)[0]:
+            b64_part = data_url.split(',', 1)[1]
+            try:
+                return base64.b64decode(b64_part, validate=True)
+            except ValueError as exc:
+                raise UserError('Invalid base64 image') from exc
+        raise UserError('Expected raw image bytes or data_url')
+    return raw
+
+
+@router.get('/api/users/{user_id}/avatar')
+async def get_user_avatar(user_id: int, request: Request) -> Response:
+    """Serve *user_id*'s profile photo."""
+
+    _me(request)
+    try:
+        local_bytes, mime, ext_url = await asyncio.to_thread(
+            _users().avatar_payload, user_id
+        )
+    except UserError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    if local_bytes is not None and mime:
+        return Response(
+            content=local_bytes,
+            media_type=mime,
+            headers={'Cache-Control': 'private, max-age=86400'},
+        )
+    if ext_url:
+        try:
+            async with httpx.AsyncClient(
+                timeout=8.0, follow_redirects=True
+            ) as client:
+                resp = await client.get(ext_url)
+            if (
+                resp.status_code == 200
+                and 0 < len(resp.content) <= MAX_AVATAR_BYTES
+            ):
+                _ext, detected_mime = detect_avatar_format(resp.content)
+                return Response(
+                    content=resp.content,
+                    media_type=detected_mime,
+                    headers={'Cache-Control': 'private, max-age=3600'},
+                )
+        except Exception:
+            logger.debug('Could not fetch external avatar for user {}', user_id)
+    raise HTTPException(status_code=404, detail='No profile photo')
+
+
+@router.post('/api/me/avatar')
+async def upload_my_avatar(request: Request) -> dict[str, Any]:
+    """Upload a PNG, JPEG, WebP or GIF profile photo as raw bytes (or JSON
+    ``{data_url}``)."""
+
+    me = _me(request)
+    raw = await request.body()
+    if len(raw) > MAX_AVATAR_BYTES + 1024 * 1024:
+        raise HTTPException(
+            status_code=413, detail='Profile photo must be 5 MB or smaller'
+        )
+    ctype = (request.headers.get('content-type') or '').lower()
+    try:
+        image_bytes = _decode_avatar_body(raw, ctype)
+        if len(image_bytes) > MAX_AVATAR_BYTES:
+            raise HTTPException(
+                status_code=413, detail='Profile photo must be 5 MB or smaller'
+            )
+        user = await asyncio.to_thread(
+            _users().set_avatar_bytes, me.user_id, image_bytes
+        )
+    except UserError as exc:
+        raise _bad(exc) from exc
+    return {'user': user}
+
+
+@router.delete('/api/me/avatar')
+async def delete_my_avatar(request: Request) -> dict[str, Any]:
+    """Remove the signed-in user's profile photo."""
+
+    me = _me(request)
+    try:
+        user = await asyncio.to_thread(_users().clear_avatar, me.user_id)
+    except UserError as exc:
+        raise _bad(exc) from exc
+    return {'user': user}
+
+
+@router.get('/api/me/invites')
+async def list_my_invites(request: Request) -> dict[str, Any]:
+    """Incoming and outgoing Blend/user invites for the signed-in user."""
+
+    me = _me(request)
+    return await asyncio.to_thread(_invites().list_for_user, me.user_id)
+
+
+@router.get('/api/me/invites/peers')
+async def list_invite_peers(request: Request) -> dict[str, Any]:
+    """Other users on this server and whether they accept Blend invites."""
+
+    me = _me(request)
+    peers = await asyncio.to_thread(_invites().list_peers, me.user_id)
+    return {'peers': peers}
+
+
+@router.post('/api/me/invites')
+async def send_my_invite(request: Request) -> dict[str, Any]:
+    """Send a Blend invite to another user on this server."""
+
+    me = _me(request)
+    payload = await _json(request)
+    raw_recipient = payload.get('recipient_id')
+    rec_id: Optional[int] = None
+    if raw_recipient is not None and str(raw_recipient).strip() != '':
+        try:
+            rec_id = int(raw_recipient)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=400, detail='Invalid recipient_id'
+            ) from exc
+    try:
+        invite = await asyncio.to_thread(
+            _invites().create_invite,
+            me.user_id,
+            recipient_id=rec_id,
+            recipient_username=str(payload.get('username') or ''),
+            kind=str(payload.get('kind') or INVITE_KIND_BLEND),
+            title=str(payload.get('title') or ''),
+            message=str(payload.get('message') or ''),
+            blend_id=str(payload.get('blend_id') or ''),
+        )
+    except InviteError as exc:
+        raise HTTPException(
+            status_code=exc.status_code, detail=str(exc)
+        ) from exc
+    await api.state.connections.send_user(
+        int(invite['recipient']['id']),
+        {'type': 'invite_received', 'invite': invite},
+    )
+    await api.state.connections.send_user(
+        me.user_id,
+        {'type': 'invite_updated', 'invite': invite},
+    )
+    return {'invite': invite}
+
+
+@router.post('/api/me/invites/read')
+async def mark_my_invites_read(request: Request) -> dict[str, Any]:
+    """Mark unread incoming invites as read."""
+
+    me = _me(request)
+    payload = await _json(request)
+    raw_ids = payload.get('invite_ids')
+    clean_ids: Optional[list[int]] = None
+    if isinstance(raw_ids, list):
+        clean_ids = []
+        for item in raw_ids:
+            try:
+                clean_ids.append(int(item))
+            except (TypeError, ValueError):
+                continue
+    unread = await asyncio.to_thread(
+        _invites().mark_read, me.user_id, clean_ids
+    )
+    await api.state.connections.send_user(
+        me.user_id,
+        {'type': 'invite_updated', 'unread_count': unread},
+    )
+    return {'unread_count': unread}
+
+
+@router.post('/api/me/invites/{invite_id}/respond')
+async def respond_to_my_invite(
+    invite_id: int, request: Request
+) -> dict[str, Any]:
+    """Accept or decline a pending incoming invite."""
+
+    me = _me(request)
+    payload = await _json(request)
+    try:
+        invite = await asyncio.to_thread(
+            _invites().respond,
+            me.user_id,
+            invite_id,
+            str(payload.get('action') or ''),
+        )
+    except InviteError as exc:
+        raise HTTPException(
+            status_code=exc.status_code, detail=str(exc)
+        ) from exc
+    for uid in {int(invite['sender']['id']), int(invite['recipient']['id'])}:
+        await api.state.connections.send_user(
+            uid, {'type': 'invite_updated', 'invite': invite}
+        )
+    return {'invite': invite}
+
+
+@router.delete('/api/me/invites/{invite_id}')
+async def delete_my_invite(invite_id: int, request: Request) -> dict[str, Any]:
+    """Cancel a pending outgoing invite or remove a completed invite."""
+
+    me = _me(request)
+    before = await asyncio.to_thread(_invites().get, invite_id)
+    try:
+        result = await asyncio.to_thread(
+            _invites().delete_or_cancel, me.user_id, invite_id
+        )
+    except InviteError as exc:
+        raise HTTPException(
+            status_code=exc.status_code, detail=str(exc)
+        ) from exc
+    if before is not None:
+        for uid in {
+            int(before['sender']['id']),
+            int(before['recipient']['id']),
+        }:
+            await api.state.connections.send_user(
+                uid,
+                {'type': 'invite_updated', 'deleted_id': invite_id},
+            )
+    return result
 
 
 # ── Everyone (admins) ───────────────────────────────────────────────────
@@ -348,6 +606,7 @@ async def delete_user(user_id: int, request: Request) -> dict[str, Any]:
     except UserError as exc:
         status = 404 if 'not found' in str(exc) else 400
         raise HTTPException(status_code=status, detail=str(exc)) from exc
+    await asyncio.to_thread(_invites().remove_user, user_id)
     await _sign_out_user(user_id)
     api.state.now_playing.forget_user(user_id)
     await asyncio.to_thread(_forget_user_library, user_id)

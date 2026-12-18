@@ -1608,4 +1608,68 @@ export default {
     export: 'Exportar CSV',
     exported: 'Lista de reproducción exportada a CSV',
   },
+  invites: {
+    navTitle: 'Invitaciones y Blend',
+    openSettings: 'Perfil e invitaciones de Blend',
+    profileTitle: 'Tu perfil de Blend',
+    profileHint:
+      'Tu foto y nombre aparecen en el encabezado y junto a las canciones que tu gusto aporta a un Blend.',
+    photoFormatHint: 'PNG, JPEG, WebP o GIF de hasta 5 MB.',
+    uploadPhoto: 'Subir foto',
+    changePhoto: 'Cambiar foto',
+    removePhoto: 'Quitar foto',
+    photoSaved: 'Foto de perfil actualizada',
+    photoRemoved: 'Foto de perfil eliminada',
+    incomingTitle: 'Invitaciones recibidas',
+    incomingHint:
+      'Invitaciones de Blend de otros usuarios en este servidor Downtify.',
+    unreadBanner: {
+      one: '1 invitación nueva',
+      other: '{count} invitaciones nuevas',
+    },
+    markAllRead: 'Marcar todo como leído',
+    emptyIncomingTitle: 'No hay invitaciones ahora mismo',
+    emptyIncomingBody:
+      'Cuando alguien en este servidor te invite a un Blend, aparecerá aquí.',
+    statusPending: 'Pendiente',
+    statusAccepted: 'Aceptada',
+    statusDeclined: 'Rechazada',
+    fromUser: 'Invitado por {name} (@{username})',
+    toUser: 'Enviada a {name} (@{username})',
+    accept: 'Aceptar',
+    decline: 'Rechazar',
+    sendTitle: 'Invitar a alguien a un Blend',
+    sendHint:
+      'Inicia un Blend en dúo o en grupo con otro oyente de este servidor.',
+    recipientLabel: 'Oyente',
+    selectRecipient: 'Elige un usuario…',
+    noPeersAvailable: 'Aún no hay otros usuarios que acepten invitaciones',
+    blendNameLabel: 'Nombre del Blend (opcional)',
+    blendNamePlaceholder: 'p. ej., Mix nocturno',
+    noteLabel: 'Mensaje (opcional)',
+    notePlaceholder: '¿Mezclamos nuestras bibliotecas?',
+    sendButton: 'Enviar invitación',
+    sentToast: 'Invitación de Blend enviada',
+    acceptedToast: 'Invitación aceptada',
+    declinedToast: 'Invitación rechazada',
+    toastReceived: '{name} te invitó a un Blend',
+    toastAccepted: '{name} aceptó tu invitación de Blend',
+    prefsTitle: 'Ajustes de invitaciones y notificaciones',
+    prefsHint:
+      'Controla quién puede invitarte y cómo funciona la actividad de Blend en tu cuenta.',
+    allowInvites: 'Quién puede enviarte invitaciones de Blend',
+    allowInvitesHint:
+      'Elige si otras cuentas en este servidor pueden enviarte invitaciones.',
+    allowEveryone: 'Todos',
+    allowNobody: 'Nadie',
+    notificationsToggle: 'Notificaciones e insignia de invitaciones',
+    notificationsToggleHint:
+      'Muestra una insignia en tu foto de perfil y avisos cuando lleguen invitaciones.',
+    autoAddLibrary: 'Añadir automáticamente los Blends aceptados a la biblioteca',
+    autoAddLibraryHint:
+      'Agrega los nuevos Blends a tus playlists en cuanto los aceptes.',
+    shareListening: 'Compartir gustos de escucha en Blends',
+    shareListeningHint:
+      'Usa tus reproducciones recientes y me gusta para el Taste Match y la atribución de canciones.',
+  },
 }

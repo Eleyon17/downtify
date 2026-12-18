@@ -37,6 +37,9 @@ sealed interface LiveEvent {
     /** Many downloads were queued at once: refetch `GET /api/queue`. */
     data object QueueReload : LiveEvent
 
+    /** A Blend/user invite arrived or changed state: refetch `/api/v1/me/invites`. */
+    data object InvitesChanged : LiveEvent
+
     /**
      * The socket was closed with 4401 (the device was unpaired while connected)
      * or the handshake was refused (the server refuses before accepting with an
@@ -116,6 +119,7 @@ class LiveUpdatesClient @Inject constructor(@DefaultClient client: OkHttpClient)
                 "library_changed" -> LiveEvent.LibraryChanged
                 "likes" -> LiveEvent.LikesChanged
                 "queue_reload" -> LiveEvent.QueueReload
+                "invite_received", "invite_updated" -> LiveEvent.InvitesChanged
                 null -> CatalogJson.job(json)?.let(LiveEvent::DownloadProgress)
                 else -> null
             }

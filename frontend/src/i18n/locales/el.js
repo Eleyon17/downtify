@@ -1610,4 +1610,68 @@ export default {
     export: 'Εξαγωγή CSV',
     exported: 'Η λίστα αναπαραγωγής εξήχθη σε CSV',
   },
+  invites: {
+    navTitle: 'Προσκλήσεις & Blend',
+    openSettings: 'Προφίλ & προσκλήσεις Blend',
+    profileTitle: 'Το προφίλ Blend σου',
+    profileHint:
+      'Η φωτογραφία και το όνομά σου εμφανίζονται στην κεφαλίδα και δίπλα στα τραγούδια σου σε ένα Blend.',
+    photoFormatHint: 'PNG, JPEG, WebP ή GIF έως 5 MB.',
+    uploadPhoto: 'Μεταφόρτωση φωτογραφίας',
+    changePhoto: 'Αλλαγή φωτογραφίας',
+    removePhoto: 'Αφαίρεση φωτογραφίας',
+    photoSaved: 'Η φωτογραφία προφίλ ενημερώθηκε',
+    photoRemoved: 'Η φωτογραφία προφίλ αφαιρέθηκε',
+    incomingTitle: 'Εισερχόμενες προσκλήσεις',
+    incomingHint:
+      'Προσκλήσεις Blend από άλλους χρήστες σε αυτόν τον διακομιστή Downtify.',
+    unreadBanner: {
+      one: '1 νέα πρόσκληση',
+      other: '{count} νέες προσκλήσεις',
+    },
+    markAllRead: 'Σήμανση όλων ως αναγνωσμένων',
+    emptyIncomingTitle: 'Δεν υπάρχουν προσκλήσεις τώρα',
+    emptyIncomingBody:
+      'Όταν κάποιος σε αυτόν τον διακομιστή σε προσκαλέσει σε Blend, εμφανίζεται εδώ.',
+    statusPending: 'Σε αναμονή',
+    statusAccepted: 'Εγκρίθηκε',
+    statusDeclined: 'Απορρίφθηκε',
+    fromUser: 'Πρόσκληση από {name} (@{username})',
+    toUser: 'Στάλθηκε σε {name} (@{username})',
+    accept: 'Αποδοχή',
+    decline: 'Απόρριψη',
+    sendTitle: 'Πρόσκληση σε Blend',
+    sendHint:
+      'Ξεκίνα ένα Duo ή ομαδικό Blend με άλλον ακροατή στον διακομιστή.',
+    recipientLabel: 'Ακροατής',
+    selectRecipient: 'Επίλεξε χρήστη…',
+    noPeersAvailable: 'Δεν υπάρχουν άλλοι χρήστες διαθέσιμοι για προσκλήσεις',
+    blendNameLabel: 'Όνομα Blend (προαιρετικό)',
+    blendNamePlaceholder: 'π.χ. Βραδινό Mix',
+    noteLabel: 'Μήνυμα (προαιρετικό)',
+    notePlaceholder: 'Θέλεις να ενώσουμε τις βιβλιοθήκες μας;',
+    sendButton: 'Αποστολή πρόσκλησης',
+    sentToast: 'Η πρόσκληση Blend στάλθηκε',
+    acceptedToast: 'Η πρόσκληση έγινε αποδεκτή',
+    declinedToast: 'Η πρόσκληση απορρίφθηκε',
+    toastReceived: 'Ο/Η {name} σε προσκάλεσε σε ένα Blend',
+    toastAccepted: 'Ο/Η {name} αποδέχτηκε την πρόσκληση Blend σου',
+    prefsTitle: 'Ρυθμίσεις προσκλήσεων & ειδοποιήσεων',
+    prefsHint:
+      'Έλεγξε ποιος μπορεί να σε προσκαλεί και πώς λειτουργεί το Blend για εσένα.',
+    allowInvites: 'Ποιος μπορεί να σου στέλνει προσκλήσεις Blend',
+    allowInvitesHint:
+      'Επίλεξε αν άλλοι λογαριασμοί σε αυτόν τον διακομιστή μπορούν να σε προσκαλούν.',
+    allowEveryone: 'Όλοι',
+    allowNobody: 'Κανείς',
+    notificationsToggle: 'Ειδοποιήσεις & σήμα προσκλήσεων',
+    notificationsToggleHint:
+      'Εμφάνιση σήματος στη φωτογραφία προφίλ σου και ειδοποιήσεων για νέες προσκλήσεις.',
+    autoAddLibrary: 'Αυτόματη προσθήκη εγκεκριμένων Blend στη βιβλιοθήκη',
+    autoAddLibraryHint:
+      'Αυτόματη προσθήκη νέων Blend στις λίστες σου μόλις τα αποδεχτείς.',
+    shareListening: 'Κοινοποίηση μουσικού γούστου στα Blend',
+    shareListeningHint:
+      'Χρήση πρόσφατων ακροάσεων και αγαπημένων για Taste Match και απόδοση τραγουδιών.',
+  },
 }

@@ -135,6 +135,7 @@ Choose **`Eleyon17/downtify`** if you:
 - **Shared server catalog:** All users browse, search, and play the full library on disk without duplicating files, while **Liked songs**, **custom playlists**, **playback queue**, **listening history/stats**, **Discover**, and **Daily Mix** stay private to each user.
 - **Playlist visibility & management:** Toggle playlists between **public** and **private**, **clone** another user's playlist into your own, **hide** unwanted public playlists (new accounts auto-hide public playlists by default), let admins **transfer playlist ownership**, and **rename monitored playlists** (synced to M3U files, Navidrome, and mobile).
 - **Self-registration & Google OAuth:** Users can register accounts directly from the sign-in screen (`/api/auth/signup`) or sign in with **Google OAuth** (configured via environment variables or **Settings → Users**).
+- **Profile photos & Blend invites:** Users can upload a custom profile photo (or automatically adopt their Google OAuth avatar). The profile photo and display name replace the top-left Downtify header/sidebar badge across Web and Android, display unread invite notification counts, and open **Settings → Invites & Blend** to send, accept, decline, or configure Blend invitations.
 
 </details>
 

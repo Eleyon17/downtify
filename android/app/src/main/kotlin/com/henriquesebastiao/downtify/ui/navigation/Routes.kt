@@ -19,6 +19,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object SettingsRoute
 
+@Serializable data object InvitesRoute
+
 @Serializable data object AboutRoute
 
 @Serializable data object LicenseRoute

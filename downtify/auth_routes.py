@@ -589,6 +589,7 @@ async def google_auth(request: Request, response: Response) -> dict[str, Any]:
     name = str(
         payload.get('name') or payload.get('display_name') or ''
     ).strip()
+    picture = str(payload.get('picture') or '').strip()
 
     if credential:
         try:
@@ -615,6 +616,7 @@ async def google_auth(request: Request, response: Response) -> dict[str, Any]:
                 name = str(
                     claims.get('name') or claims.get('given_name') or name
                 )
+                picture = str(claims.get('picture') or picture).strip()
         except Exception as exc:
             logger.warning(
                 'Failed to decode or verify Google credential: {}', exc
@@ -635,6 +637,7 @@ async def google_auth(request: Request, response: Response) -> dict[str, Any]:
             google_id=google_id,
             email=email,
             display_name=name,
+            picture_url=picture,
         )
     except UserError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -793,6 +796,7 @@ async def google_callback(
     name = str(
         userinfo.get('name') or userinfo.get('given_name') or ''
     ).strip()
+    picture = str(userinfo.get('picture') or '').strip()
 
     if not google_id or not email:
         logger.error('Google userinfo missing sub or email: {}', userinfo)
@@ -806,6 +810,7 @@ async def google_callback(
             google_id=google_id,
             email=email,
             display_name=name,
+            picture_url=picture,
         )
     except UserError as exc:
         logger.warning('Failed to authenticate Google user: {}', exc)

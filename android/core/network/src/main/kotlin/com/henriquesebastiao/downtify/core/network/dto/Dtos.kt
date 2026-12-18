@@ -5,9 +5,11 @@ import com.henriquesebastiao.downtify.core.model.LibraryPage
 import com.henriquesebastiao.downtify.core.model.LrcParser
 import com.henriquesebastiao.downtify.core.model.Lyrics
 import com.henriquesebastiao.downtify.core.model.Playlist
+import com.henriquesebastiao.downtify.core.model.InvitePreferences
 import com.henriquesebastiao.downtify.core.model.ServerInfo
 import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.core.model.Transcoding
+import com.henriquesebastiao.downtify.core.model.UserProfile
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -141,7 +143,20 @@ data class UserDto(
     val role: String = "",
     val email: String = "",
     @SerialName("display_name") val displayName: String = "",
-)
+    @SerialName("has_avatar") val hasAvatar: Boolean = false,
+    @SerialName("avatar_version") val avatarVersion: String = "",
+    @SerialName("avatar_url") val avatarUrl: String = "",
+) {
+    fun toProfile(): UserProfile = UserProfile(
+        id = id,
+        username = username,
+        displayName = displayName,
+        email = email,
+        role = role,
+        hasAvatar = hasAvatar,
+        avatarVersion = avatarVersion,
+    )
+}
 
 /** `POST /api/stream/prefetch`: warm the server's stream cache for a video. */
 @Serializable
@@ -152,12 +167,24 @@ data class PrefetchRequestDto(@SerialName("video_id") val videoId: String)
 data class MeResponse(
     val user: UserDto? = null,
     val preferences: UserPreferencesDto = UserPreferencesDto(),
+    @SerialName("unread_invites") val unreadInvites: Int = 0,
 )
 
 @Serializable
 data class UserPreferencesDto(
-    @SerialName("hide_public_playlists_by_default") val hidePublicPlaylistsByDefault: Boolean = false,
-)
+    @SerialName("hide_public_playlists_by_default") val hidePublicPlaylistsByDefault: Boolean? = null,
+    @SerialName("allow_blend_invites") val allowBlendInvites: String? = null,
+    @SerialName("invite_notifications") val inviteNotifications: Boolean? = null,
+    @SerialName("blend_auto_add_library") val blendAutoAddLibrary: Boolean? = null,
+    @SerialName("blend_share_listening_activity") val blendShareListeningActivity: Boolean? = null,
+) {
+    fun toInvitePreferences(): InvitePreferences = InvitePreferences(
+        allowBlendInvites = allowBlendInvites ?: InvitePreferences.ALLOW_EVERYONE,
+        inviteNotifications = inviteNotifications ?: true,
+        blendAutoAddLibrary = blendAutoAddLibrary ?: true,
+        blendShareListeningActivity = blendShareListeningActivity ?: true,
+    )
+}
 
 /** `POST /api/activity/playback`: what this player is doing, for the admins' Activity page. */
 @Serializable

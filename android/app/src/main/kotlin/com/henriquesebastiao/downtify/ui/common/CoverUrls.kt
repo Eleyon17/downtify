@@ -23,6 +23,10 @@ class CoverUrls(private val baseUrl: String?) {
     fun artistPhoto(name: String): String? =
         if (baseUrl == null || name.isBlank()) null else ServerUrls.artistPhoto(baseUrl, name)
 
+    /** `/api/v1/users/{id}/avatar?v=` — signed-in user or invite peer profile photo. */
+    fun userAvatar(userId: Int, hasAvatar: Boolean, version: String = ""): String? =
+        if (baseUrl == null || userId <= 0 || !hasAvatar) null else ServerUrls.userAvatar(baseUrl, userId, version)
+
     /** Resolves a server-relative path like `/cover?file=...` against [baseUrl], leaving full URLs as-is. */
     fun resolve(url: String?): String? = when {
         url.isNullOrBlank() -> null

@@ -1588,4 +1588,68 @@ export default {
     export: 'Експортиране в CSV',
     exported: 'Плейлистът е експортиран в CSV',
   },
+  invites: {
+    navTitle: 'Покани и Blend',
+    openSettings: 'Профил и Blend покани',
+    profileTitle: 'Твоят Blend профил',
+    profileHint:
+      'Снимката и името ти се показват в заглавката и до песните, които вкусът ти добавя в Blend.',
+    photoFormatHint: 'PNG, JPEG, WebP или GIF до 5 MB.',
+    uploadPhoto: 'Качи снимка',
+    changePhoto: 'Смени снимката',
+    removePhoto: 'Премахни снимката',
+    photoSaved: 'Профилната снимка е обновена',
+    photoRemoved: 'Профилната снимка е премахната',
+    incomingTitle: 'Входящи покани',
+    incomingHint:
+      'Blend покани от други потребители на този Downtify сървър.',
+    unreadBanner: {
+      one: '1 нова покана',
+      other: '{count} нови покани',
+    },
+    markAllRead: 'Маркирай всички като прочетени',
+    emptyIncomingTitle: 'Няма покани в момента',
+    emptyIncomingBody:
+      'Когато някой на този сървър те покани в Blend, поканата се появява тук.',
+    statusPending: 'Чакаща',
+    statusAccepted: 'Приета',
+    statusDeclined: 'Отказана',
+    fromUser: 'Покана от {name} (@{username})',
+    toUser: 'Изпратена до {name} (@{username})',
+    accept: 'Приеми',
+    decline: 'Откажи',
+    sendTitle: 'Покани някого в Blend',
+    sendHint:
+      'Започни Duo или групов Blend с друг слушател на този сървър.',
+    recipientLabel: 'Слушател',
+    selectRecipient: 'Избери потребител…',
+    noPeersAvailable: 'Все още няма други потребители, приемащи покани',
+    blendNameLabel: 'Име на Blend (по избор)',
+    blendNamePlaceholder: 'напр. Нощен микс',
+    noteLabel: 'Съобщение (по избор)',
+    notePlaceholder: 'Искаш ли да смесим библиотеките си?',
+    sendButton: 'Изпрати покана',
+    sentToast: 'Blend поканата е изпратена',
+    acceptedToast: 'Поканата е приета',
+    declinedToast: 'Поканата е отказана',
+    toastReceived: '{name} те покани в Blend',
+    toastAccepted: '{name} прие твоята Blend покана',
+    prefsTitle: 'Настройки за покани и известия',
+    prefsHint:
+      'Контролирай кой може да те кани и как работи Blend за твоя профил.',
+    allowInvites: 'Кой може да ти изпраща Blend покани',
+    allowInvitesHint:
+      'Избери дали другите профили на този сървър могат да те канят.',
+    allowEveryone: 'Всички',
+    allowNobody: 'Никой',
+    notificationsToggle: 'Известия и значка за покани',
+    notificationsToggleHint:
+      'Показва значка върху профилната ти снимка и известия при нови покани.',
+    autoAddLibrary: 'Автоматично добавяне на приетите Blend в библиотеката',
+    autoAddLibraryHint:
+      'Добавя новите Blend към плейлистите ти веднага щом приемеш.',
+    shareListening: 'Споделяне на музикалния вкус в Blend',
+    shareListeningHint:
+      'Използва скорошните ти слушания и харесани песни за Taste Match и приписване на песни.',
+  },
 }
