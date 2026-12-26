@@ -59,7 +59,7 @@ jobs:
         run: |
           set -o pipefail
           if ! ./gradlew :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then
-            SUMMARY="$(grep -E '^(e: |> Task .* FAILED|FAILURE:|\* What went wrong:|> |Caused by:|.*error: )' "$RUNNER_TEMP/gradle.log" | head -n 45 | sed 's/%/%25/g; s/\r//g' | paste -sd '|' - | sed 's/|/%0A/g')"
+            SUMMARY="$(grep -E '^(e: |> Task .* FAILED|FAILURE:|\* What went wrong:|  +>|Caused by:|.*error: )' "$RUNNER_TEMP/gradle.log" | tail -n 45 | sed 's/%/%25/g; s/\r//g' | paste -sd '|' - | sed 's/|/%0A/g')"
             echo "::error title=Gradle Release Build Failed::${SUMMARY}"
             exit 1
           fi
