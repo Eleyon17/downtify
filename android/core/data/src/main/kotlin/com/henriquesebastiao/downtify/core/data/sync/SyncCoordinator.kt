@@ -41,7 +41,7 @@ import kotlinx.coroutines.withContext
  * token dropped when the phone was unpaired.
  */
 @Singleton
-class SyncCoordinator private constructor(
+class SyncCoordinator @Inject constructor(
     private val server: ServerRepository,
     private val library: LibraryRepository,
     private val listens: ListenReporter,
@@ -49,29 +49,8 @@ class SyncCoordinator private constructor(
     private val live: LiveUpdatesClient,
     private val serverQueue: ServerQueueRepository,
     @ApplicationScope private val scope: CoroutineScope,
-    private val invites: InvitesRepository?,
+    private val invites: InvitesRepository,
 ) {
-    @Inject
-    constructor(
-        server: ServerRepository,
-        library: LibraryRepository,
-        listens: ListenReporter,
-        settings: SettingsRepository,
-        live: LiveUpdatesClient,
-        serverQueue: ServerQueueRepository,
-        @ApplicationScope scope: CoroutineScope,
-        invites: InvitesRepository,
-    ) : this(server, library, listens, settings, live, serverQueue, scope, invites as InvitesRepository?)
-
-    internal constructor(
-        server: ServerRepository,
-        library: LibraryRepository,
-        listens: ListenReporter,
-        settings: SettingsRepository,
-        live: LiveUpdatesClient,
-        serverQueue: ServerQueueRepository,
-        scope: CoroutineScope,
-    ) : this(server, library, listens, settings, live, serverQueue, scope, null)
     private val syncRequests = SyncRequests()
     private var started = false
     private val mediaServiceActive = MutableStateFlow(false)
@@ -136,14 +115,14 @@ class SyncCoordinator private constructor(
                             attempt = 0
                             server.markConnected()
                             serverQueue.refresh()
-                            invites?.refresh()
+                            invites.refresh()
                         }
 
                         LiveEvent.LibraryChanged -> requestSync()
 
                         LiveEvent.LikesChanged -> library.refreshLikes()
 
-                        LiveEvent.InvitesChanged -> invites?.refreshInvitesAndBlends()
+                        LiveEvent.InvitesChanged -> invites.refreshInvitesAndBlends()
 
                         is LiveEvent.Refused -> server.verifyStillPaired()
 
