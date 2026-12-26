@@ -366,6 +366,7 @@ from .auth import (
     client_ip,
     trusted_proxies_from_env,
 )
+from .blends import BlendError, curate_blend, today_utc_day
 from .cookies import MAX_COOKIES_BYTES, CookiesStore, InvalidCookiesFile
 from .cover_art import embed_cover_art, extract_cover_art
 from .cover_cache import CoverArtCache
@@ -1433,13 +1434,70 @@ def _filter_playlists_for(
                 'manual': False,
                 **liked_info,
             })
+
+    if user_id > 0 and state.auth is not None:
+        try:
+            existing_keys = {
+                str(item.get('name') or '').strip().casefold() for item in kept
+            }
+            for blend in state.auth.blends.list_for_user(
+                user_id, only_auto_library=True
+            ):
+                bname = str(blend.get('playlist_name') or blend.get('name') or '').strip()
+                if not bname or bname.casefold() in existing_keys:
+                    continue
+                existing_keys.add(bname.casefold())
+                kept.append(blend_playlist_entry(blend))
+        except Exception:
+            logger.opt(exception=True).debug(
+                'Could not read Blends for playlist listing'
+            )
+
     kept.sort(
         key=lambda item: (
             not item.get('liked'),
+            not item.get('blend'),
             str(item.get('name') or '').casefold(),
         )
     )
     return kept
+
+
+def blend_playlist_entry(blend: dict[str, Any]) -> dict[str, Any]:
+    """Format a hydrated Blend record as a playlist listing entry."""
+
+    members = list(blend.get('members') or [])
+    owner_names = [
+        str(m.get('display_name') or m.get('username') or '').strip()
+        for m in members[:3]
+    ]
+    owner_label = ' + '.join(n for n in owner_names if n)
+    if len(members) > 3 and owner_label:
+        owner_label = f'{owner_label} +{len(members) - 3}'
+    files = list(blend.get('files') or [])
+    return {
+        'name': str(blend.get('playlist_name') or blend.get('name') or ''),
+        'display_name': str(blend.get('name') or ''),
+        'files': files,
+        'count': len(files),
+        'added': 0,
+        'cover': '',
+        'liked': False,
+        'manual': False,
+        'blend': True,
+        'blend_id': str(blend.get('id') or ''),
+        'taste_match': int(blend.get('taste_match') or 0),
+        'members': members,
+        'attributions': blend.get('attributions') or {},
+        'owner_id': int(blend.get('created_by') or 0),
+        'owner': owner_label,
+        'public': False,
+        'monitored': False,
+        'is_owner': True,
+        'can_edit': False,
+        'can_change_owner': False,
+        'hidden': False,
+    }
 
 
 def _filter_entries_for(
@@ -1537,6 +1595,14 @@ def playlist_entry_for_request(
             if m3u.sanitize_playlist_name(p_name).casefold() == wanted_clean:
                 entry = playlist
                 break
+    if entry is None:
+        uid = request_user_id(request)
+        if uid > 0 and state.auth is not None:
+            found_blend = state.auth.blends.find_by_playlist_name(wanted, uid)
+            if found_blend is not None:
+                return blend_playlist_entry(found_blend)
+    if entry is not None and entry.get('blend'):
+        return entry
     if entry is not None:
         ctx = library_context()
         pl_title = str(entry.get('name') or wanted).strip()
@@ -7562,15 +7628,24 @@ def _rename_monitored_m3u_files(
 async def rename_library_playlist(
     name: str, new_name: str, request: Request
 ) -> dict[str, Any]:
-    """Shared implementation for renaming an owned manual or monitored playlist."""
+    """Shared implementation for renaming an owned manual, monitored, or Blend playlist."""
     clean_old = str(name or '').strip()
     clean_new = str(new_name or '').strip()
-    match = require_playlist_owner(clean_old, request)
-    canonical_old = str(match.get('name') or clean_old).strip()
     if not clean_new:
         raise HTTPException(
             status_code=400, detail='Playlist name cannot be empty'
         )
+    uid = request_user_id(request)
+    if uid > 0 and state.auth is not None:
+        found_blend = await asyncio.to_thread(
+            state.auth.blends.find_by_playlist_name, clean_old, uid
+        )
+        if found_blend is not None:
+            return await rename_blend_playlist(
+                str(found_blend['id']), clean_new, uid
+            )
+    match = require_playlist_owner(clean_old, request)
+    canonical_old = str(match.get('name') or clean_old).strip()
     ctx = library_context()
 
     monitored_watch = None
@@ -8006,6 +8081,26 @@ async def _delete_playlist_by_name(
     request: Request, playlist_name: str
 ) -> dict[str, Any]:
     """Shared core of both playlist delete endpoints."""
+
+    uid = request_user_id(request)
+    if uid > 0 and state.auth is not None:
+        found_blend = await asyncio.to_thread(
+            state.auth.blends.find_by_playlist_name, playlist_name, uid
+        )
+        if found_blend is not None:
+            left = await leave_blend_playlist(str(found_blend['id']), uid)
+            return {
+                'ok': True,
+                'playlist': str(found_blend['name']),
+                'blend_left': True,
+                'blend_deleted': bool(left.get('deleted')),
+                'files': [],
+                'deleted_count': 0,
+                'failed_count': 0,
+                'failed': [],
+                'playlists_affected': [],
+                'playlists_refresh_scheduled': False,
+            }
 
     match = playlist_entry_for_request(playlist_name, request)
     is_admin = request_is_admin(request)
@@ -11037,3 +11132,272 @@ def get_daily_suggested_mix(request: Request) -> dict[str, Any]:
         activity_log=state.activity,
         target_count=25,
     )
+
+
+def refresh_blend_curation_sync(
+    blend_id: str, *, seed_override: str = ''
+) -> Optional[dict[str, Any]]:
+    """Curate tracks and Taste Match card for *blend_id* from member activity."""
+
+    if state.auth is None:
+        return None
+    blend = state.auth.blends.get(blend_id)
+    if blend is None:
+        return None
+    members = state.auth.blends.load_curation_members(blend_id)
+    if len(members) < 2:
+        return blend
+
+    ctx = library_context()
+    try:
+        entries = listing_for_request(ctx)
+    except Exception:
+        entries = []
+
+    content_to_file: dict[str, str] = {}
+    artist_genres: dict[str, str] = {}
+    try:
+        download_dir = _artist_profile_download_dir()
+    except Exception:
+        download_dir = ctx.download_dir
+    for entry in entries:
+        fpath = str(entry.get('file') or '').strip().replace('\\', '/')
+        if not fpath:
+            continue
+        try:
+            ckey = entry_content_key(entry)
+            if ckey:
+                content_to_file.setdefault(ckey, fpath)
+        except Exception:
+            pass
+        art = str(entry.get('artist') or '').strip()
+        art_l = art.lower()
+        genre = str(entry.get('genre') or '').strip()
+        if art and art_l not in artist_genres:
+            if genre and genre.lower() != 'unknown':
+                artist_genres[art_l] = genre
+            else:
+                try:
+                    prof = artist_profile.load_profile(download_dir, art)
+                    pg = str(prof.get('genre') or '').strip()
+                    if pg and pg.lower() != 'unknown':
+                        artist_genres[art_l] = pg
+                except Exception:
+                    pass
+
+    likes_by_user: dict[int, set[str]] = {}
+    playback_by_user: dict[int, list[dict[str, Any]]] = {}
+    discover_by_user: dict[int, list[dict[str, Any]]] = {}
+    owned_by_user: dict[int, set[str]] = {}
+
+    for member in members:
+        uid = int(member['id'])
+        if state.likes is not None:
+            try:
+                likes_by_user[uid] = set(state.likes.paths(uid))
+            except Exception:
+                likes_by_user[uid] = set()
+        if state.track_owners is not None and content_to_file:
+            try:
+                owned_keys = state.track_owners.owned_keys(uid)
+                owned_by_user[uid] = {
+                    content_to_file[k]
+                    for k in owned_keys
+                    if k in content_to_file
+                }
+            except Exception:
+                owned_by_user[uid] = set()
+        if not member.get('share_listening', True):
+            continue
+        if state.activity is not None:
+            try:
+                recent = state.activity.entries(
+                    user_id=uid, kinds=['playback'], limit=150
+                )
+                rows: list[dict[str, Any]] = []
+                for act in recent.get('entries') or []:
+                    detail = act.get('detail') or {}
+                    tr = detail.get('track') or {}
+                    rows.append({
+                        'at': str(act.get('at') or ''),
+                        'skipped': bool(detail.get('skipped')),
+                        'file': str(tr.get('file') or ''),
+                        'artist': str(tr.get('artist') or ''),
+                        'title': str(tr.get('title') or ''),
+                    })
+                playback_by_user[uid] = rows
+            except Exception:
+                playback_by_user[uid] = []
+        if state.discover is not None:
+            try:
+                discover_by_user[uid] = state.discover.listens(uid)
+            except Exception:
+                discover_by_user[uid] = []
+
+    curated = curate_blend(
+        blend_id=blend_id,
+        blend_name=str(blend['name']),
+        members=members,
+        library_entries=entries,
+        likes_by_user=likes_by_user,
+        playback_by_user=playback_by_user,
+        discover_by_user=discover_by_user,
+        owned_by_user=owned_by_user,
+        artist_genres=artist_genres,
+        seed_override=seed_override,
+    )
+    saved = state.auth.blends.save_curation(
+        blend_id,
+        curated,
+        refreshed_day=today_utc_day(),
+    )
+    if state.library_sync is not None:
+        try:
+            state.library_sync.touch_all()
+        except Exception:
+            pass
+    announce_library_changed()
+    return saved
+
+
+async def notify_blend_members(
+    blend: Optional[dict[str, Any]],
+    *,
+    extra_user_ids: Collection[int] = (),
+    deleted_id: str = '',
+) -> None:
+    """Push ``blend_updated`` to all participants of a Blend."""
+
+    if state.connections is None:
+        return
+    uids = {int(u) for u in extra_user_ids if int(u) > 0}
+    if blend is not None:
+        for m in blend.get('members') or []:
+            mid = int(m.get('id') or 0)
+            if mid > 0:
+                uids.add(mid)
+        payload: dict[str, Any] = {
+            'type': 'blend_updated',
+            'blend_id': str(blend.get('id') or ''),
+            'blend': {
+                k: v for k, v in blend.items() if k != 'tracks'
+            },
+        }
+    else:
+        payload = {
+            'type': 'blend_updated',
+            'blend_id': deleted_id,
+            'deleted_id': deleted_id,
+        }
+    for uid in uids:
+        await state.connections.send_user(uid, payload)
+
+
+async def rename_blend_playlist(
+    blend_id: str, new_name: str, user_id: int
+) -> dict[str, Any]:
+    """Rename a Blend for every participant and notify connected clients."""
+
+    if state.auth is None:
+        raise HTTPException(status_code=500, detail='Auth store not ready')
+    ctx = library_context()
+    taken = await asyncio.to_thread(existing_playlist_names, ctx.download_dir)
+    try:
+        updated = await asyncio.to_thread(
+            state.auth.blends.rename,
+            blend_id,
+            user_id,
+            new_name,
+            taken_playlist_names=taken,
+        )
+    except BlendError as exc:
+        raise HTTPException(
+            status_code=exc.status_code, detail=str(exc)
+        ) from exc
+
+    if state.library_sync is not None:
+        await asyncio.to_thread(state.library_sync.touch_all)
+    announce_library_changed()
+    previous_name = str(updated.get('previous_name') or updated['name'])
+    actual_new = str(updated['name'])
+    await notify_blend_members(updated)
+    if state.connections is not None and previous_name != actual_new:
+        for m in updated.get('members') or []:
+            mid = int(m.get('id') or 0)
+            if mid > 0:
+                await state.connections.send_user(
+                    mid,
+                    {
+                        'type': 'playlist_renamed',
+                        'old_name': previous_name,
+                        'new_name': actual_new,
+                    },
+                )
+    return {
+        'name': actual_new,
+        'previous': previous_name,
+        'manual': False,
+        'blend': True,
+        'blend_id': blend_id,
+        'blend_detail': updated,
+    }
+
+
+async def leave_blend_playlist(
+    blend_id: str, user_id: int
+) -> dict[str, Any]:
+    """Remove *user_id* from *blend_id*, re-curating for remaining members."""
+
+    if state.auth is None:
+        raise HTTPException(status_code=500, detail='Auth store not ready')
+    try:
+        result = await asyncio.to_thread(
+            state.auth.blends.leave, blend_id, user_id
+        )
+    except BlendError as exc:
+        raise HTTPException(
+            status_code=exc.status_code, detail=str(exc)
+        ) from exc
+
+    remaining = [int(u) for u in (result.get('remaining_member_ids') or [])]
+    if not result.get('deleted') and len(remaining) >= 2:
+        updated = await asyncio.to_thread(
+            refresh_blend_curation_sync, blend_id
+        )
+        await notify_blend_members(updated, extra_user_ids=[user_id])
+    else:
+        if state.library_sync is not None:
+            await asyncio.to_thread(state.library_sync.touch_all)
+        announce_library_changed()
+        await notify_blend_members(
+            None,
+            extra_user_ids=[user_id, *remaining],
+            deleted_id=blend_id,
+        )
+    return result
+
+
+async def blend_daily_refresh_loop() -> None:
+    """Background loop that refreshes active Blends once every UTC day."""
+
+    await asyncio.sleep(15.0)
+    while True:
+        try:
+            if state.auth is not None:
+                today = today_utc_day()
+                stale_ids = await asyncio.to_thread(
+                    state.auth.blends.stale_blend_ids, today
+                )
+                for bid in stale_ids:
+                    updated = await asyncio.to_thread(
+                        refresh_blend_curation_sync, bid
+                    )
+                    if updated is not None:
+                        await notify_blend_members(updated)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.opt(exception=True).warning(
+                'Daily Blend refresh sweep failed'
+            )
+        await asyncio.sleep(3600.0)

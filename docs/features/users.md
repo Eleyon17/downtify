@@ -63,7 +63,8 @@ Deleting a track takes it out of your library. When nobody else has it, the file
 Your profile photo and display name appear in the top-left header/sidebar where the Downtify badge normally sits (both in the web app and in Downtify for Android), along with an unread notification badge when new invites arrive. Clicking or tapping your profile photo opens **Settings → Invites & Blend**, where you can:
 
 - Upload, change or remove your profile photo.
-- Review incoming Blend invitations (accept or decline) and send Blend invites to other users on the server.
+- Review incoming Blend invitations (accept or decline) and send Blend invites to other users on the server (including adding up to 10 participants to an active Group Blend).
+- Browse **Your Blends** — automated Duo & Group smart playlists that refresh daily across **Overlap**, **Bridge**, and **Discovery** tracks, show participant profile avatars beside each song, and include a shareable **Taste Match** story card with the group's uniting song. Any participant can rename a Blend or leave it at any time without deleting audio files.
 - Configure who can send you Blend invites (`everyone` or `nobody`), toggle unread invite badges and alerts, auto-add accepted Blends to your library, and control listening-taste sharing for Blend attribution.
 
 The rest of **General** — theme, language, showing lyrics in the player, albums in search results — is **yours**: it follows your account to every browser you sign in to, and changes nothing for anyone else.

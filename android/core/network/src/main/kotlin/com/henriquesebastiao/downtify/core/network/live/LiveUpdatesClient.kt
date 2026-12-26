@@ -119,7 +119,7 @@ class LiveUpdatesClient @Inject constructor(@DefaultClient client: OkHttpClient)
                 "library_changed" -> LiveEvent.LibraryChanged
                 "likes" -> LiveEvent.LikesChanged
                 "queue_reload" -> LiveEvent.QueueReload
-                "invite_received", "invite_updated" -> LiveEvent.InvitesChanged
+                "invite_received", "invite_updated", "blend_updated" -> LiveEvent.InvitesChanged
                 null -> CatalogJson.job(json)?.let(LiveEvent::DownloadProgress)
                 else -> null
             }

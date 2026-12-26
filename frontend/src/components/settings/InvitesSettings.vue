@@ -51,6 +51,105 @@
       </div>
     </SettingGroup>
 
+    <!-- Active Duo & Group Blends -->
+    <SettingGroup
+      :title="t('blend.activeGroupTitle')"
+      :description="t('blend.activeGroupHint')"
+    >
+      <div
+        v-if="!blends.blends.value.length"
+        class="flex flex-col items-center gap-1.5 px-5 py-8 text-center"
+      >
+        <AppIcon name="users" :size="24" class="text-faint" />
+        <p class="text-sm font-semibold text-fg">
+          {{ t('blend.emptyActiveTitle') }}
+        </p>
+        <p class="max-w-md text-xs text-muted">
+          {{ t('blend.emptyActiveBody') }}
+        </p>
+      </div>
+
+      <ul v-else class="flex flex-col divide-y divide-line-2">
+        <li
+          v-for="b in blends.blends.value"
+          :key="b.id"
+          class="flex flex-wrap items-center gap-3.5 px-5 py-4"
+        >
+          <div class="flex shrink-0 items-center -space-x-2">
+            <UserAvatar
+              v-for="m in (b.members || []).slice(0, 4)"
+              :key="m.id"
+              :user="m"
+              :size="38"
+              class="ring-2 ring-surface"
+            />
+          </div>
+          <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <RouterLink
+                :to="{
+                  name: 'Playlist',
+                  query: { name: b.playlist_name || b.name },
+                }"
+                class="truncate text-sm font-semibold text-fg hover:text-accent hover:underline"
+              >
+                {{ b.name }}
+              </RouterLink>
+              <UiBadge tone="accent">
+                {{ t('blend.tasteMatchPct', { score: b.taste_match || 0 }) }}
+              </UiBadge>
+            </div>
+            <span class="truncate text-xs text-muted">
+              {{ blendMemberNames(b.members, 4) }} ·
+              {{ t('common.tracks', { count: b.track_count || 0 }) }} ·
+              {{ t('blend.updatesDaily') }}
+            </span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <UiButton
+              size="sm"
+              variant="secondary"
+              icon="sparkle"
+              @click="blends.openStory(b)"
+            >
+              {{ t('blend.viewStory') }}
+            </UiButton>
+            <UiButton
+              size="sm"
+              variant="ghost"
+              icon="playlist"
+              @click="
+                router.push({
+                  name: 'Playlist',
+                  query: { name: b.playlist_name || b.name },
+                })
+              "
+            >
+              {{ t('blend.openPlaylist') }}
+            </UiButton>
+            <UiButton
+              v-if="b.can_invite_more"
+              size="sm"
+              variant="ghost"
+              icon="users"
+              @click="blends.openInviteMember(b)"
+            >
+              {{ t('blend.inviteMore') }}
+            </UiButton>
+            <UiButton
+              size="sm"
+              variant="ghost"
+              icon="log-out"
+              :loading="leavingBlendId === b.id"
+              @click="handleLeaveBlend(b)"
+            >
+              {{ t('blend.leave') }}
+            </UiButton>
+          </div>
+        </li>
+      </ul>
+    </SettingGroup>
+
     <!-- Incoming Blend invites -->
     <SettingGroup
       :title="t('invites.incomingTitle')"
@@ -196,7 +295,16 @@
         >
           {{ sendError }}
         </p>
-        <div class="flex justify-end sm:col-span-2">
+        <div class="flex flex-wrap justify-end gap-2 sm:col-span-2">
+          <UiButton
+            type="button"
+            variant="secondary"
+            icon="link"
+            :loading="creatingLink"
+            @click="handleCopyInviteLink"
+          >
+            {{ t('blend.copyInviteLink') }}
+          </UiButton>
           <UiButton
             type="submit"
             variant="primary"
@@ -207,6 +315,29 @@
             {{ t('invites.sendButton') }}
           </UiButton>
         </div>
+      </form>
+
+      <!-- Join via shareable Blend link or token -->
+      <form
+        class="flex flex-wrap items-end gap-2.5 border-t border-line-2 px-5 py-4"
+        @submit.prevent="handleJoinLink"
+      >
+        <UiInput
+          v-model.trim="joinLinkInput"
+          class="min-w-56 flex-1"
+          :label="t('blend.joinLinkLabel')"
+          :placeholder="t('blend.joinLinkPlaceholder')"
+          icon="link"
+        />
+        <UiButton
+          type="submit"
+          variant="secondary"
+          icon="check"
+          :loading="joiningLink"
+          :disabled="!joinLinkInput"
+        >
+          {{ t('blend.joinLinkButton') }}
+        </UiButton>
       </form>
 
       <ul
@@ -319,6 +450,7 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import AppIcon from '../ui/AppIcon.vue'
 import UiBadge from '../ui/UiBadge.vue'
 import UiButton from '../ui/UiButton.vue'
@@ -331,16 +463,20 @@ import SettingGroup from './SettingGroup.vue'
 import SettingRow from './SettingRow.vue'
 import API from '/src/model/api'
 import { useI18n } from '/src/i18n'
+import { blendMemberNames } from '/src/lib/blends'
 import { timeAgo } from '/src/lib/format'
 import { userDisplayLabel } from '/src/lib/invites'
 import { useAccount } from '/src/model/account'
 import { useAuth } from '/src/model/auth'
+import { useBlends } from '/src/model/blends'
 import { useInvites } from '/src/model/invites'
 import { useUi } from '/src/model/ui'
 
 const { t, locale } = useI18n()
+const router = useRouter()
 const auth = useAuth()
 const account = useAccount()
+const blends = useBlends()
 const invites = useInvites()
 const ui = useUi()
 
@@ -355,6 +491,10 @@ const inviteMessage = ref('')
 const sending = ref(false)
 const sendError = ref('')
 const busyInviteId = ref(0)
+const leavingBlendId = ref('')
+const creatingLink = ref(false)
+const joinLinkInput = ref('')
+const joiningLink = ref(false)
 
 const peerOptions = computed(() => {
   const available = invites.peers.value.filter((p) => p.accepts_invites)
@@ -373,7 +513,7 @@ const peerOptions = computed(() => {
 })
 
 onMounted(async () => {
-  await invites.load()
+  await Promise.all([invites.load(), blends.load()])
   if (!auth.authDisabled.value) {
     await invites.loadPeers()
   }
@@ -439,17 +579,87 @@ async function handleSend() {
 async function handleRespond(inviteId, action) {
   busyInviteId.value = inviteId
   try {
-    await invites.respond(inviteId, action)
-    ui.toast(
-      action === 'accept'
-        ? t('invites.acceptedToast')
-        : t('invites.declinedToast'),
-      { kind: 'success' }
-    )
+    const res = await invites.respond(inviteId, action)
+    if (action === 'accept' && res?.blend) {
+      ui.toast(t('blend.createdToast', { name: res.blend.name }), {
+        kind: 'success',
+        action: {
+          label: t('blend.openPlaylist'),
+          run: () =>
+            router.push({
+              name: 'Playlist',
+              query: { name: res.blend.playlist_name || res.blend.name },
+            }),
+        },
+      })
+      blends.openStory(res.blend)
+    } else {
+      ui.toast(
+        action === 'accept'
+          ? t('invites.acceptedToast')
+          : t('invites.declinedToast'),
+        { kind: 'success' }
+      )
+    }
   } catch (err) {
     ui.toast(errorMessage(err), { kind: 'error' })
   } finally {
     busyInviteId.value = 0
+  }
+}
+
+async function handleLeaveBlend(blend) {
+  const ok = await ui.confirm({
+    title: t('blend.leaveConfirmTitle', { name: blend.name }),
+    body: t('blend.leaveConfirmBody'),
+    confirmLabel: t('blend.leave'),
+    danger: true,
+  })
+  if (!ok) return
+  leavingBlendId.value = blend.id
+  try {
+    await blends.leave(blend.id)
+    ui.toast(t('blend.leftToast', { name: blend.name }), { kind: 'success' })
+  } catch (err) {
+    ui.toast(errorMessage(err), { kind: 'error' })
+  } finally {
+    leavingBlendId.value = ''
+  }
+}
+
+async function handleCopyInviteLink() {
+  creatingLink.value = true
+  sendError.value = ''
+  try {
+    const link = await blends.createInviteLink({ title: blendTitle.value })
+    if (link?.url) {
+      await navigator.clipboard.writeText(link.url)
+      ui.toast(t('blend.inviteLinkCopiedToast'), { kind: 'success' })
+    }
+  } catch (err) {
+    sendError.value = errorMessage(err)
+  } finally {
+    creatingLink.value = false
+  }
+}
+
+async function handleJoinLink() {
+  if (!joinLinkInput.value) return
+  joiningLink.value = true
+  sendError.value = ''
+  try {
+    const joined = await blends.joinByLink(joinLinkInput.value)
+    joinLinkInput.value = ''
+    if (joined) {
+      ui.toast(t('blend.createdToast', { name: joined.name }), {
+        kind: 'success',
+      })
+      blends.openStory(joined)
+    }
+  } catch (err) {
+    ui.toast(errorMessage(err), { kind: 'error' })
+  } finally {
+    joiningLink.value = false
   }
 }
 

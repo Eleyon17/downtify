@@ -67,6 +67,7 @@ from urllib.parse import parse_qsl, urlencode
 from loguru import logger
 from starlette.requests import cookie_parser
 
+from .blends import BlendStore
 from .invites import InviteStore
 from .sqlite_utils import connect_sqlite
 from .users import ROLE_ADMIN, UserStore, public_user
@@ -433,6 +434,7 @@ class AuthStore:
         self._init_db()
         self.users = UserStore(db_path)
         self.invites = InviteStore(db_path)
+        self.blends = BlendStore(db_path)
         if self.users.ensure_default_admin(existing_install=existing_install):
             # Sessions from before accounts belong to nobody.
             self.end_all_sessions()
@@ -881,6 +883,7 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], str]] = [
         (_m('GET', 'PUT'), r'^/api/me/preferences$', CLIENT),
         (_m('POST', 'DELETE'), r'^/api/me/avatar$', CLIENT),
         (_ALL, r'^/api/me/invites(/|$)', CLIENT),
+        (_ALL, r'^/api/blends(/|$)', CLIENT),
         (_m('GET', 'DELETE'), r'^/api/me/stats$', CLIENT),
         (_READ, r'^/api/me/suggested-mix$', CLIENT),
         (_ALL, r'^/api/me(/|$)', USER),

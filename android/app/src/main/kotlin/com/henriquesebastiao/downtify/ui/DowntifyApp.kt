@@ -391,7 +391,10 @@ private fun AppNavHost(
             )
         }
         composable<InvitesDestination> {
-            InvitesRoute(onBack = navController::popBackStack)
+            InvitesRoute(
+                onBack = navController::popBackStack,
+                onOpenPlaylist = { name -> navController.navigate(PlaylistRoute(name)) },
+            )
         }
         composable<AboutDestination> {
             AboutRoute(

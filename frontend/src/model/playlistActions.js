@@ -14,6 +14,8 @@ import { usePlayer } from '/src/model/player'
 import { useHistory } from '/src/model/history'
 import { useI18n } from '/src/i18n'
 import { itemTrackCount } from '/src/lib/library'
+import { MAX_BLEND_MEMBERS } from '/src/lib/blends'
+import { useBlends } from '/src/model/blends'
 import { useShares } from '/src/model/shares'
 import { useAuth } from '/src/model/auth'
 
@@ -28,6 +30,7 @@ const changeOwnerPlaylist = ref(null)
 
 export function usePlaylistActions() {
   const auth = useAuth()
+  const blends = useBlends()
   const library = useLibrary()
   const likes = useLikes()
   const tracks = useTrackActions()
@@ -349,6 +352,27 @@ export function usePlaylistActions() {
 
   async function remove(playlist) {
     if (playlist.liked) return removeLikes()
+    if (playlist.blend && playlist.blendId) {
+      const ok = await ui.confirm({
+        title: t('blend.leaveConfirmTitle', { name: playlist.title || playlist.name }),
+        body: t('blend.leaveConfirmBody'),
+        confirmLabel: t('blend.leave'),
+        danger: true,
+      })
+      if (!ok) return false
+      try {
+        await blends.leave(playlist.blendId)
+        ui.toast(t('blend.leftToast', { name: playlist.title || playlist.name }), {
+          kind: 'success',
+        })
+        return true
+      } catch (err) {
+        ui.toast(err?.response?.data?.detail || t('toast.actionFailed'), {
+          kind: 'error',
+        })
+        return false
+      }
+    }
     const ok = await ui.confirm({
       title: t('confirm.deletePlaylistTitle', { name: playlist.name }),
       body: playlist.manual
@@ -381,6 +405,7 @@ export function usePlaylistActions() {
     const empty = !itemTrackCount(playlist)
     const isOwner = Boolean(playlist.isOwner)
     const canEdit = Boolean(playlist.canEdit)
+    const isBlend = Boolean(playlist.blend)
     return [
       {
         label: t('actions.play'),
@@ -406,29 +431,53 @@ export function usePlaylistActions() {
       },
       { divider: true },
       {
+        label: t('blend.viewStory'),
+        icon: 'sparkle',
+        hidden: !isBlend || !playlist.blendId,
+        action: () => blends.openStory(playlist),
+      },
+      {
+        label: t('blend.inviteMore'),
+        icon: 'users',
+        hidden:
+          !isBlend ||
+          !playlist.blendId ||
+          (playlist.members?.length || 0) >= MAX_BLEND_MEMBERS,
+        action: () => blends.openInviteMember(playlist),
+      },
+      {
+        label: t('blend.refreshMix'),
+        icon: 'refresh',
+        hidden: !isBlend || !playlist.blendId,
+        action: async () => {
+          await blends.refreshMix(playlist.blendId)
+          ui.toast(t('blend.refreshedToast'), { kind: 'success' })
+        },
+      },
+      {
         label: t('playlists.downloadMissing', {
           count: batch?.missing_count || 0,
         }),
         icon: 'download',
-        hidden: !isOwner || !batch?.missing_count,
+        hidden: isBlend || !isOwner || !batch?.missing_count,
         action: () => downloadMissing(playlist),
       },
       {
         label: t('playlists.watch'),
         icon: 'radar',
-        hidden: !isOwner || !batch?.playlist_url || hide.includes('watch'),
+        hidden: isBlend || !isOwner || !batch?.playlist_url || hide.includes('watch'),
         action: () => watch(playlist),
       },
       {
         label: t('playlists.openSource'),
         icon: 'arrow-up-right',
-        hidden: !batch?.playlist_url,
+        hidden: isBlend || !batch?.playlist_url,
         action: () => window.open(batch.playlist_url, '_blank', 'noopener'),
       },
       {
         label: t('playlists.addSongs'),
         icon: 'plus',
-        hidden: !canEdit,
+        hidden: isBlend || !canEdit,
         action: () => openAddSongs(playlist),
       },
       {
@@ -436,7 +485,7 @@ export function usePlaylistActions() {
           ? t('playlists.makePrivate')
           : t('playlists.makePublic'),
         icon: playlist.public ? 'lock' : 'globe',
-        hidden: !isOwner || playlist.liked || playlist.monitored,
+        hidden: isBlend || !isOwner || playlist.liked || playlist.monitored,
         action: () => toggleVisibility(playlist),
       },
       {
@@ -454,7 +503,7 @@ export function usePlaylistActions() {
       {
         label: playlist.hidden ? t('playlists.unhide') : t('playlists.hide'),
         icon: 'eye',
-        hidden: isOwner || playlist.liked,
+        hidden: isBlend || isOwner || playlist.liked,
         action: () => toggleHidden(playlist),
       },
       {
@@ -471,7 +520,7 @@ export function usePlaylistActions() {
       {
         label: t('playlists.changeOwner'),
         icon: 'user',
-        hidden: !auth.isAdmin.value || playlist.liked,
+        hidden: isBlend || !auth.isAdmin.value || playlist.liked,
         action: () => openChangeOwner(playlist),
       },
       {
@@ -479,8 +528,12 @@ export function usePlaylistActions() {
         hidden: !isOwner && !auth.isAdmin.value && !playlist.liked,
       },
       {
-        label: playlist.liked ? t('likes.removeAll') : t('playlists.delete'),
-        icon: 'trash',
+        label: playlist.liked
+          ? t('likes.removeAll')
+          : isBlend
+            ? t('blend.leave')
+            : t('playlists.delete'),
+        icon: isBlend ? 'log-out' : 'trash',
         danger: true,
         hidden: !isOwner && !auth.isAdmin.value && !playlist.liked,
         action: () => remove(playlist),

@@ -43,6 +43,10 @@ data class Playlist(
     val canEdit: Boolean = false,
     val canChangeOwner: Boolean = false,
     val hidden: Boolean = false,
+    val blend: Boolean = false,
+    val blendId: String = "",
+    val tasteMatch: Int = 0,
+    val members: List<InviteUserSummary> = emptyList(),
 ) {
     val title: String get() = displayName.ifBlank { name }
 }

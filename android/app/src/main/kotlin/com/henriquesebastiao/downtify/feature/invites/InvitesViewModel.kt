@@ -6,7 +6,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.invites.InvitesRepository
+import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
 import com.henriquesebastiao.downtify.core.model.BlendInvite
+import com.henriquesebastiao.downtify.core.model.BlendPlaylist
 import com.henriquesebastiao.downtify.core.model.InvitePreferences
 import com.henriquesebastiao.downtify.core.model.InviteUserSummary
 import com.henriquesebastiao.downtify.core.model.UserProfile
@@ -22,6 +24,7 @@ import kotlinx.coroutines.launch
 data class InvitesUiState(
     val profile: UserProfile? = null,
     val preferences: InvitePreferences = InvitePreferences(),
+    val blends: List<BlendPlaylist> = emptyList(),
     val incoming: List<BlendInvite> = emptyList(),
     val outgoing: List<BlendInvite> = emptyList(),
     val peers: List<InviteUserSummary> = emptyList(),
@@ -30,12 +33,17 @@ data class InvitesUiState(
     val uploadingPhoto: Boolean = false,
     val sendingInvite: Boolean = false,
     val busyInviteId: Int = 0,
+    val storyBlend: BlendPlaylist? = null,
+    val invitingToBlend: BlendPlaylist? = null,
     val errorMessage: String? = null,
 )
 
+/** An account's profile photo, Blend invitations, and active Duo/Group Blends. */
+@Suppress("TooManyFunctions")
 @HiltViewModel
 class InvitesViewModel @Inject constructor(
     private val invites: InvitesRepository,
+    private val library: LibraryRepository,
 ) : ViewModel() {
 
     var blendTitle by mutableStateOf("")
@@ -44,21 +52,36 @@ class InvitesViewModel @Inject constructor(
     var inviteMessage by mutableStateOf("")
         private set
 
+    var joinLinkText by mutableStateOf("")
+        private set
+
     private val selectedPeerId = MutableStateFlow<Int?>(null)
     private val uploadingPhoto = MutableStateFlow(false)
     private val sendingInvite = MutableStateFlow(false)
     private val busyInviteId = MutableStateFlow(0)
+    private val storyBlendId = MutableStateFlow<String?>(null)
+    private val invitingToBlend = MutableStateFlow<BlendPlaylist?>(null)
     private val errorMessage = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<InvitesUiState> = combine(
         combine(invites.profile, invites.preferences, invites.unreadCount, ::Triple),
         combine(invites.incoming, invites.outgoing, invites.peers, ::Triple),
+        combine(invites.blends, invites.blendDetails, storyBlendId, ::Triple),
         combine(selectedPeerId, uploadingPhoto, sendingInvite, ::Triple),
-        combine(busyInviteId, errorMessage, ::Pair),
-    ) { (profile, prefs, unread), (incoming, outgoing, peers), (peerId, uploading, sending), (busyId, error) ->
+        combine(busyInviteId, invitingToBlend, errorMessage, ::Triple),
+    ) { profileGroup, inviteGroup, blendGroup, formGroup, statusGroup ->
+        val (profile, prefs, unread) = profileGroup
+        val (incoming, outgoing, peers) = inviteGroup
+        val (blends, details, storyId) = blendGroup
+        val (peerId, uploading, sending) = formGroup
+        val (busyId, inviteBlend, error) = statusGroup
+        val resolvedStory = storyId?.let { id ->
+            details[id] ?: blends.firstOrNull { it.id == id }
+        }
         InvitesUiState(
             profile = profile,
             preferences = prefs,
+            blends = blends,
             incoming = incoming,
             outgoing = outgoing,
             peers = peers,
@@ -67,6 +90,8 @@ class InvitesViewModel @Inject constructor(
             uploadingPhoto = uploading,
             sendingInvite = sending,
             busyInviteId = busyId,
+            storyBlend = resolvedStory,
+            invitingToBlend = inviteBlend,
             errorMessage = error,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), InvitesUiState())
@@ -93,12 +118,12 @@ class InvitesViewModel @Inject constructor(
         inviteMessage = value
     }
 
-    fun selectPeer(peerId: Int?) {
-        selectedPeerId.value = peerId
-        errorMessage.value = null
+    fun onJoinLinkChange(value: String) {
+        joinLinkText = value
     }
 
-    fun clearError() {
+    fun selectPeer(peerId: Int?) {
+        selectedPeerId.value = peerId
         errorMessage.value = null
     }
 
@@ -159,9 +184,92 @@ class InvitesViewModel @Inject constructor(
         busyInviteId.value = inviteId
         viewModelScope.launch {
             try {
-                invites.respond(inviteId, accept)
+                val created = invites.respond(inviteId, accept)
+                if (accept) {
+                    library.sync(refresh = false)
+                    if (created != null) {
+                        storyBlendId.value = created.id
+                        invites.loadBlendDetail(created.id)
+                    }
+                }
             } finally {
                 busyInviteId.value = 0
+            }
+        }
+    }
+
+    fun setStoryBlend(blend: BlendPlaylist?) {
+        storyBlendId.value = blend?.id
+        if (blend != null) {
+            viewModelScope.launch { invites.loadBlendDetail(blend.id) }
+        }
+    }
+
+    fun setInviteToBlend(blend: BlendPlaylist?) {
+        errorMessage.value = null
+        invitingToBlend.value = blend
+        if (blend != null) {
+            viewModelScope.launch { invites.loadPeers() }
+        }
+    }
+
+    fun sendInviteToBlend(peerId: Int, message: String) {
+        val target = invitingToBlend.value ?: return
+        if (sendingInvite.value) return
+        sendingInvite.value = true
+        errorMessage.value = null
+        viewModelScope.launch {
+            try {
+                invites.sendInvite(
+                    recipientId = peerId,
+                    title = target.name,
+                    message = message,
+                    blendId = target.id,
+                ).onSuccess {
+                    invitingToBlend.value = null
+                }.onFailure { err ->
+                    errorMessage.value = err.message
+                }
+            } finally {
+                sendingInvite.value = false
+            }
+        }
+    }
+
+    fun leaveBlend(blendId: String) {
+        viewModelScope.launch {
+            if (invites.leaveBlend(blendId)) {
+                if (storyBlendId.value == blendId) storyBlendId.value = null
+                library.sync(refresh = false)
+            }
+        }
+    }
+
+    fun createShareableLink(blendId: String? = null, onLinkReady: (String) -> Unit) {
+        errorMessage.value = null
+        viewModelScope.launch {
+            invites.createInviteLink(blendId = blendId, title = blendTitle)
+                .onSuccess(onLinkReady)
+                .onFailure { err -> errorMessage.value = err.message }
+        }
+    }
+
+    fun joinByLink() {
+        val raw = joinLinkText.trim()
+        if (raw.isBlank() || sendingInvite.value) return
+        sendingInvite.value = true
+        errorMessage.value = null
+        viewModelScope.launch {
+            try {
+                invites.joinByInviteLink(raw)
+                    .onSuccess { joined ->
+                        joinLinkText = ""
+                        library.sync(refresh = false)
+                        storyBlendId.value = joined.id
+                    }
+                    .onFailure { err -> errorMessage.value = err.message }
+            } finally {
+                sendingInvite.value = false
             }
         }
     }

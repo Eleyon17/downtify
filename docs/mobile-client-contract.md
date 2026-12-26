@@ -121,7 +121,8 @@ Other reads, all by track id:
 | `GET /api/v1/tracks/{id}` | One track row |
 | `GET /api/v1/tracks/{id}/lyrics` | `{ "synced": "<LRC>", "plain": "…" }` (either may be empty) |
 | `GET /api/v1/tracks/{id}/cover?size=150\|300\|600` | JPEG thumbnail; omit `size` for the full picture. `ETag` + `Cache-Control: private, max-age=604800` |
-| `GET /api/v1/playlists` | `[{ "name", "liked", "count", "cover", "track_ids": [...] }]` (`cover` is a path for `GET /playlist-cover?file=`, or `""`) |
+| `GET /api/v1/playlists` | `[{ "name", "liked", "blend", "blend_id", "taste_match", "members", "count", "cover", "track_ids": [...] }]` (`cover` is a path for `GET /playlist-cover?file=`, or `""`) |
+| `GET /api/v1/blends` · `GET /api/v1/blends/{id}` | Active Duo/Group Blends (2–10 participants), `track_attributions` keyed by `track_id`, and Taste Match story card (`POST …/refresh`, `PATCH …`, `POST …/leave`) |
 | `GET /api/v1/likes` | `{ "track_ids": [...] }`, newest first |
 | `PUT /api/v1/likes` | Body `{ "track_id", "liked" }` — idempotent |
 
@@ -172,7 +173,7 @@ Messages the app can rely on:
 | `{ "type": "library_changed" }` | Tracks were added, removed or moved (debounced ~2 s) — sync |
 | `{ "type": "likes", "count": 3 }` | Likes changed somewhere — refetch `GET /api/v1/likes` |
 | `{ "type": "queue_reload" }` | Many downloads were queued at once — refetch `GET /api/queue` |
-| `{ "type": "invite_received", "invite": {…} }` / `{ "type": "invite_updated", … }` | A Blend invite arrived or changed state — refetch `GET /api/v1/me/invites` |
+| `{ "type": "invite_received", "invite": {…} }` / `{ "type": "invite_updated", … }` / `{ "type": "blend_updated", … }` | A Blend invite or active Blend playlist changed state — refetch `GET /api/v1/me/invites` and `GET /api/v1/blends` |
 | `{ "song": {…}, "progress": 42.5, "status": "downloading"\|"done"\|"error", "message", "filename", "provider" }` | A server download's progress (no `type`) — one’s own jobs only (every job on an admin’s device) |
 | `{ "type": "podcasts" }` / `{ "type": "podcast_progress", … }` | Podcast episodes downloaded / progress |
 | `{ "type": "device_paired", … }` | A device was paired (for the web page; ignore) |

@@ -10,6 +10,7 @@ import com.henriquesebastiao.downtify.core.data.session.ConnectionState
 import com.henriquesebastiao.downtify.core.data.session.ServerRepository
 import com.henriquesebastiao.downtify.core.data.sync.SyncCoordinator
 import com.henriquesebastiao.downtify.core.model.Album
+import com.henriquesebastiao.downtify.core.model.BlendPlaylist
 import com.henriquesebastiao.downtify.core.model.PlaybackContext
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import com.henriquesebastiao.downtify.core.model.Playlist
@@ -61,6 +62,8 @@ data class HomeUiState(
     val playingTrackId: String? = null,
     val isPlaying: Boolean = false,
     val playlists: List<Playlist> = emptyList(),
+    val blends: List<BlendPlaylist> = emptyList(),
+    val storyBlend: BlendPlaylist? = null,
     val profile: UserProfile? = null,
     val inviteBadgeCount: Int = 0,
 )
@@ -77,6 +80,7 @@ class HomeViewModel @Inject constructor(
 
     private val remoteMix = MutableStateFlow<SuggestedMixDto?>(null)
     private val remoteRecentPlays = MutableStateFlow<List<ListeningStatsRecentPlayDto>>(emptyList())
+    private val storyBlendId = MutableStateFlow<String?>(null)
 
     init {
         viewModelScope.launch {
@@ -101,10 +105,25 @@ class HomeViewModel @Inject constructor(
     val uiState: StateFlow<HomeUiState> = combine(
         combine(library.library, library.likedIds, library.playlists, ::Triple),
         combine(recents.recents(RECENT_CONTEXT_LIMIT), remoteMix, remoteRecentPlays, ::Triple),
-        combine(library.syncStatus, invites.profile, invites.badgeCount, ::Triple),
+        combine(
+            library.syncStatus,
+            combine(invites.profile, invites.badgeCount, ::Pair),
+            combine(invites.blends, invites.blendDetails, storyBlendId, ::Triple),
+            ::Triple,
+        ),
         combine(server.connection, server.session, server.serverInfo, ::Triple),
         combine(player.nowPlaying, player.recentTrackIds, ::Pair),
-    ) { (snapshot, _, playlists), (_, mixDto, serverRecentPlays), (syncStatus, profile, badgeCount), (connection, session, info), (playing, playedIds) ->
+    ) { libGroup, mixGroup, inviteGroup, serverGroup, playerGroup ->
+        val (snapshot, _, playlists) = libGroup
+        val (_, mixDto, serverRecentPlays) = mixGroup
+        val (syncStatus, profilePair, blendGroup) = inviteGroup
+        val (profile, badgeCount) = profilePair
+        val (activeBlends, blendDetails, currentStoryId) = blendGroup
+        val (connection, session, info) = serverGroup
+        val (playing, playedIds) = playerGroup
+        val resolvedStory = currentStoryId?.let { id ->
+            blendDetails[id] ?: activeBlends.firstOrNull { it.id == id }
+        }
         val newest = snapshot?.albums.orEmpty().sortedByDescending { it.added }
         val mixUi = if (snapshot != null && !snapshot.isEmpty) {
             val byFile = snapshot.tracks.associateBy { it.file }
@@ -127,7 +146,9 @@ class HomeViewModel @Inject constructor(
                         it.hasCover && (it.displayArtist.equals(artistName, ignoreCase = true) ||
                             it.albumArtist.equals(artistName, ignoreCase = true) ||
                             it.artist.contains(artistName, ignoreCase = true))
-                    }?.id ?: snapshot.artists.firstOrNull { it.name.equals(artistName, ignoreCase = true) }?.coverTrackId
+                    }?.id ?: snapshot.artists.firstOrNull {
+                        it.name.equals(artistName, ignoreCase = true)
+                    }?.coverTrackId
                     SuggestedMixArtistUi(name = artistName, coverTrackId = coverId)
                 }
 
@@ -135,7 +156,10 @@ class HomeViewModel @Inject constructor(
                 mixDto?.topArtists.orEmpty().map { a ->
                     val coverId = byFile[a.coverFile]?.id
                         ?: snapshot.tracks.firstOrNull {
-                            it.hasCover && (it.albumArtist.equals(a.name, ignoreCase = true) || it.artist.contains(a.name, ignoreCase = true))
+                            it.hasCover && (
+                                it.albumArtist.equals(a.name, ignoreCase = true) ||
+                                    it.artist.contains(a.name, ignoreCase = true)
+                                )
                         }?.id
                     SuggestedMixArtistUi(name = a.name, coverTrackId = coverId)
                 }.ifEmpty {
@@ -217,6 +241,8 @@ class HomeViewModel @Inject constructor(
             playingTrackId = playing.trackId,
             isPlaying = playing.isPlaying,
             playlists = homePlaylists,
+            blends = activeBlends,
+            storyBlend = resolvedStory,
             profile = profile ?: session?.username?.takeIf { it.isNotBlank() }?.let { UserProfile(username = it) },
             inviteBadgeCount = badgeCount,
         )
@@ -271,6 +297,27 @@ class HomeViewModel @Inject constructor(
             PlaybackContext(PlaybackContextType.Playlist, playlist.name, playlist.title)
         }
         player.play(tracks, 0, ctx)
+    }
+
+    fun playBlend(blend: BlendPlaylist) {
+        val pl = uiState.value.playlists.firstOrNull { it.name == blend.playlistName }
+            ?: library.playlists.value.firstOrNull { it.name == blend.playlistName }
+        val trackIds = blend.trackIds.ifEmpty { pl?.trackIds.orEmpty() }
+        val tracks = library.library.value?.tracks(trackIds).orEmpty()
+        if (tracks.isEmpty()) return
+        player.recordRecentTrack(tracks.first().id)
+        player.play(
+            tracks,
+            0,
+            PlaybackContext(PlaybackContextType.Playlist, blend.playlistName, blend.name),
+        )
+    }
+
+    fun setStoryBlend(blend: BlendPlaylist?) {
+        storyBlendId.value = blend?.id
+        if (blend != null) {
+            viewModelScope.launch { invites.loadBlendDetail(blend.id) }
+        }
     }
 
     private companion object {

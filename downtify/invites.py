@@ -284,6 +284,39 @@ class InviteStore:
                     403,
                 )
 
+            if clean_blend:
+                blend_table = conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'blends'"
+                ).fetchone()
+                if blend_table is not None:
+                    blend_row = conn.execute(
+                        'SELECT name FROM blends WHERE id = ?',
+                        (clean_blend,),
+                    ).fetchone()
+                    if blend_row is None:
+                        raise InviteError('Blend not found', 404)
+                    member_rows = conn.execute(
+                        'SELECT user_id FROM blend_members WHERE blend_id = ?',
+                        (clean_blend,),
+                    ).fetchall()
+                    member_ids = {int(r['user_id']) for r in member_rows}
+                    if int(sender_id) not in member_ids:
+                        raise InviteError(
+                            'Only Blend members can invite others', 403
+                        )
+                    if target_id in member_ids:
+                        raise InviteError(
+                            'This user is already in the Blend', 409
+                        )
+                    if len(member_ids) >= 10:
+                        raise InviteError(
+                            'A Blend can have at most 10 participants', 409
+                        )
+                    if not clean_title:
+                        clean_title = str(blend_row['name'] or '')[
+                            :MAX_TITLE_LENGTH
+                        ]
+
             existing = conn.execute(
                 'SELECT id FROM user_invites '
                 'WHERE sender_id = ? AND recipient_id = ? '

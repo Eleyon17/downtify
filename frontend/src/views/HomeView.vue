@@ -150,6 +150,120 @@
       </div>
     </section>
 
+    <!-- Made for Us (Spotify Blend Hub: Made for Two & Group Blends) -->
+    <section
+      v-if="blends.blends.value.length"
+      class="flex flex-col gap-4 animate-rise [animation-delay:60ms]"
+    >
+      <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5">
+          <span
+            class="flex size-8 items-center justify-center rounded-[10px] bg-accent/12 text-accent"
+          >
+            <AppIcon name="users" :size="16" />
+          </span>
+          <h2 class="text-display text-xl font-bold tracking-tight sm:text-2xl">
+            {{ t('blend.homeHubTitle') }}
+          </h2>
+        </div>
+        <RouterLink
+          :to="{ name: 'Settings', params: { section: 'invites' } }"
+          class="inline-flex items-center gap-1 rounded-full border border-line-2 bg-surface px-3 py-1 text-xs font-semibold text-muted transition-colors hover:border-accent/40 hover:text-fg"
+        >
+          <span>{{ t('invites.navTitle') }}</span>
+          <AppIcon name="chevron-right" :size="13" />
+        </RouterLink>
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <article
+          v-for="b in blends.blends.value.slice(0, 6)"
+          :key="b.id"
+          class="group relative flex flex-col justify-between gap-4 overflow-hidden rounded-panel border border-line-2 bg-gradient-to-br from-surface via-surface-2/70 to-surface p-4 shadow-md transition-all hover:border-accent/40 sm:p-5"
+        >
+          <div
+            class="pointer-events-none absolute -top-16 -right-16 size-44 rounded-full bg-accent/12 blur-2xl"
+            aria-hidden="true"
+          />
+          <div class="relative flex items-start justify-between gap-3">
+            <div class="flex items-center -space-x-2.5">
+              <UserAvatar
+                v-for="m in (b.members || []).slice(0, 5)"
+                :key="m.id"
+                :user="m"
+                :size="40"
+                class="ring-2 ring-surface"
+              />
+            </div>
+            <span
+              class="inline-flex shrink-0 items-center gap-1 rounded-full border border-accent/35 bg-accent/12 px-2.5 py-0.5 text-[11px] font-bold text-accent"
+            >
+              <AppIcon name="sparkle" :size="11" />
+              {{ t('blend.tasteMatchPct', { score: b.taste_match || 0 }) }}
+            </span>
+          </div>
+
+          <div class="relative flex min-w-0 flex-col gap-1">
+            <span
+              class="text-[11px] font-bold tracking-[0.08em] text-accent uppercase"
+            >
+              {{
+                (b.member_count || b.members?.length || 2) <= 2
+                  ? t('blend.madeForTwoBadge')
+                  : t('blend.groupBlendBadge', {
+                      count: b.member_count || b.members?.length || 3,
+                    })
+              }}
+            </span>
+            <RouterLink
+              :to="{
+                name: 'Playlist',
+                query: { name: b.playlist_name || b.name },
+              }"
+              class="truncate text-lg font-extrabold tracking-tight text-fg hover:text-accent"
+            >
+              {{ b.name }}
+            </RouterLink>
+            <p class="truncate text-xs text-muted">
+              {{ blendMemberNames(b.members, 4) }} ·
+              {{ t('common.tracks', { count: b.track_count || 0 }) }} ·
+              {{ t('blend.updatesDaily') }}
+            </p>
+          </div>
+
+          <div class="relative flex flex-wrap items-center gap-2 pt-1">
+            <UiButton
+              size="sm"
+              variant="primary"
+              icon="play"
+              @click="playHomeBlend(b)"
+            >
+              {{ t('actions.play') }}
+            </UiButton>
+            <UiButton
+              size="sm"
+              variant="secondary"
+              icon="sparkle"
+              @click="blends.openStory(b)"
+            >
+              {{ t('blend.viewStory') }}
+            </UiButton>
+            <UiButton
+              size="sm"
+              variant="ghost"
+              icon="playlist"
+              :to="{
+                name: 'Playlist',
+                query: { name: b.playlist_name || b.name },
+              }"
+            >
+              {{ t('blend.openPlaylist') }}
+            </UiButton>
+          </div>
+        </article>
+      </div>
+    </section>
+
     <!-- Jump back in -->
     <section
       v-if="jumpSpotlight"
@@ -789,7 +903,10 @@ import SourceBadge from '/src/components/ui/SourceBadge.vue'
 import UiButton from '/src/components/ui/UiButton.vue'
 import UiModal from '/src/components/ui/UiModal.vue'
 import UiProgress from '/src/components/ui/UiProgress.vue'
+import UserAvatar from '/src/components/ui/UserAvatar.vue'
 import { useRouter } from 'vue-router'
+import { blendMemberNames } from '/src/lib/blends'
+import { useBlends } from '/src/model/blends'
 import { useProgressTracker } from '/src/model/download'
 import { formatDuration, timeAgo } from '/src/lib/format'
 import { useHistory } from '/src/model/history'
@@ -804,12 +921,26 @@ import { useI18n } from '/src/i18n'
 
 const { t, locale } = useI18n()
 const router = useRouter()
+const blends = useBlends()
 const library = useLibrary()
 const history = useHistory()
 const player = usePlayer()
 const tracker = useProgressTracker()
 const actions = useTrackActions()
 const playlistActions = usePlaylistActions()
+
+async function playHomeBlend(blend) {
+  const plName = blend?.playlist_name || blend?.name
+  if (!plName) return
+  const existing = library.findPlaylist(plName)
+  if (existing) {
+    await playlistActions.play(existing)
+    return
+  }
+  await library.loadPlaylistTracks(plName)
+  const loaded = library.findPlaylist(plName)
+  if (loaded) await playlistActions.play(loaded)
+}
 
 const queueItems = computed(() => {
   tracker.queueVersion.value

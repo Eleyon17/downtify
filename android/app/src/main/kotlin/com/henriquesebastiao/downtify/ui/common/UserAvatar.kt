@@ -2,7 +2,9 @@ package com.henriquesebastiao.downtify.ui.common
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -31,6 +33,7 @@ import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyType
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
+import com.henriquesebastiao.downtify.core.model.InviteUserSummary
 
 /**
  * Circular profile photo loaded through the app's authenticated Coil loader, falling back to the
@@ -110,6 +113,62 @@ fun UserAvatar(
 }
 
 private const val MAX_SINGLE_DIGIT_BADGE = 9
+
+/**
+ * Overlapping circular profile avatars for Duo & Group Blend participants and per-track attribution.
+ */
+@Composable
+fun UserAvatarStack(
+    users: List<InviteUserSummary>,
+    modifier: Modifier = Modifier,
+    size: Dp = 24.dp,
+    maxShown: Int = 4,
+) {
+    if (users.isEmpty()) return
+    val coverUrls = LocalCoverUrls.current
+    val scheme = MaterialTheme.colorScheme
+    val visible = users.take(maxShown)
+    val extra = (users.size - visible.size).coerceAtLeast(0)
+    val overlap = (size * 0.28f).coerceAtLeast(4.dp)
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(-overlap),
+    ) {
+        visible.forEach { user ->
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .border(1.5.dp, scheme.surface, CircleShape),
+            ) {
+                UserAvatar(
+                    avatarUrl = coverUrls.userAvatar(user.id, user.hasAvatar, user.avatarVersion),
+                    initial = user.initial,
+                    contentDescription = user.displayLabel,
+                    size = size,
+                )
+            }
+        }
+        if (extra > 0) {
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .clip(CircleShape)
+                    .background(scheme.secondaryContainer)
+                    .border(1.5.dp, scheme.surface, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "+$extra",
+                    style = DowntifyType.dataSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSecondaryContainer,
+                )
+            }
+        }
+    }
+}
 
 @PhonePreviews
 @Composable

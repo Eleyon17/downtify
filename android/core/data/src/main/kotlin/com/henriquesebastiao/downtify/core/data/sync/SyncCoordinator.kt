@@ -143,7 +143,7 @@ class SyncCoordinator private constructor(
 
                         LiveEvent.LikesChanged -> library.refreshLikes()
 
-                        LiveEvent.InvitesChanged -> invites?.refreshInvites()
+                        LiveEvent.InvitesChanged -> invites?.refreshInvitesAndBlends()
 
                         is LiveEvent.Refused -> server.verifyStillPaired()
 

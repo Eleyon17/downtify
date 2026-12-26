@@ -3,9 +3,13 @@ package com.henriquesebastiao.downtify.feature.collection
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.henriquesebastiao.downtify.core.data.invites.InvitesRepository
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
+import com.henriquesebastiao.downtify.core.model.BlendPlaylist
+import com.henriquesebastiao.downtify.core.model.BlendUnitingTrack
 import com.henriquesebastiao.downtify.core.model.CatalogSource
+import com.henriquesebastiao.downtify.core.model.InviteUserSummary
 import com.henriquesebastiao.downtify.core.model.PlaybackContext
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import com.henriquesebastiao.downtify.core.model.Playlist
@@ -54,6 +58,11 @@ data class CollectionUiState(
     val addingSuggestionIds: Set<String> = emptySet(),
     val addedSuggestionIds: Set<String> = emptySet(),
     val users: List<MobileUserDto> = emptyList(),
+    val blendDetail: BlendPlaylist? = null,
+    val invitePeers: List<InviteUserSummary> = emptyList(),
+    val refreshingBlend: Boolean = false,
+    val sendingBlendInvite: Boolean = false,
+    val blendInviteError: String? = null,
 ) {
     val durationSeconds: Double get() = tracks.sumOf { it.duration }
 }
@@ -70,6 +79,7 @@ data class CollectionOffline(
 }
 
 /** An album, a playlist or Liked songs: a header and its tracks. */
+@Suppress("TooManyFunctions")
 @HiltViewModel
 class CollectionViewModel @Inject constructor(
     savedState: SavedStateHandle,
@@ -77,12 +87,14 @@ class CollectionViewModel @Inject constructor(
     private val player: PlayerController,
     private val offline: OfflineRepository,
     private val remotePlayback: RemotePlayback,
+    private val invites: InvitesRepository,
 ) : ViewModel() {
     private val albumId: String? = savedState["albumId"]
-    private val playlistName: String? = savedState["name"]
+    private val initialPlaylistName: String? = savedState["name"]
+    private val activePlaylistName = MutableStateFlow(initialPlaylistName)
     val kind = when {
         albumId != null -> CollectionKind.Album
-        playlistName != null -> CollectionKind.Playlist
+        initialPlaylistName != null -> CollectionKind.Playlist
         else -> CollectionKind.Liked
     }
 
@@ -92,7 +104,7 @@ class CollectionViewModel @Inject constructor(
         CollectionKind.Liked -> PlaybackContextType.Liked
     }
 
-    private val refId: String = albumId ?: playlistName.orEmpty()
+    private val refId: String get() = albumId ?: activePlaylistName.value.orEmpty()
     private val mutableFavoriteBusy = MutableStateFlow(false)
     val favoriteBusy = mutableFavoriteBusy.asStateFlow()
     private val mutableFavoriteError = MutableStateFlow(false)
@@ -107,21 +119,39 @@ class CollectionViewModel @Inject constructor(
     val addedSuggestionIds = mutableAddedSuggestionIds.asStateFlow()
     private val mutableUsers = MutableStateFlow<List<MobileUserDto>>(emptyList())
     val users = mutableUsers.asStateFlow()
+    private val mutableRefreshingBlend = MutableStateFlow(false)
+    val refreshingBlend = mutableRefreshingBlend.asStateFlow()
+    private val mutableSendingBlendInvite = MutableStateFlow(false)
+    val sendingBlendInvite = mutableSendingBlendInvite.asStateFlow()
+    private val mutableBlendInviteError = MutableStateFlow<String?>(null)
+    val blendInviteError = mutableBlendInviteError.asStateFlow()
+    val blendDetails: StateFlow<Map<String, BlendPlaylist>> = invites.blendDetails
+    val invitePeers: StateFlow<List<InviteUserSummary>> = invites.peers
     val playlists: StateFlow<List<Playlist>> = library.playlists
 
     init {
         if (kind == CollectionKind.Playlist) {
             loadSuggestions()
+            viewModelScope.launch {
+                invites.refreshBlends()
+                val currentName = activePlaylistName.value
+                val match = library.playlists.value.firstOrNull { it.name == currentName }
+                val bid = match?.blendId?.takeIf { it.isNotBlank() }
+                    ?: invites.blends.value.firstOrNull { it.playlistName == currentName }?.id
+                if (!bid.isNullOrBlank()) {
+                    invites.loadBlendDetail(bid)
+                    invites.loadPeers()
+                }
+            }
         }
     }
 
     val uiState: StateFlow<CollectionUiState> = combine(
-        library.library,
-        library.playlists,
+        combine(library.library, library.playlists, activePlaylistName, ::Triple),
         library.likedIds,
         player.nowPlaying,
         offline.state,
-    ) { snapshot, playlists, liked, playing, offlineState ->
+    ) { (snapshot, playlists, currentPlaylistName), liked, playing, offlineState ->
         if (snapshot == null) return@combine CollectionUiState(kind = kind)
         val base = CollectionUiState(
             loading = false,
@@ -142,7 +172,7 @@ class CollectionViewModel @Inject constructor(
                 )
             }
 
-            CollectionKind.Playlist -> playlists.firstOrNull { it.name == playlistName }?.let { p ->
+            CollectionKind.Playlist -> playlists.firstOrNull { it.name == currentPlaylistName }?.let { p ->
                 val tracks = snapshot.tracks(p.trackIds)
                 base.copy(
                     title = p.title,
@@ -217,7 +247,7 @@ class CollectionViewModel @Inject constructor(
     }
 
     fun loadSuggestions() {
-        val name = playlistName ?: return
+        val name = activePlaylistName.value ?: return
         if (mutableLoadingSuggestions.value) return
         mutableLoadingSuggestions.value = true
         viewModelScope.launch {
@@ -279,13 +309,17 @@ class CollectionViewModel @Inject constructor(
             remotePlayback.play(
                 listOf(remote),
                 0,
-                PlaybackContext(PlaybackContextType.Playlist, playlistName.orEmpty(), playlistName.orEmpty()),
+                PlaybackContext(
+                    PlaybackContextType.Playlist,
+                    activePlaylistName.value.orEmpty(),
+                    activePlaylistName.value.orEmpty(),
+                ),
             )
         }
     }
 
     fun addSuggestedSong(item: PlaylistSuggestionItemDto) {
-        val name = playlistName ?: return
+        val name = activePlaylistName.value ?: return
         val id = item.displayId.ifBlank { item.displayTitle }
         if (mutableAddingSuggestionIds.value.contains(id) || mutableAddedSuggestionIds.value.contains(id)) return
         mutableAddingSuggestionIds.update { it + id }
@@ -311,7 +345,7 @@ class CollectionViewModel @Inject constructor(
     }
 
     fun removeTrackFromPlaylist(track: Track) {
-        val name = playlistName ?: return
+        val name = activePlaylistName.value ?: return
         viewModelScope.launch { library.removeTrackFromPlaylist(name, track.id) }
     }
 
@@ -332,16 +366,84 @@ class CollectionViewModel @Inject constructor(
 
     fun renamePlaylist(newName: String) {
         val p = uiState.value.playlist ?: return
-        viewModelScope.launch { library.renamePlaylist(p.name, newName.trim()) }
+        viewModelScope.launch {
+            val renamed = library.renamePlaylist(p.name, newName.trim())
+            if (!renamed.isNullOrBlank()) {
+                activePlaylistName.value = renamed
+                if (p.blend) invites.refreshBlends()
+            }
+        }
     }
 
     fun deletePlaylist(onDeleted: () -> Unit) {
         val p = uiState.value.playlist ?: return
         viewModelScope.launch {
-            if (library.deletePlaylist(p.name)) {
+            if (p.blend && p.blendId.isNotBlank()) {
+                if (invites.leaveBlend(p.blendId)) {
+                    library.sync(refresh = false)
+                    onDeleted()
+                }
+            } else if (library.deletePlaylist(p.name)) {
                 onDeleted()
             }
         }
+    }
+
+    fun ensureBlendLoaded(blendId: String) {
+        if (blendId.isBlank()) return
+        viewModelScope.launch {
+            invites.loadBlendDetail(blendId)
+            invites.loadPeers()
+        }
+    }
+
+    fun refreshBlendMix(blendId: String) {
+        if (blendId.isBlank() || mutableRefreshingBlend.value) return
+        mutableRefreshingBlend.value = true
+        viewModelScope.launch {
+            try {
+                invites.refreshBlendMix(blendId)
+                library.sync(refresh = false)
+            } finally {
+                mutableRefreshingBlend.value = false
+            }
+        }
+    }
+
+    fun inviteToBlend(blend: BlendPlaylist, peerId: Int, message: String, onSent: () -> Unit) {
+        if (mutableSendingBlendInvite.value) return
+        mutableSendingBlendInvite.value = true
+        mutableBlendInviteError.value = null
+        viewModelScope.launch {
+            try {
+                invites.sendInvite(
+                    recipientId = peerId,
+                    title = blend.name,
+                    message = message,
+                    blendId = blend.id,
+                ).onSuccess {
+                    onSent()
+                }.onFailure { err ->
+                    mutableBlendInviteError.value = err.message
+                }
+            } finally {
+                mutableSendingBlendInvite.value = false
+            }
+        }
+    }
+
+    fun clearBlendInviteError() {
+        mutableBlendInviteError.value = null
+    }
+
+    fun playUnitingTrack(uniting: BlendUnitingTrack) {
+        val tracks = uiState.value.tracks
+        if (tracks.isEmpty()) return
+        val idx = tracks.indexOfFirst { t ->
+            (uniting.trackId.isNotBlank() && t.id == uniting.trackId) ||
+                (uniting.file.isNotBlank() && t.file == uniting.file)
+        }
+        play(if (idx >= 0) idx else 0)
     }
 
     fun loadUsers() {
@@ -357,7 +459,10 @@ class CollectionViewModel @Inject constructor(
         val state = uiState.value
         viewModelScope.launch {
             val share = when (state.kind) {
-                CollectionKind.Playlist -> library.createShare(playlist = playlistName, title = state.title)
+                CollectionKind.Playlist -> library.createShare(
+                    playlist = activePlaylistName.value,
+                    title = state.title,
+                )
                 CollectionKind.Album -> state.tracks.firstOrNull()?.let {
                     library.createShare(trackId = it.id, title = state.title)
                 }
@@ -377,7 +482,11 @@ class CollectionViewModel @Inject constructor(
 
     private fun context(title: String) = when (kind) {
         CollectionKind.Album -> PlaybackContext(PlaybackContextType.Album, albumId.orEmpty(), title)
-        CollectionKind.Playlist -> PlaybackContext(PlaybackContextType.Playlist, playlistName.orEmpty(), title)
+        CollectionKind.Playlist -> PlaybackContext(
+            PlaybackContextType.Playlist,
+            activePlaylistName.value.orEmpty(),
+            title,
+        )
         CollectionKind.Liked -> PlaybackContext(PlaybackContextType.Liked, "", title)
     }
 

@@ -239,15 +239,24 @@ export function buildPlaylists(playlists, tracksByFile, batches = []) {
     const isOwner =
       playlist.is_owner != null ? Boolean(playlist.is_owner) : true
     const liked = Boolean(playlist.liked)
+    const blend = Boolean(playlist.blend)
     return {
       key: playlist.name.toLowerCase(),
       name: playlist.name,
       // What to show. The file on disk has a fixed name, so the liked
       // songs playlist is given a translated title by the model.
-      title: playlist.name,
+      title: playlist.display_name || playlist.name,
       // The playlist of hearted songs, not a downloaded one.
       liked,
       manual: Boolean(playlist.manual),
+      blend,
+      blendId: String(playlist.blend_id || ''),
+      tasteMatch: Number(playlist.taste_match || 0),
+      members: Array.isArray(playlist.members) ? playlist.members : [],
+      attributions:
+        playlist.attributions && typeof playlist.attributions === 'object'
+          ? playlist.attributions
+          : {},
       public: Boolean(playlist.public),
       monitored: Boolean(playlist.monitored),
       owner: String(playlist.owner || ''),
@@ -256,17 +265,17 @@ export function buildPlaylists(playlists, tracksByFile, batches = []) {
       canEdit:
         playlist.can_edit != null
           ? Boolean(playlist.can_edit)
-          : isOwner && !liked,
+          : isOwner && !liked && !blend,
       hidden: Boolean(playlist.hidden),
       fileCount: Math.max(
         playlist.count != null ? Number(playlist.count) : files.length,
         tracks.length
       ),
       tracks,
-      // Downloaded playlists keep their own artwork. Manual ones leave
-      // this empty so CoverArt mosaics up to four track covers (the
-      // sidecar JPEG is still written for Navidrome).
-      cover: playlist.manual ? '' : playlistCoverURL(playlist.cover),
+      // Downloaded playlists keep their own artwork. Manual and Blend ones
+      // leave this empty so CoverArt mosaics up to four track covers.
+      cover:
+        playlist.manual || blend ? '' : playlistCoverURL(playlist.cover),
       covers,
       duration: tracks.reduce((sum, track) => sum + track.duration, 0),
       // M3U mtime from GET /playlists — not the resolved tracks, or the

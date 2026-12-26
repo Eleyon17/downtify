@@ -8,22 +8,49 @@
     >
       <CollectionHero
         :title="playlist.title"
-        :kicker="t('playlists.kicker')"
+        :kicker="playlist.blend ? t('blend.kicker') : t('playlists.kicker')"
         :covers="playlist.covers"
         :cover="playlist.cover"
         :name="playlist.title"
-        :icon="playlist.liked ? 'heart' : 'playlist'"
+        :icon="
+          playlist.liked ? 'heart' : playlist.blend ? 'users' : 'playlist'
+        "
         :symbol="playlist.liked"
       >
         <template #subtitle>
           <span
-            v-if="batch"
+            v-if="playlist.blend && activeMembers.length"
+            class="mr-2 inline-flex translate-y-1 items-center -space-x-1.5"
+          >
+            <UserAvatar
+              v-for="m in activeMembers.slice(0, 6)"
+              :key="m.id"
+              :user="m"
+              :size="22"
+              class="ring-2 ring-surface"
+            />
+          </span>
+          <span
+            v-if="playlist.blend"
+            class="mr-1.5 inline-flex translate-y-0.5 items-center gap-1 rounded-full border border-accent/40 bg-accent/12 px-2.5 py-0.5 text-[11px] font-bold text-accent"
+          >
+            <AppIcon name="sparkle" :size="12" />
+            {{ t('blend.tasteMatchPct', { score: activeTasteMatch }) }}
+          </span>
+          <span
+            v-if="playlist.blend"
+            class="mr-1.5 text-xs font-medium text-muted"
+          >
+            {{ t('blend.updatesDaily') }} ·
+          </span>
+          <span
+            v-if="batch && !playlist.blend"
             class="mr-1 inline-flex translate-y-0.5 items-center gap-1.5 font-semibold text-spotify"
           >
             <AppIcon name="spotify" :size="14" />Spotify
           </span>
           <span
-            v-if="!playlist.liked"
+            v-if="!playlist.liked && !playlist.blend"
             class="mr-1.5 inline-flex translate-y-0.5 items-center gap-1 rounded-full border border-line-3 px-2 py-0.5 text-[11px] font-semibold"
             :class="
               playlist.monitored || playlist.public
@@ -49,14 +76,21 @@
                   : t('playlists.privateBadge')
             }}
           </span>
-          <span v-if="playlist.owner && !playlist.liked" class="mr-1.5 font-medium text-fg-2">
-            {{ t('playlists.byOwner', { owner: playlist.owner }) }} ·
+          <span
+            v-if="playlist.owner && !playlist.liked"
+            class="mr-1.5 font-medium text-fg-2"
+          >
+            {{
+              playlist.blend
+                ? `${playlist.owner} ·`
+                : `${t('playlists.byOwner', { owner: playlist.owner })} ·`
+            }}
           </span>
           {{ facts }}
         </template>
         <template #actions>
           <PlaylistStatus
-            v-if="batch?.expected_count"
+            v-if="batch?.expected_count && !playlist.blend"
             :playlist="playlist"
             class="w-full max-w-sm basis-full"
           />
@@ -74,68 +108,111 @@
             :disabled="!playlist.tracks.length"
             @click="playlistActions.play(playlist, { shuffled: true })"
           />
-          <UiButton
-            v-if="playlist.isOwner && batch?.missing_count"
-            variant="primary"
-            icon="download"
-            @click="playlistActions.downloadMissing(playlist)"
-          >
-            {{ t('playlists.downloadMissing', { count: batch.missing_count }) }}
-          </UiButton>
-          <UiButton
-            v-if="playlist.canEdit"
-            variant="secondary"
-            icon="plus"
-            @click="playlistActions.openAddSongs(playlist)"
-          >
-            {{ t('playlists.addSongs') }}
-          </UiButton>
-          <UiButton
-            v-if="playlist.isOwner && !playlist.liked && !playlist.monitored"
-            variant="ghost"
-            :icon="playlist.public ? 'lock' : 'globe'"
-            @click="playlistActions.toggleVisibility(playlist)"
-          >
-            {{
-              playlist.public
-                ? t('playlists.makePrivate')
-                : t('playlists.makePublic')
-            }}
-          </UiButton>
-          <UiButton
-            v-if="playlist.isOwner && !playlist.liked"
-            variant="ghost"
-            icon="pencil"
-            @click="playlistActions.rename(playlist)"
-          >
-            {{ t('playlists.rename') }}
-          </UiButton>
-          <UiButton
-            v-if="auth.isAdmin.value && !playlist.liked"
-            variant="ghost"
-            icon="user"
-            @click="playlistActions.openChangeOwner(playlist)"
-          >
-            {{ t('playlists.changeOwner') }}
-          </UiButton>
-          <UiButton
-            v-if="!playlist.isOwner && !playlist.liked"
-            variant="secondary"
-            icon="copy"
-            @click="playlistActions.clone(playlist)"
-          >
-            {{ t('playlists.clone') }}
-          </UiButton>
-          <UiButton
-            v-if="!playlist.isOwner && !playlist.liked"
-            variant="ghost"
-            icon="eye"
-            @click="playlistActions.toggleHidden(playlist)"
-          >
-            {{
-              playlist.hidden ? t('playlists.unhide') : t('playlists.hide')
-            }}
-          </UiButton>
+          <template v-if="playlist.blend">
+            <UiButton
+              variant="secondary"
+              icon="sparkle"
+              @click="blends.openStory(activeBlend || playlist)"
+            >
+              {{ t('blend.viewStory') }}
+            </UiButton>
+            <UiButton
+              v-if="activeMembers.length < MAX_BLEND_MEMBERS"
+              variant="ghost"
+              icon="users"
+              @click="blends.openInviteMember(activeBlend || playlist)"
+            >
+              {{ t('blend.inviteMore') }}
+            </UiButton>
+            <UiButton
+              variant="ghost"
+              icon="refresh"
+              :loading="refreshingBlend"
+              @click="handleRefreshBlend"
+            >
+              {{ t('blend.refreshMix') }}
+            </UiButton>
+            <UiButton
+              variant="ghost"
+              icon="pencil"
+              @click="playlistActions.rename(playlist)"
+            >
+              {{ t('playlists.rename') }}
+            </UiButton>
+            <UiButton
+              variant="ghost"
+              icon="log-out"
+              @click="handleLeaveBlend"
+            >
+              {{ t('blend.leave') }}
+            </UiButton>
+          </template>
+          <template v-else>
+            <UiButton
+              v-if="playlist.isOwner && batch?.missing_count"
+              variant="primary"
+              icon="download"
+              @click="playlistActions.downloadMissing(playlist)"
+            >
+              {{
+                t('playlists.downloadMissing', { count: batch.missing_count })
+              }}
+            </UiButton>
+            <UiButton
+              v-if="playlist.canEdit"
+              variant="secondary"
+              icon="plus"
+              @click="playlistActions.openAddSongs(playlist)"
+            >
+              {{ t('playlists.addSongs') }}
+            </UiButton>
+            <UiButton
+              v-if="playlist.isOwner && !playlist.liked && !playlist.monitored"
+              variant="ghost"
+              :icon="playlist.public ? 'lock' : 'globe'"
+              @click="playlistActions.toggleVisibility(playlist)"
+            >
+              {{
+                playlist.public
+                  ? t('playlists.makePrivate')
+                  : t('playlists.makePublic')
+              }}
+            </UiButton>
+            <UiButton
+              v-if="playlist.isOwner && !playlist.liked"
+              variant="ghost"
+              icon="pencil"
+              @click="playlistActions.rename(playlist)"
+            >
+              {{ t('playlists.rename') }}
+            </UiButton>
+            <UiButton
+              v-if="auth.isAdmin.value && !playlist.liked"
+              variant="ghost"
+              icon="user"
+              @click="playlistActions.openChangeOwner(playlist)"
+            >
+              {{ t('playlists.changeOwner') }}
+            </UiButton>
+            <UiButton
+              v-if="!playlist.isOwner && !playlist.liked"
+              variant="secondary"
+              icon="copy"
+              @click="playlistActions.clone(playlist)"
+            >
+              {{ t('playlists.clone') }}
+            </UiButton>
+            <UiButton
+              v-if="!playlist.isOwner && !playlist.liked"
+              variant="ghost"
+              icon="eye"
+              @click="playlistActions.toggleHidden(playlist)"
+            >
+              {{
+                playlist.hidden ? t('playlists.unhide') : t('playlists.hide')
+              }}
+            </UiButton>
+          </template>
           <UiButton
             v-if="playlist.tracks.length"
             variant="ghost"
@@ -156,6 +233,7 @@
           v-if="playlist.tracks.length"
           :tracks="playlist.tracks"
           :context="playlistActions.contextFor(playlist)"
+          :attributions="activeAttributions"
         />
         <UiEmpty
           v-else
@@ -230,6 +308,7 @@ import UiEmpty from '/src/components/ui/UiEmpty.vue'
 import UiIconButton from '/src/components/ui/UiIconButton.vue'
 import UiMenu from '/src/components/ui/UiMenu.vue'
 import UiPanel from '/src/components/ui/UiPanel.vue'
+import UserAvatar from '/src/components/ui/UserAvatar.vue'
 import CollectionHero from '/src/components/library/CollectionHero.vue'
 import DetailState from '/src/components/library/DetailState.vue'
 import PlayButton from '/src/components/library/PlayButton.vue'
@@ -243,6 +322,9 @@ import { usePlayer } from '/src/model/player'
 import { usePlaylistActions } from '/src/model/playlistActions'
 import { useTrackActions } from '/src/model/trackActions'
 import { useAuth } from '/src/model/auth'
+import { useBlends } from '/src/model/blends'
+import { useUi } from '/src/model/ui'
+import { MAX_BLEND_MEMBERS } from '/src/lib/blends'
 import { splitLength } from '/src/lib/format'
 import { useI18n } from '/src/i18n'
 
@@ -252,6 +334,8 @@ const router = useRouter()
 const library = useLibrary()
 const player = usePlayer()
 const auth = useAuth()
+const blends = useBlends()
+const ui = useUi()
 const actions = useTrackActions()
 const playlistActions = usePlaylistActions()
 
@@ -259,6 +343,60 @@ const playlist = computed(() =>
   library.findPlaylist(String(route.query.name || ''))
 )
 const batch = computed(() => playlist.value?.batch || null)
+const refreshingBlend = ref(false)
+
+const activeBlend = computed(() => {
+  const p = playlist.value
+  if (!p?.blend) return null
+  if (p.blendId && blends.detailsById.value[p.blendId]) {
+    return blends.detailsById.value[p.blendId]
+  }
+  return blends.findByPlaylistName(p.name)
+})
+
+const activeMembers = computed(
+  () => activeBlend.value?.members || playlist.value?.members || []
+)
+const activeTasteMatch = computed(() =>
+  Number(activeBlend.value?.taste_match ?? playlist.value?.tasteMatch ?? 0)
+)
+const activeAttributions = computed(() => {
+  if (!playlist.value?.blend) return null
+  return (
+    activeBlend.value?.attributions || playlist.value?.attributions || null
+  )
+})
+
+watch(
+  () => playlist.value?.blendId,
+  (id) => {
+    if (id) blends.loadDetail(id)
+  },
+  { immediate: true }
+)
+
+async function handleRefreshBlend() {
+  const id = playlist.value?.blendId || activeBlend.value?.id
+  if (!id) return
+  refreshingBlend.value = true
+  try {
+    await blends.refreshMix(id)
+    ui.toast(t('blend.refreshedToast'), { kind: 'success' })
+  } catch (err) {
+    ui.toast(err?.response?.data?.detail || t('toast.actionFailed'), {
+      kind: 'error',
+    })
+  } finally {
+    refreshingBlend.value = false
+  }
+}
+
+async function handleLeaveBlend() {
+  if (!playlist.value) return
+  if (await playlistActions.remove(playlist.value)) {
+    router.push({ name: 'Library', params: { tab: 'playlists' } })
+  }
+}
 
 const facts = computed(() => {
   const p = playlist.value
@@ -289,7 +427,7 @@ function togglePlay() {
 
 const menu = computed(() =>
   playlistActions.menuFor(playlist.value).map((item) =>
-    item.icon === 'trash'
+    item.icon === 'trash' || item.icon === 'log-out'
       ? {
           ...item,
           action: async () => {

@@ -6,6 +6,8 @@ import { t } from '/src/i18n'
 import { computeInviteBadgeCount, userDisplayLabel } from '/src/lib/invites'
 import { useAccount } from '/src/model/account'
 import { useAuth } from '/src/model/auth'
+import { useBlends } from '/src/model/blends'
+import { useLibrary } from '/src/model/library'
 import { useUi } from '/src/model/ui'
 
 const incoming = ref([])
@@ -55,13 +57,20 @@ async function markAllRead() {
   }
 }
 
-async function send({ recipientId, username = '', title = '', message = '' }) {
+async function send({
+  recipientId,
+  username = '',
+  title = '',
+  message = '',
+  blendId = '',
+}) {
   const { data } = await API.sendInvite({
     recipient_id: recipientId || undefined,
     username: username || undefined,
     kind: 'blend',
     title,
     message,
+    blend_id: blendId || undefined,
   })
   await load()
   return data?.invite
@@ -70,7 +79,13 @@ async function send({ recipientId, username = '', title = '', message = '' }) {
 async function respond(inviteId, action) {
   const { data } = await API.respondInvite(inviteId, action)
   await load()
-  return data?.invite
+  if (action === 'accept') {
+    await Promise.all([
+      useBlends().load(),
+      useLibrary().load({ force: true }),
+    ])
+  }
+  return { invite: data?.invite || null, blend: data?.blend || null }
 }
 
 async function remove(inviteId) {
@@ -106,6 +121,8 @@ function start() {
       ) {
         const name = userDisplayLabel(inv.recipient)
         ui.toast(t('invites.toastAccepted', { name }), { kind: 'success' })
+        useBlends().load()
+        useLibrary().load({ force: true })
       }
     }
   })

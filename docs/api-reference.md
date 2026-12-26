@@ -2395,10 +2395,24 @@ Client. Manage user-to-user Blend invitations (also available under `/api/v1/me/
 
 - `GET /api/me/invites` — `{ "incoming": […], "outgoing": […], "unread_count": 1, "pending_count": 1 }`.
 - `GET /api/me/invites/peers` — `{ "peers": [{ "id": 2, "username": "sam", "display_name": "Sam", "has_avatar": false, "accepts_invites": true }] }`.
-- `POST /api/me/invites` — `{ "recipient_id": 2, "title": "Alex + Sam", "message": "…" }` (`403` when recipient set `allow_blend_invites` to `"nobody"`, `409` if an invite is already pending). Pushes `{ "type": "invite_received", "invite": { … } }` over `WS /api/ws`.
+- `POST /api/me/invites` — `{ "recipient_id": 2, "title": "Alex + Sam", "message": "…", "blend_id": "blend_…" }` (`blend_id` optional to invite additional listeners up to 10 into an existing Blend; `403` when recipient set `allow_blend_invites` to `"nobody"`, `409` if an invite is already pending or the Blend is full). Pushes `{ "type": "invite_received", "invite": { … } }` over `WS /api/ws`.
 - `POST /api/me/invites/read` — `{ "invite_ids": [1] }` (or `{}` to mark all read) → `{ "unread_count": 0 }`.
-- `POST /api/me/invites/{id}/respond` — `{ "action": "accept" | "decline" }` → `{ "invite": { … } }`. Pushes `{ "type": "invite_updated", "invite": { … } }` over `WS /api/ws`.
+- `POST /api/me/invites/{id}/respond` — `{ "action": "accept" | "decline" }` → `{ "invite": { … }, "blend": { … } }` (accepting a Blend invite creates or joins the Blend and curates its initial mix immediately). Pushes `{ "type": "invite_updated", "invite": { … } }` and `{ "type": "blend_updated", "blend": { … } }` over `WS /api/ws`.
 - `DELETE /api/me/invites/{id}` — cancel a pending outgoing invite or dismiss a completed invite → `{ "id": 1, "deleted": true }`.
+
+---
+
+### `GET /api/blends` · `GET /api/blends/{id}` · `POST /api/blends/{id}/refresh` · `PATCH /api/blends/{id}` · `POST /api/blends/{id}/leave`
+
+Client. Automatic Duo & Group Blend smart playlists (2–10 participants), curated daily across `overlap`, `bridge`, and `discovery` tracks with per-track contributor profile attributions and a Taste Match story card (also available under `/api/v1/blends…` keyed by mobile `track_id`):
+
+- `GET /api/blends` — `{ "blends": [{ "id": "blend_…", "name": "Alex + Sam", "playlist_name": "Alex + Sam", "taste_match": 88, "members": […], "track_count": 35, "uniting_track": { … }, "story": { … } }] }`.
+- `GET /api/blends/{id}` — `{ "blend": { …, "tracks": […], "attributions": { "<file>": { "category": "overlap" | "bridge" | "discovery", "user_ids": [1, 2], "users": […] } }, "story": { "taste_match": 88, "vibe": "cosmic_wavelength", "uniting_track": { … }, "shared_genres": […], "shared_artists": […], "pair_scores": […], "member_flavors": […] } } }`.
+- `POST /api/blends/invite-links` — `{ "blend_id": "blend_…", "title": "Road Trip" }` (both optional) → `{ "link": { "token": "blj_…", "join_path": "/?blend_join=blj_…", "expires_at": "…" } }` (7-day shareable join link).
+- `POST /api/blends/invite-links/join` — `{ "token": "blj_…" }` (or full invite URL) → `{ "blend": { … } }`.
+- `POST /api/blends/{id}/refresh` — re-curate tracks and Taste Match card on demand → `{ "blend": { … } }`.
+- `PATCH /api/blends/{id}` — `{ "name": "Late Night Trio" }` (any participant may rename) → `{ "blend": { … } }`.
+- `POST /api/blends/{id}/leave` — remove the signed-in user from the Blend (revoking access for them and re-curating for remaining members, or cleaning up the Blend when fewer than 2 members remain) → `{ "id": "blend_…", "left": true, "deleted": false }`.
 
 ---
 

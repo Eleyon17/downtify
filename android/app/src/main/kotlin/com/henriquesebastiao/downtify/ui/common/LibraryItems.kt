@@ -149,6 +149,7 @@ fun TrackItem(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     compact: Boolean = false,
     showDuration: Boolean = true,
+    trailingMeta: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
@@ -215,6 +216,7 @@ fun TrackItem(
                 null
             },
             trailing = {
+                trailingMeta?.invoke(this)
                 if (isCurrent) PlayingBars(animate = isPlaying, color = content)
                 TrackMenu(track, isLiked, actions, more)
             },

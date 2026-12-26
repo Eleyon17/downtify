@@ -298,6 +298,10 @@ data class PlaylistDto(
     @SerialName("can_edit") val canEdit: Boolean = false,
     @SerialName("can_change_owner") val canChangeOwner: Boolean = false,
     val hidden: Boolean = false,
+    val blend: Boolean = false,
+    @SerialName("blend_id") val blendId: String = "",
+    @SerialName("taste_match") val tasteMatch: Int = 0,
+    val members: List<InviteUserDto> = emptyList(),
 ) {
     fun toModel() = Playlist(
         name = name,
@@ -316,6 +320,10 @@ data class PlaylistDto(
         canEdit = canEdit,
         canChangeOwner = canChangeOwner,
         hidden = hidden,
+        blend = blend,
+        blendId = blendId,
+        tasteMatch = tasteMatch,
+        members = members.map { it.toModel() },
     )
 }
 

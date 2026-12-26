@@ -175,6 +175,10 @@ async def playlists(request: Request) -> list[dict[str, Any]]:
             'can_change_owner': bool(p.get('can_change_owner')),
             'hidden': bool(p.get('hidden')),
             'favorite': bool(p.get('favorite')),
+            'blend': bool(p.get('blend')),
+            'blend_id': str(p.get('blend_id') or ''),
+            'taste_match': int(p.get('taste_match') or 0),
+            'members': p.get('members') or [],
             'count': p.get('count', len(p.get('files') or [])),
             'cover': p.get('cover') or '',
             'files': p.get('files') or [],
@@ -943,7 +947,10 @@ async def mobile_respond_invite(
     invite_id: int, request: Request
 ) -> dict[str, Any]:
     """Accept or decline a pending invite on mobile."""
-    return await account_routes.respond_to_my_invite(invite_id, request)
+    res = await account_routes.respond_to_my_invite(invite_id, request)
+    if isinstance(res.get('blend'), dict):
+        res = {**res, 'blend': await _mobile_enrich_blend(res['blend'])}
+    return res
 
 
 @router.delete('/me/invites/{invite_id}')
@@ -952,6 +959,120 @@ async def mobile_delete_invite(
 ) -> dict[str, Any]:
     """Cancel or remove an invite on mobile."""
     return await account_routes.delete_my_invite(invite_id, request)
+
+
+async def _mobile_enrich_blend(blend: dict[str, Any]) -> dict[str, Any]:
+    """Attach mobile ``track_id`` values to a Blend summary or detail."""
+
+    await asyncio.to_thread(_refresh)
+    files = list(blend.get('files') or [])
+    uniting = (
+        dict(blend['uniting_track'])
+        if isinstance(blend.get('uniting_track'), dict)
+        else None
+    )
+    lookup_paths = list(files)
+    if uniting and uniting.get('file'):
+        lookup_paths.append(str(uniting['file']))
+    ids = (
+        await asyncio.to_thread(_sync().ids_for_paths, lookup_paths)
+        if lookup_paths
+        else {}
+    )
+
+    def _tid(path: str) -> str:
+        norm = str(path or '').replace('\\', '/')
+        return (
+            ids.get(path)
+            or ids.get(norm)
+            or ids.get(norm.replace('/', '\\'))
+            or ''
+        )
+
+    track_ids = [_tid(f) for f in files if _tid(f)]
+    raw_attr = blend.get('attributions') or {}
+    track_attributions: dict[str, dict[str, Any]] = {}
+    for fpath, attr in raw_attr.items():
+        tid = _tid(fpath)
+        if tid:
+            track_attributions[tid] = {**attr, 'track_id': tid, 'file': fpath}
+
+    tracks = []
+    for tr in blend.get('tracks') or []:
+        tid = _tid(str(tr.get('file') or ''))
+        tracks.append({**tr, 'track_id': tid})
+
+    story = dict(blend.get('story') or {})
+    if uniting is not None:
+        uniting['track_id'] = _tid(str(uniting.get('file') or ''))
+        story['uniting_track'] = uniting
+
+    return {
+        **blend,
+        'track_ids': track_ids,
+        'track_attributions': track_attributions,
+        'tracks': tracks,
+        'uniting_track': uniting,
+        'story': story,
+    }
+
+
+@router.get('/blends')
+async def mobile_list_my_blends(request: Request) -> dict[str, Any]:
+    """List active Duo & Group Blends for the signed-in mobile user."""
+    res = await account_routes.list_my_blends(request)
+    enriched = [
+        await _mobile_enrich_blend(b) for b in (res.get('blends') or [])
+    ]
+    return {'blends': enriched}
+
+
+@router.post('/blends/invite-links')
+async def mobile_create_blend_invite_link(request: Request) -> dict[str, Any]:
+    """Create a 7-day shareable Blend invite link from mobile."""
+    return await account_routes.create_blend_invite_link(request)
+
+
+@router.post('/blends/invite-links/join')
+async def mobile_join_blend_invite_link(request: Request) -> dict[str, Any]:
+    """Join a Duo or Group Blend using a shareable invite link or token."""
+    res = await account_routes.join_blend_via_invite_link(request)
+    return {'blend': await _mobile_enrich_blend(res['blend'])}
+
+
+@router.get('/blends/{blend_id}')
+async def mobile_get_my_blend(
+    blend_id: str, request: Request
+) -> dict[str, Any]:
+    """Get full Blend detail, track attributions (by track_id), and story card."""
+    res = await account_routes.get_my_blend(blend_id, request)
+    return {'blend': await _mobile_enrich_blend(res['blend'])}
+
+
+@router.post('/blends/{blend_id}/refresh')
+async def mobile_refresh_my_blend(
+    blend_id: str, request: Request
+) -> dict[str, Any]:
+    """Refresh a Blend's curated tracks and Taste Match card from mobile."""
+    res = await account_routes.refresh_my_blend(blend_id, request)
+    return {'blend': await _mobile_enrich_blend(res['blend'])}
+
+
+@router.patch('/blends/{blend_id}')
+async def mobile_rename_my_blend(
+    blend_id: str, request: Request
+) -> dict[str, Any]:
+    """Rename a Blend for all participants from mobile."""
+    res = await account_routes.rename_my_blend(blend_id, request)
+    return {'blend': await _mobile_enrich_blend(res['blend'])}
+
+
+@router.post('/blends/{blend_id}/leave')
+async def mobile_leave_my_blend(
+    blend_id: str, request: Request
+) -> dict[str, Any]:
+    """Leave a Blend from mobile."""
+    return await account_routes.leave_my_blend(blend_id, request)
 
 
 @router.get('/users')

@@ -706,6 +706,34 @@ function deleteInvite(id) {
   return API.delete(`/api/me/invites/${encodeURIComponent(id)}`)
 }
 
+function listBlends() {
+  return API.get('/api/blends')
+}
+
+function getBlend(id) {
+  return API.get(`/api/blends/${encodeURIComponent(id)}`)
+}
+
+function refreshBlend(id) {
+  return API.post(`/api/blends/${encodeURIComponent(id)}/refresh`)
+}
+
+function renameBlend(id, name) {
+  return API.patch(`/api/blends/${encodeURIComponent(id)}`, { name })
+}
+
+function leaveBlend(id) {
+  return API.post(`/api/blends/${encodeURIComponent(id)}/leave`)
+}
+
+function createBlendInviteLink(payload = {}) {
+  return API.post('/api/blends/invite-links', payload)
+}
+
+function joinBlendInviteLink(token) {
+  return API.post('/api/blends/invite-links/join', { token })
+}
+
 function signUrls(items, ttl = 3600) {
   return API.post('/api/v1/sign', { items, ttl })
 }
@@ -1096,6 +1124,13 @@ export default {
   markInvitesRead,
   respondInvite,
   deleteInvite,
+  listBlends,
+  getBlend,
+  refreshBlend,
+  renameBlend,
+  leaveBlend,
+  createBlendInviteLink,
+  joinBlendInviteLink,
   signUrls,
   listUsers,
   createUser,

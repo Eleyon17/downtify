@@ -180,6 +180,32 @@
               <template v-else>{{ row.track.artist }}</template>
             </p>
           </div>
+          <!-- Blend participant track attribution -->
+          <div
+            v-if="attrFor(row.track)"
+            class="ml-auto flex shrink-0 items-center gap-1.5 pr-1"
+            :title="attrTooltip(attrFor(row.track))"
+          >
+            <span
+              class="hidden rounded-full border px-1.5 py-0.5 text-[10px] font-semibold sm:inline-block"
+              :class="
+                attrFor(row.track).category === 'overlap'
+                  ? 'border-accent/35 bg-accent/10 text-accent'
+                  : 'border-line-3 bg-surface-2 text-muted'
+              "
+            >
+              {{ attrBadgeLabel(attrFor(row.track)) }}
+            </span>
+            <div class="flex items-center -space-x-1.5">
+              <UserAvatar
+                v-for="u in (attrFor(row.track).users || []).slice(0, 3)"
+                :key="u.id"
+                :user="u"
+                :size="22"
+                class="ring-2 ring-bg"
+              />
+            </div>
+          </div>
         </div>
         <span
           v-if="showAlbum"
@@ -240,10 +266,16 @@ import AppIcon from '../ui/AppIcon.vue'
 import CoverArt from '../ui/CoverArt.vue'
 import EqBars from '../ui/EqBars.vue'
 import UiMenu from '../ui/UiMenu.vue'
+import UserAvatar from '../ui/UserAvatar.vue'
 import LikeButton from '../player/LikeButton.vue'
 import { usePlayer } from '/src/model/player'
 import { useTrackActions } from '/src/model/trackActions'
 import { usePlaylistActions } from '/src/model/playlistActions'
+import {
+  buildAttributionLookup,
+  blendMemberNames,
+  resolveTrackAttribution,
+} from '/src/lib/blends'
 import { formatDuration, timeAgo } from '/src/lib/format'
 import { useI18n } from '/src/i18n'
 
@@ -259,6 +291,7 @@ const props = defineProps({
   header: { type: Boolean, default: true },
   sort: { type: Object, default: null },
   hideMenu: { type: Array, default: () => [] },
+  attributions: { type: Object, default: null },
 })
 const emit = defineEmits(['update:selected', 'update:sort'])
 
@@ -273,6 +306,32 @@ let anchor = -1
 
 const selectable = computed(() => props.selected !== null)
 const selectionMode = computed(() => (props.selected?.size || 0) > 0)
+const attributionLookup = computed(() =>
+  props.attributions ? buildAttributionLookup(props.attributions) : null
+)
+
+function attrFor(track) {
+  return resolveTrackAttribution(attributionLookup.value, track)
+}
+
+function attrBadgeLabel(attr) {
+  if (!attr) return ''
+  if (attr.category === 'overlap') return t('blend.badgeOverlap')
+  if (attr.category === 'discovery') return t('blend.badgeDiscovery')
+  return t('blend.badgeBridge')
+}
+
+function attrTooltip(attr) {
+  if (!attr) return ''
+  const names = blendMemberNames(attr.users, 4)
+  if (attr.category === 'overlap') {
+    return t('blend.attrOverlap', { names })
+  }
+  if (attr.category === 'discovery') {
+    return t('blend.attrDiscovery', { names })
+  }
+  return t('blend.attrBridge', { name: names })
+}
 
 // Columns shown per breakpoint; each variant is a literal class string
 // so Tailwind picks it up.

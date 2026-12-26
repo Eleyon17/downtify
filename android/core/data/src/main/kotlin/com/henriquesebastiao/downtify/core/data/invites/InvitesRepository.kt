@@ -3,6 +3,7 @@ package com.henriquesebastiao.downtify.core.data.invites
 import android.util.Log
 import com.henriquesebastiao.downtify.core.data.di.ApplicationScope
 import com.henriquesebastiao.downtify.core.model.BlendInvite
+import com.henriquesebastiao.downtify.core.model.BlendPlaylist
 import com.henriquesebastiao.downtify.core.model.InvitePreferences
 import com.henriquesebastiao.downtify.core.model.InviteUserSummary
 import com.henriquesebastiao.downtify.core.model.UserProfile
@@ -10,6 +11,9 @@ import com.henriquesebastiao.downtify.core.network.ApiFactory
 import com.henriquesebastiao.downtify.core.network.DowntifyApi
 import com.henriquesebastiao.downtify.core.network.HttpErrors
 import com.henriquesebastiao.downtify.core.network.InvitesApi
+import com.henriquesebastiao.downtify.core.network.dto.CreateBlendInviteLinkRequestDto
+import com.henriquesebastiao.downtify.core.network.dto.JoinBlendLinkRequestDto
+import com.henriquesebastiao.downtify.core.network.dto.RenameBlendRequestDto
 import com.henriquesebastiao.downtify.core.network.dto.RespondInviteRequestDto
 import com.henriquesebastiao.downtify.core.network.dto.SendInviteRequestDto
 import com.henriquesebastiao.downtify.core.network.dto.UserPreferencesDto
@@ -52,6 +56,12 @@ class InvitesRepository @Inject constructor(
     private val mutablePeers = MutableStateFlow<List<InviteUserSummary>>(emptyList())
     val peers: StateFlow<List<InviteUserSummary>> = mutablePeers.asStateFlow()
 
+    private val mutableBlends = MutableStateFlow<List<BlendPlaylist>>(emptyList())
+    val blends: StateFlow<List<BlendPlaylist>> = mutableBlends.asStateFlow()
+
+    private val mutableBlendDetails = MutableStateFlow<Map<String, BlendPlaylist>>(emptyMap())
+    val blendDetails: StateFlow<Map<String, BlendPlaylist>> = mutableBlendDetails.asStateFlow()
+
     private val mutableUnreadCount = MutableStateFlow(0)
     val unreadCount: StateFlow<Int> = mutableUnreadCount.asStateFlow()
 
@@ -72,7 +82,12 @@ class InvitesRepository @Inject constructor(
 
     suspend fun refresh() {
         refreshProfile()
+        refreshInvitesAndBlends()
+    }
+
+    suspend fun refreshInvitesAndBlends() {
         refreshInvites()
+        refreshBlends()
     }
 
     suspend fun refreshProfile() {
@@ -100,6 +115,133 @@ class InvitesRepository @Inject constructor(
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "Could not refresh invites", e)
+        }
+    }
+
+    suspend fun refreshBlends() {
+        val api = invitesApi() ?: return
+        try {
+            val items = api.listBlends().blends.map { it.toModel() }
+            mutableBlends.value = items
+            val next = mutableBlendDetails.value.toMutableMap()
+            items.forEach { summary ->
+                val prev = next[summary.id]
+                next[summary.id] = if (prev != null && summary.trackAttributions.isEmpty()) {
+                    summary.copy(trackAttributions = prev.trackAttributions)
+                } else {
+                    summary
+                }
+            }
+            mutableBlendDetails.value = next
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not refresh blends", e)
+        }
+    }
+
+    suspend fun loadBlendDetail(blendId: String): BlendPlaylist? {
+        if (blendId.isBlank()) return null
+        val api = invitesApi() ?: return mutableBlendDetails.value[blendId]
+        return try {
+            val detail = api.getBlend(blendId).blend?.toModel()
+            if (detail != null) {
+                mutableBlendDetails.value = mutableBlendDetails.value + (detail.id to detail)
+            }
+            detail ?: mutableBlendDetails.value[blendId]
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not load blend detail $blendId", e)
+            mutableBlendDetails.value[blendId]
+        }
+    }
+
+    suspend fun refreshBlendMix(blendId: String): Result<BlendPlaylist> {
+        val api = invitesApi() ?: return Result.failure(IllegalStateException("Not paired"))
+        return try {
+            val detail = api.refreshBlend(blendId).blend?.toModel()
+                ?: return Result.failure(IllegalStateException("Blend not returned"))
+            mutableBlendDetails.value = mutableBlendDetails.value + (detail.id to detail)
+            refreshBlends()
+            Result.success(detail)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HttpException) {
+            Result.failure(IllegalArgumentException(HttpErrors.detail(e) ?: "Could not refresh Blend"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun renameBlend(blendId: String, newName: String): Result<BlendPlaylist> {
+        val api = invitesApi() ?: return Result.failure(IllegalStateException("Not paired"))
+        return try {
+            val detail = api.renameBlend(blendId, RenameBlendRequestDto(newName.trim())).blend?.toModel()
+                ?: return Result.failure(IllegalStateException("Blend not returned"))
+            mutableBlendDetails.value = mutableBlendDetails.value + (detail.id to detail)
+            refreshBlends()
+            Result.success(detail)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HttpException) {
+            Result.failure(IllegalArgumentException(HttpErrors.detail(e) ?: "Could not rename Blend"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun leaveBlend(blendId: String): Boolean {
+        val api = invitesApi() ?: return false
+        return try {
+            api.leaveBlend(blendId)
+            mutableBlendDetails.value = mutableBlendDetails.value - blendId
+            refreshBlends()
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not leave blend $blendId", e)
+            false
+        }
+    }
+
+    suspend fun createInviteLink(blendId: String? = null, title: String? = null): Result<String> {
+        val base = sessions.current?.baseUrl?.trimEnd('/')
+            ?: return Result.failure(IllegalStateException("Not paired"))
+        val api = invitesApi() ?: return Result.failure(IllegalStateException("Not paired"))
+        return try {
+            val link = api.createBlendInviteLink(
+                CreateBlendInviteLinkRequestDto(
+                    blendId = blendId?.takeIf { it.isNotBlank() },
+                    title = title?.trim()?.takeIf { it.isNotBlank() },
+                ),
+            ).link ?: return Result.failure(IllegalStateException("Invite link not returned"))
+            val path = link.joinPath.ifBlank { "/?blend_join=${link.token}" }
+            Result.success("$base$path")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HttpException) {
+            Result.failure(IllegalArgumentException(HttpErrors.detail(e) ?: "Could not create link"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun joinByInviteLink(tokenOrUrl: String): Result<BlendPlaylist> {
+        val api = invitesApi() ?: return Result.failure(IllegalStateException("Not paired"))
+        return try {
+            val joined = api.joinBlendInviteLink(JoinBlendLinkRequestDto(tokenOrUrl.trim())).blend?.toModel()
+                ?: return Result.failure(IllegalStateException("Blend not returned"))
+            mutableBlendDetails.value = mutableBlendDetails.value + (joined.id to joined)
+            refreshBlends()
+            Result.success(joined)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HttpException) {
+            Result.failure(IllegalArgumentException(HttpErrors.detail(e) ?: "Could not join Blend"))
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
@@ -158,7 +300,12 @@ class InvitesRepository @Inject constructor(
         }
     }
 
-    suspend fun sendInvite(recipientId: Int, title: String, message: String): Result<BlendInvite> {
+    suspend fun sendInvite(
+        recipientId: Int,
+        title: String,
+        message: String,
+        blendId: String? = null,
+    ): Result<BlendInvite> {
         val api = invitesApi() ?: return Result.failure(IllegalStateException("Not paired"))
         return try {
             val created = api.sendInvite(
@@ -166,6 +313,7 @@ class InvitesRepository @Inject constructor(
                     recipientId = recipientId,
                     title = title.trim(),
                     message = message.trim(),
+                    blendId = blendId?.takeIf { it.isNotBlank() },
                 ),
             ).invite?.toModel() ?: return Result.failure(IllegalStateException("Invite not returned"))
             refreshInvites()
@@ -179,17 +327,24 @@ class InvitesRepository @Inject constructor(
         }
     }
 
-    suspend fun respond(inviteId: Int, accept: Boolean): Boolean {
-        val api = invitesApi() ?: return false
+    suspend fun respond(inviteId: Int, accept: Boolean): BlendPlaylist? {
+        val api = invitesApi() ?: return null
         return try {
-            api.respondInvite(inviteId, RespondInviteRequestDto(if (accept) "accept" else "decline"))
-            refreshInvites()
-            true
+            val res = api.respondInvite(
+                inviteId,
+                RespondInviteRequestDto(if (accept) "accept" else "decline"),
+            )
+            val createdBlend = res.blend?.toModel()
+            if (createdBlend != null) {
+                mutableBlendDetails.value = mutableBlendDetails.value + (createdBlend.id to createdBlend)
+            }
+            refreshInvitesAndBlends()
+            createdBlend
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "Could not respond to invite", e)
-            false
+            null
         }
     }
 

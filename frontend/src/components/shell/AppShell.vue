@@ -33,6 +33,8 @@
     <ChangePlaylistOwnerModal v-if="auth.isAdmin.value" />
     <AddTracksToPlaylistModal />
     <ShareModal />
+    <BlendStoryModal />
+    <BlendInviteModal />
     <DefaultPasswordPrompt />
     <ReplaceAudioDialog v-if="auth.isAdmin.value" />
     <TrackArtModal v-if="auth.isAdmin.value" />
@@ -55,6 +57,8 @@ import RenamePlaylistModal from '../library/RenamePlaylistModal.vue'
 import ChangePlaylistOwnerModal from '../library/ChangePlaylistOwnerModal.vue'
 import AddTracksToPlaylistModal from '../library/AddTracksToPlaylistModal.vue'
 import ShareModal from '../library/ShareModal.vue'
+import BlendStoryModal from '../library/BlendStoryModal.vue'
+import BlendInviteModal from '../library/BlendInviteModal.vue'
 import SignIn from './SignIn.vue'
 import DefaultPasswordPrompt from './DefaultPasswordPrompt.vue'
 import ReplaceAudioDialog from '../library/ReplaceAudioDialog.vue'
@@ -62,6 +66,7 @@ import TrackArtModal from '../library/TrackArtModal.vue'
 import API from '/src/model/api'
 import { useAccount } from '/src/model/account'
 import { useAuth } from '/src/model/auth'
+import { useBlends } from '/src/model/blends'
 import { useInvites } from '/src/model/invites'
 import { useI18n } from '/src/i18n'
 import { usePlayer } from '/src/model/player'
@@ -74,6 +79,7 @@ import { useShortcuts } from './shortcuts'
 
 const auth = useAuth()
 const account = useAccount()
+const blends = useBlends()
 const invites = useInvites()
 const { t } = useI18n()
 const player = usePlayer()
@@ -112,6 +118,34 @@ watch(
     account.start()
     account.startPlaybackReports()
     invites.start()
+    blends.start()
+  },
+  { immediate: true }
+)
+
+let consumedJoinToken = ''
+watch(
+  () => [auth.user.value?.id, route.query.blend_join],
+  async ([uid, rawToken]) => {
+    const token = String(rawToken || '').trim()
+    if (!uid || !token || token === consumedJoinToken) return
+    consumedJoinToken = token
+    const nextQuery = { ...route.query }
+    delete nextQuery.blend_join
+    router.replace({ query: nextQuery }).catch(() => {})
+    try {
+      const joined = await blends.joinByLink(token)
+      if (joined) {
+        ui.toast(t('blend.createdToast', { name: joined.name }), {
+          kind: 'success',
+        })
+        blends.openStory(joined)
+      }
+    } catch (err) {
+      ui.toast(err?.response?.data?.detail || t('toast.actionFailed'), {
+        kind: 'error',
+      })
+    }
   },
   { immediate: true }
 )

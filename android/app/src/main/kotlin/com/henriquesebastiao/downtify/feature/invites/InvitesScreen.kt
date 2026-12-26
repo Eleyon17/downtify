@@ -1,6 +1,7 @@
 package com.henriquesebastiao.downtify.feature.invites
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -59,6 +60,7 @@ import com.henriquesebastiao.downtify.core.designsystem.component.TagTone
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.BlendInvite
+import com.henriquesebastiao.downtify.core.model.BlendPlaylist
 import com.henriquesebastiao.downtify.core.model.InvitePreferences
 import com.henriquesebastiao.downtify.core.model.InviteUserSummary
 import com.henriquesebastiao.downtify.core.model.UserProfile
@@ -68,6 +70,8 @@ import com.henriquesebastiao.downtify.ui.common.GroupedRow
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.RowAction
 import com.henriquesebastiao.downtify.ui.common.UserAvatar
+import com.henriquesebastiao.downtify.ui.common.UserAvatarStack
+import com.henriquesebastiao.downtify.ui.common.songsCount
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -76,6 +80,7 @@ import kotlinx.coroutines.withContext
 fun InvitesRoute(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenPlaylist: (String) -> Unit = {},
     viewModel: InvitesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -102,6 +107,7 @@ fun InvitesRoute(
         state = state,
         blendTitle = viewModel.blendTitle,
         inviteMessage = viewModel.inviteMessage,
+        joinLinkText = viewModel.joinLinkText,
         actions = InvitesActions(
             onBack = onBack,
             onPickPhoto = {
@@ -112,12 +118,30 @@ fun InvitesRoute(
             onBlendTitleChange = viewModel::onBlendTitleChange,
             onInviteMessageChange = viewModel::onInviteMessageChange,
             onSendInvite = viewModel::sendInvite,
+            onShareInviteLink = { blendId ->
+                viewModel.createShareableLink(blendId) { url ->
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, url)
+                    }
+                    runCatching { context.startActivity(Intent.createChooser(intent, url)) }
+                }
+            },
+            onJoinLinkChange = viewModel::onJoinLinkChange,
+            onJoinByLink = viewModel::joinByLink,
             onRespond = viewModel::respond,
             onDeleteInvite = viewModel::deleteInvite,
             onAllowInvites = viewModel::setAllowBlendInvites,
             onNotifications = viewModel::setInviteNotifications,
             onAutoAddLibrary = viewModel::setAutoAddLibrary,
             onShareListening = viewModel::setShareListening,
+            onOpenPlaylist = onOpenPlaylist,
+            onOpenBlendStory = viewModel::setStoryBlend,
+            onDismissBlendStory = { viewModel.setStoryBlend(null) },
+            onOpenInviteToBlend = viewModel::setInviteToBlend,
+            onDismissInviteToBlend = { viewModel.setInviteToBlend(null) },
+            onSendInviteToBlend = viewModel::sendInviteToBlend,
+            onLeaveBlend = viewModel::leaveBlend,
         ),
         modifier = modifier,
     )
@@ -131,12 +155,22 @@ data class InvitesActions(
     val onBlendTitleChange: (String) -> Unit = {},
     val onInviteMessageChange: (String) -> Unit = {},
     val onSendInvite: () -> Unit = {},
+    val onShareInviteLink: (String?) -> Unit = {},
+    val onJoinLinkChange: (String) -> Unit = {},
+    val onJoinByLink: () -> Unit = {},
     val onRespond: (inviteId: Int, accept: Boolean) -> Unit = { _, _ -> },
     val onDeleteInvite: (Int) -> Unit = {},
     val onAllowInvites: (String) -> Unit = {},
     val onNotifications: (Boolean) -> Unit = {},
     val onAutoAddLibrary: (Boolean) -> Unit = {},
     val onShareListening: (Boolean) -> Unit = {},
+    val onOpenPlaylist: (String) -> Unit = {},
+    val onOpenBlendStory: (BlendPlaylist) -> Unit = {},
+    val onDismissBlendStory: () -> Unit = {},
+    val onOpenInviteToBlend: (BlendPlaylist) -> Unit = {},
+    val onDismissInviteToBlend: () -> Unit = {},
+    val onSendInviteToBlend: (peerId: Int, message: String) -> Unit = { _, _ -> },
+    val onLeaveBlend: (String) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -147,8 +181,10 @@ fun InvitesScreen(
     inviteMessage: String,
     actions: InvitesActions,
     modifier: Modifier = Modifier,
+    joinLinkText: String = "",
 ) {
     var pickingPeer by rememberSaveable { mutableStateOf(false) }
+    var confirmLeaveBlend by rememberSaveable { mutableStateOf<String?>(null) }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val coverUrls = LocalCoverUrls.current
     val availablePeers = state.peers.filter { it.acceptsInvites }
@@ -177,6 +213,39 @@ fun InvitesScreen(
                 onPickPhoto = actions.onPickPhoto,
                 onRemovePhoto = actions.onRemovePhoto,
             )
+
+            GroupTitle(stringResource(R.string.blend_active_title))
+            if (state.blends.isEmpty()) {
+                SectionCard(modifier = Modifier.padding(horizontal = Spacing.screen)) {
+                    Text(
+                        text = stringResource(R.string.blend_empty_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(Modifier.height(Spacing.xs))
+                    Text(
+                        text = stringResource(R.string.blend_empty_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                Column(
+                    modifier = Modifier.padding(horizontal = Spacing.screen),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    state.blends.forEach { blend ->
+                        ActiveBlendCard(
+                            blend = blend,
+                            onOpenPlaylist = { actions.onOpenPlaylist(blend.playlistName) },
+                            onOpenStory = { actions.onOpenBlendStory(blend) },
+                            onInviteMore = { actions.onOpenInviteToBlend(blend) },
+                            onShareLink = { actions.onShareInviteLink(blend.id) },
+                            onLeave = { confirmLeaveBlend = blend.id },
+                        )
+                    }
+                }
+            }
 
             GroupTitle(stringResource(R.string.invites_incoming_title))
             if (state.incoming.isEmpty()) {
@@ -263,12 +332,39 @@ fun InvitesScreen(
                     )
                 }
                 Spacer(Modifier.height(Spacing.md))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    OutlinedButton(
+                        onClick = { actions.onShareInviteLink(null) },
+                        enabled = !state.sendingInvite,
+                    ) {
+                        Text(stringResource(R.string.blend_share_invite_link))
+                    }
                     Button(
                         onClick = actions.onSendInvite,
                         enabled = selectedPeer != null && !state.sendingInvite,
                     ) {
                         Text(stringResource(R.string.invites_send_button))
+                    }
+                }
+                Spacer(Modifier.height(Spacing.md))
+                OutlinedTextField(
+                    value = joinLinkText,
+                    onValueChange = actions.onJoinLinkChange,
+                    label = { Text(stringResource(R.string.blend_join_link_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(Spacing.xs))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    OutlinedButton(
+                        onClick = actions.onJoinByLink,
+                        enabled = joinLinkText.isNotBlank() && !state.sendingInvite,
+                    ) {
+                        Text(stringResource(R.string.blend_join_link_button))
                     }
                 }
             }
@@ -360,6 +456,123 @@ fun InvitesScreen(
             },
             onDismiss = { pickingPeer = false },
         )
+    }
+
+    state.storyBlend?.let { storyBlend ->
+        BlendStoryDialog(
+            blend = storyBlend,
+            onDismiss = actions.onDismissBlendStory,
+            onOpenPlaylist = { actions.onOpenPlaylist(storyBlend.playlistName) },
+        )
+    }
+
+    state.invitingToBlend?.let { targetBlend ->
+        BlendAddListenerDialog(
+            blend = targetBlend,
+            peers = state.peers,
+            sending = state.sendingInvite,
+            errorMessage = state.errorMessage,
+            onSend = actions.onSendInviteToBlend,
+            onDismiss = actions.onDismissInviteToBlend,
+        )
+    }
+
+    confirmLeaveBlend?.let { leaveId ->
+        val blendName = state.blends.firstOrNull { it.id == leaveId }?.name.orEmpty()
+        AlertDialog(
+            onDismissRequest = { confirmLeaveBlend = null },
+            title = { Text(stringResource(R.string.blend_leave_confirm_title, blendName)) },
+            text = { Text(stringResource(R.string.blend_leave_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmLeaveBlend = null
+                        actions.onLeaveBlend(leaveId)
+                    },
+                ) {
+                    Text(
+                        stringResource(R.string.blend_leave),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmLeaveBlend = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ActiveBlendCard(
+    blend: BlendPlaylist,
+    onOpenPlaylist: () -> Unit,
+    onOpenStory: () -> Unit,
+    onInviteMore: () -> Unit,
+    onLeave: () -> Unit,
+    onShareLink: () -> Unit = {},
+) {
+    SectionCard(modifier = Modifier.clickable(onClick = onOpenPlaylist)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            UserAvatarStack(users = blend.members, size = 38.dp, maxShown = 4)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = blend.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = listOf(
+                        blend.memberNamesLabel,
+                        songsCount(blend.trackCount),
+                        stringResource(R.string.blend_updates_daily),
+                    ).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Tag(
+                label = stringResource(R.string.blend_taste_match_pct, blend.effectiveTasteMatch()),
+                tone = TagTone.Primary,
+                small = true,
+            )
+        }
+        Spacer(Modifier.height(Spacing.md))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            Button(onClick = onOpenPlaylist) {
+                Text(stringResource(R.string.blend_open_playlist))
+            }
+            OutlinedButton(onClick = onOpenStory) {
+                Text(stringResource(R.string.blend_taste_match_heading))
+            }
+            if (blend.canInviteMore) {
+                TextButton(onClick = onInviteMore) {
+                    Text(stringResource(R.string.blend_add_listener))
+                }
+                TextButton(onClick = onShareLink) {
+                    Text(stringResource(R.string.blend_share_invite_link))
+                }
+            }
+            TextButton(onClick = onLeave) {
+                Text(
+                    stringResource(R.string.blend_leave),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
     }
 }
 

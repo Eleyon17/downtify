@@ -29,8 +29,14 @@ from loguru import logger
 from . import api, artist_profile
 from .activity import KINDS, clean_track, track_label
 from .auth import SESSION_COOKIE, AuthStore, Principal, session_cookie
+from .blends import BlendError, BlendStore
 from .invites import INVITE_KIND_BLEND, InviteError, InviteStore
-from .library_catalog import entry_content_key, listing_for_request
+from .library_catalog import (
+    entry_content_key,
+    list_entries_for_stored_paths,
+    listing_for_request,
+)
+from .manual_playlists import existing_playlist_names
 from .monitor import delete_user_watches
 from .users import (
     MAX_AVATAR_BYTES,
@@ -89,6 +95,10 @@ def _users() -> UserStore:
 
 def _invites() -> InviteStore:
     return _store().invites
+
+
+def _blends() -> BlendStore:
+    return _store().blends
 
 
 def _with_default_preferences(prefs: dict[str, Any]) -> dict[str, Any]:
@@ -468,11 +478,48 @@ async def respond_to_my_invite(
         raise HTTPException(
             status_code=exc.status_code, detail=str(exc)
         ) from exc
+
+    blend: Optional[dict[str, Any]] = None
+    if (
+        invite.get('status') == 'accepted'
+        and invite.get('kind') == INVITE_KIND_BLEND
+    ):
+        ctx = api.library_context()
+        taken = await asyncio.to_thread(
+            existing_playlist_names, ctx.download_dir
+        )
+        try:
+            created_blend = await asyncio.to_thread(
+                _blends().create_or_join_from_invite,
+                invite,
+                taken_playlist_names=taken,
+            )
+            blend = (
+                await asyncio.to_thread(
+                    api.refresh_blend_curation_sync,
+                    str(created_blend['id']),
+                )
+                or created_blend
+            )
+            refreshed_invite = await asyncio.to_thread(
+                _invites().get, invite_id
+            )
+            if refreshed_invite is not None:
+                invite = refreshed_invite
+        except Exception as exc:
+            logger.opt(exception=True).warning(
+                'Could not build Blend for accepted invite {}: {}',
+                invite_id,
+                exc,
+            )
+
     for uid in {int(invite['sender']['id']), int(invite['recipient']['id'])}:
         await api.state.connections.send_user(
             uid, {'type': 'invite_updated', 'invite': invite}
         )
-    return {'invite': invite}
+    if blend is not None:
+        await api.notify_blend_members(blend)
+    return {'invite': invite, 'blend': blend}
 
 
 @router.delete('/api/me/invites/{invite_id}')
@@ -499,6 +546,164 @@ async def delete_my_invite(invite_id: int, request: Request) -> dict[str, Any]:
                 {'type': 'invite_updated', 'deleted_id': invite_id},
             )
     return result
+
+
+# ── Blends (Duo & Group Smart Playlists) ────────────────────────────────
+
+
+def _enrich_blend_detail(blend: dict[str, Any]) -> dict[str, Any]:
+    ctx = api.library_context()
+    files = list(blend.get('files') or [])
+    try:
+        catalog_rows = list_entries_for_stored_paths(ctx, files)
+    except Exception:
+        catalog_rows = []
+    by_file = {
+        str(r.get('file') or '').replace('\\', '/'): r for r in catalog_rows
+    }
+    attributions = blend.get('attributions') or {}
+    enriched_tracks: list[dict[str, Any]] = []
+    for tr in blend.get('tracks') or []:
+        fpath = str(tr.get('file') or '').replace('\\', '/')
+        cat_row = by_file.get(fpath) or {}
+        attr = attributions.get(fpath) or {}
+        enriched_tracks.append({
+            **cat_row,
+            'file': fpath,
+            'title': str(cat_row.get('title') or tr.get('title') or ''),
+            'artist': str(cat_row.get('artist') or tr.get('artist') or ''),
+            'album': str(cat_row.get('album') or tr.get('album') or ''),
+            'genre': str(cat_row.get('genre') or tr.get('genre') or ''),
+            'duration': float(
+                cat_row.get('duration') or tr.get('duration') or 0.0
+            ),
+            'has_cover': bool(cat_row.get('has_cover')),
+            'position': int(tr.get('position') or 0),
+            'category': str(attr.get('category') or tr.get('category') or 'overlap'),
+            'user_ids': attr.get('user_ids') or tr.get('user_ids') or [],
+            'users': attr.get('users') or tr.get('users') or [],
+        })
+    return {**blend, 'tracks': enriched_tracks}
+
+
+@router.get('/api/blends')
+async def list_my_blends(request: Request) -> dict[str, Any]:
+    """Active Duo & Group Blends the signed-in user belongs to."""
+
+    me = _me(request)
+    blends = await asyncio.to_thread(_blends().list_for_user, me.user_id)
+    return {'blends': blends}
+
+
+@router.post('/api/blends/invite-links')
+async def create_blend_invite_link(request: Request) -> dict[str, Any]:
+    """Create a 7-day shareable Blend invite link for Duo or Group Blends."""
+
+    me = _me(request)
+    payload = await _json(request)
+    try:
+        link = await asyncio.to_thread(
+            _blends().create_invite_link,
+            me.user_id,
+            blend_id=str(payload.get('blend_id') or ''),
+            title=str(payload.get('title') or ''),
+        )
+    except BlendError as exc:
+        raise HTTPException(
+            status_code=exc.status_code, detail=str(exc)
+        ) from exc
+    return {'link': link}
+
+
+@router.post('/api/blends/invite-links/join')
+async def join_blend_via_invite_link(request: Request) -> dict[str, Any]:
+    """Join or initialize a Blend using a shareable link or ``blj_…`` token."""
+
+    me = _me(request)
+    payload = await _json(request)
+    token = str(payload.get('token') or payload.get('url') or '').strip()
+    ctx = api.library_context()
+    taken = await asyncio.to_thread(existing_playlist_names, ctx.download_dir)
+    try:
+        joined = await asyncio.to_thread(
+            _blends().accept_invite_link,
+            token,
+            me.user_id,
+            taken_playlist_names=taken,
+        )
+    except BlendError as exc:
+        raise HTTPException(
+            status_code=exc.status_code, detail=str(exc)
+        ) from exc
+    curated = (
+        await asyncio.to_thread(
+            api.refresh_blend_curation_sync, str(joined['id'])
+        )
+        or joined
+    )
+    await api.notify_blend_members(curated)
+    enriched = await asyncio.to_thread(_enrich_blend_detail, curated)
+    return {'blend': enriched}
+
+
+@router.get('/api/blends/{blend_id}')
+async def get_my_blend(blend_id: str, request: Request) -> dict[str, Any]:
+    """Full Blend detail, track attributions, and Taste Match story card."""
+
+    me = _me(request)
+    blend = await asyncio.to_thread(
+        _blends().get_for_user, blend_id, me.user_id
+    )
+    if blend is None:
+        raise HTTPException(status_code=404, detail='Blend not found')
+    enriched = await asyncio.to_thread(_enrich_blend_detail, blend)
+    return {'blend': enriched}
+
+
+@router.post('/api/blends/{blend_id}/refresh')
+async def refresh_my_blend(blend_id: str, request: Request) -> dict[str, Any]:
+    """Re-curate a Blend immediately from latest listening activity & likes."""
+
+    me = _me(request)
+    existing = await asyncio.to_thread(
+        _blends().get_for_user, blend_id, me.user_id
+    )
+    if existing is None:
+        raise HTTPException(status_code=404, detail='Blend not found')
+    seed = f'{blend_id}:{time.time_ns()}'
+    refreshed = await asyncio.to_thread(
+        api.refresh_blend_curation_sync, blend_id, seed_override=seed
+    )
+    if refreshed is None:
+        raise HTTPException(status_code=404, detail='Blend not found')
+    await api.notify_blend_members(refreshed)
+    enriched = await asyncio.to_thread(_enrich_blend_detail, refreshed)
+    return {'blend': enriched}
+
+
+@router.patch('/api/blends/{blend_id}')
+async def rename_my_blend(blend_id: str, request: Request) -> dict[str, Any]:
+    """Rename a Blend for all participants."""
+
+    me = _me(request)
+    payload = await _json(request)
+    new_name = str(payload.get('name') or '').strip()
+    renamed = await api.rename_blend_playlist(blend_id, new_name, me.user_id)
+    detail = renamed.get('blend_detail') or await asyncio.to_thread(
+        _blends().get_for_user, blend_id, me.user_id
+    )
+    if detail is None:
+        raise HTTPException(status_code=404, detail='Blend not found')
+    enriched = await asyncio.to_thread(_enrich_blend_detail, detail)
+    return {'blend': enriched}
+
+
+@router.post('/api/blends/{blend_id}/leave')
+async def leave_my_blend(blend_id: str, request: Request) -> dict[str, Any]:
+    """Leave a Blend, revoking your access and re-curating for remaining members."""
+
+    me = _me(request)
+    return await api.leave_blend_playlist(blend_id, me.user_id)
 
 
 # ── Everyone (admins) ───────────────────────────────────────────────────
@@ -607,6 +812,20 @@ async def delete_user(user_id: int, request: Request) -> dict[str, Any]:
         status = 404 if 'not found' in str(exc) else 400
         raise HTTPException(status_code=status, detail=str(exc)) from exc
     await asyncio.to_thread(_invites().remove_user, user_id)
+    left_blends = await asyncio.to_thread(_blends().remove_user, user_id)
+    for item in left_blends:
+        rem = [int(u) for u in (item.get('remaining_member_ids') or [])]
+        if not item.get('deleted') and len(rem) >= 2:
+            updated = await asyncio.to_thread(
+                api.refresh_blend_curation_sync, str(item['id'])
+            )
+            await api.notify_blend_members(updated)
+        else:
+            await api.notify_blend_members(
+                None,
+                extra_user_ids=rem,
+                deleted_id=str(item.get('id') or ''),
+            )
     await _sign_out_user(user_id)
     api.state.now_playing.forget_user(user_id)
     await asyncio.to_thread(_forget_user_library, user_id)

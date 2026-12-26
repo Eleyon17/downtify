@@ -530,6 +530,10 @@ def build_app() -> FastAPI:
             update_check_loop(api.state.update_checker),
             name='update-check-loop',
         )
+        api.spawn_task(
+            api.blend_daily_refresh_loop(),
+            name='blend-daily-refresh-loop',
+        )
         # "Found on this network" in the apps (downtify/discovery.py).
         if discovery_enabled() and api.state.identity is not None:
             announcer = Announcer(

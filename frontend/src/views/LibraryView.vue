@@ -187,10 +187,21 @@
         @play="playItem(item)"
       >
         <template
-          v-if="tab === 'playlists' && item.batch?.missing_count"
+          v-if="
+            tab === 'playlists' &&
+            (item.blend || item.batch?.missing_count)
+          "
           #badge
         >
           <span
+            v-if="item.blend"
+            class="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-bold text-accent backdrop-blur"
+          >
+            <AppIcon name="sparkle" :size="11" />
+            {{ item.tasteMatch || 0 }}%
+          </span>
+          <span
+            v-else
             class="absolute right-2.5 bottom-2.5 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-warn backdrop-blur"
           >
             {{
@@ -573,7 +584,7 @@ function tileProps(item) {
     cover: item.cover,
     covers: item.covers,
     name: item.title,
-    icon: item.liked ? 'heart' : 'playlist',
+    icon: item.liked ? 'heart' : item.blend ? 'users' : 'playlist',
     symbol: item.liked,
     playable: itemTrackCount(item) > 0,
     playing:
@@ -584,7 +595,10 @@ function tileProps(item) {
 
 function playlistSubtitle(item) {
   const parts = []
-  if (!item.liked) {
+  if (item.blend) {
+    parts.push(t('blend.badgeShort'))
+    if (item.owner) parts.push(item.owner)
+  } else if (!item.liked) {
     if (item.monitored) {
       parts.push(t('playlists.monitoredBadge'))
     } else if (item.public) {

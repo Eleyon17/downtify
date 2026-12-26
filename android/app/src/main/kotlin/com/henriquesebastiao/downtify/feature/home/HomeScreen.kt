@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -31,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -68,21 +71,27 @@ import com.henriquesebastiao.downtify.core.designsystem.component.EmptyState
 import com.henriquesebastiao.downtify.core.designsystem.component.PhonePreviews
 import com.henriquesebastiao.downtify.core.designsystem.component.SectionCard
 import com.henriquesebastiao.downtify.core.designsystem.component.SectionHeader
+import com.henriquesebastiao.downtify.core.designsystem.component.Tag
+import com.henriquesebastiao.downtify.core.designsystem.component.TagTone
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.Album
+import com.henriquesebastiao.downtify.core.model.BlendPlaylist
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
 import com.henriquesebastiao.downtify.core.model.Playlist
 import com.henriquesebastiao.downtify.core.model.RecentContext
 import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.core.network.ServerUrls
+import com.henriquesebastiao.downtify.feature.invites.BlendStoryDialog
 import com.henriquesebastiao.downtify.ui.common.CoverCard
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.PreviewData
 import com.henriquesebastiao.downtify.ui.common.UserAvatar
+import com.henriquesebastiao.downtify.ui.common.UserAvatarStack
 import com.henriquesebastiao.downtify.ui.common.albumSubtitle
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
+import com.henriquesebastiao.downtify.ui.common.songsCount
 
 @Composable
 fun HomeRoute(
@@ -116,6 +125,19 @@ fun HomeRoute(
         onPlaySuggestedMixArtist = { artist -> viewModel.playSuggestedMix(artist) },
         onPlayRecentTrack = viewModel::playRecentTrack,
         onPlayPlaylist = viewModel::playPlaylist,
+        onPlayBlend = viewModel::playBlend,
+        onOpenBlendStory = viewModel::setStoryBlend,
+        onOpenBlendPlaylist = { blend ->
+            onOpenRecent(
+                RecentContext(
+                    type = PlaybackContextType.Playlist,
+                    refId = blend.playlistName,
+                    title = blend.name,
+                    coverTrackId = blend.trackIds.firstOrNull(),
+                    playedAt = 0,
+                ),
+            )
+        },
         onOpenPlaylist = { pl ->
             onOpenRecent(
                 RecentContext(
@@ -151,6 +173,9 @@ fun HomeScreen(
     onPlayRecentTrack: (Track) -> Unit = {},
     onPlayPlaylist: (Playlist) -> Unit = {},
     onOpenPlaylist: (Playlist) -> Unit = {},
+    onPlayBlend: (BlendPlaylist) -> Unit = {},
+    onOpenBlendStory: (BlendPlaylist?) -> Unit = {},
+    onOpenBlendPlaylist: (BlendPlaylist) -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -243,6 +268,17 @@ fun HomeScreen(
                                 )
                             }
                         }
+                        if (state.blends.isNotEmpty()) {
+                            item(key = "made_for_us") {
+                                MadeForUsBlendSection(
+                                    blends = state.blends,
+                                    onPlayBlend = onPlayBlend,
+                                    onOpenStory = { onOpenBlendStory(it) },
+                                    onOpenPlaylist = onOpenBlendPlaylist,
+                                    onOpenInvites = onOpenInvites,
+                                )
+                            }
+                        }
                         if (state.recentTracks.isNotEmpty()) {
                             item(key = "jump_spotlight") {
                                 JumpBackInSpotlightSection(
@@ -280,6 +316,110 @@ fun HomeScreen(
                             onOpenPodcasts = onOpenPodcasts,
                             onOpenSimilar = onOpenSimilar,
                         )
+                    }
+                }
+            }
+        }
+    }
+
+    state.storyBlend?.let { story ->
+        BlendStoryDialog(
+            blend = story,
+            onDismiss = { onOpenBlendStory(null) },
+            onOpenPlaylist = { onOpenBlendPlaylist(story) },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MadeForUsBlendSection(
+    blends: List<BlendPlaylist>,
+    onPlayBlend: (BlendPlaylist) -> Unit,
+    onOpenStory: (BlendPlaylist) -> Unit,
+    onOpenPlaylist: (BlendPlaylist) -> Unit,
+    onOpenInvites: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier = Modifier.padding(top = Spacing.md)) {
+        SectionHeader(
+            title = stringResource(R.string.blend_home_hub_title),
+            action = stringResource(R.string.invites_title),
+            onAction = onOpenInvites,
+            modifier = Modifier.padding(horizontal = Spacing.screen),
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            items(blends, key = { it.id }) { blend ->
+                val count = if (blend.memberCount > 0) blend.memberCount else blend.members.size
+                val badge = if (count <= 2) {
+                    stringResource(R.string.blend_made_for_two_badge)
+                } else {
+                    stringResource(R.string.blend_group_badge, count)
+                }
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = scheme.surfaceContainer,
+                    border = BorderStroke(1.dp, scheme.outlineVariant),
+                    modifier = Modifier
+                        .width(284.dp)
+                        .clickable { onOpenPlaylist(blend) },
+                ) {
+                    Column(
+                        modifier = Modifier.padding(Spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            UserAvatarStack(users = blend.members, size = 34.dp, maxShown = 4)
+                            Tag(
+                                label = stringResource(
+                                    R.string.blend_taste_match_pct,
+                                    blend.effectiveTasteMatch(),
+                                ),
+                                tone = TagTone.Primary,
+                                small = true,
+                            )
+                        }
+                        Text(
+                            text = badge.uppercase(),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.primary,
+                        )
+                        Text(
+                            text = blend.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = listOf(
+                                blend.memberNamesLabel,
+                                songsCount(blend.trackCount),
+                            ).filter { it.isNotBlank() }.joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                        ) {
+                            Button(onClick = { onPlayBlend(blend) }) {
+                                Text(stringResource(R.string.blend_play_now))
+                            }
+                            OutlinedButton(onClick = { onOpenStory(blend) }) {
+                                Text(stringResource(R.string.blend_taste_match_heading))
+                            }
+                        }
                     }
                 }
             }
@@ -1170,7 +1310,11 @@ private fun YourPlaylistsSection(
                                 },
                                 contentDescription = null,
                                 shape = RoundedCornerShape(12.dp),
-                                placeholderIcon = if (playlist.liked) DowntifyIcons.FavoriteFilled else DowntifyIcons.Playlist,
+                                placeholderIcon = if (playlist.liked) {
+                                    DowntifyIcons.FavoriteFilled
+                                } else {
+                                    DowntifyIcons.Playlist
+                                },
                                 tone = if (playlist.liked) ArtworkTone.Tertiary else ArtworkTone.Secondary,
                                 modifier = Modifier.size(60.dp),
                             )
@@ -1178,6 +1322,7 @@ private fun YourPlaylistsSection(
                                 Text(
                                     text = when {
                                         playlist.liked -> "LIKED"
+                                        playlist.blend -> "BLEND"
                                         playlist.monitored -> "MONITORED"
                                         else -> "PLAYLIST"
                                     },

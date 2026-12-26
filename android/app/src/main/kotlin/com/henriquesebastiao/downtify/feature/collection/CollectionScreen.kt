@@ -51,6 +51,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,16 +86,22 @@ import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyShape
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
 import com.henriquesebastiao.downtify.core.designsystem.theme.ListStyle
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
+import com.henriquesebastiao.downtify.core.model.BlendPlaylist
+import com.henriquesebastiao.downtify.core.model.BlendTrackAttribution
+import com.henriquesebastiao.downtify.core.model.BlendUnitingTrack
 import com.henriquesebastiao.downtify.core.model.Track
 import com.henriquesebastiao.downtify.core.model.totalMinutes
 import com.henriquesebastiao.downtify.core.network.ServerUrls
 import com.henriquesebastiao.downtify.core.network.dto.PlaylistSuggestionItemDto
+import com.henriquesebastiao.downtify.feature.invites.BlendAddListenerDialog
+import com.henriquesebastiao.downtify.feature.invites.BlendStoryDialog
 import com.henriquesebastiao.downtify.feature.trash.LocalMoveToTrash
 import com.henriquesebastiao.downtify.ui.common.LocalBottomBarsInset
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.PreviewData
 import com.henriquesebastiao.downtify.ui.common.TrackActions
 import com.henriquesebastiao.downtify.ui.common.TrackItem
+import com.henriquesebastiao.downtify.ui.common.UserAvatarStack
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
 import com.henriquesebastiao.downtify.ui.common.songsCount
 import kotlinx.coroutines.launch
@@ -111,6 +118,10 @@ data class PlaylistManageActions(
     val onLoadUsers: () -> Unit = {},
     val onChangeOwner: (Int) -> Unit = {},
     val onShare: () -> Unit = {},
+    val onRefreshBlend: () -> Unit = {},
+    val onInviteToBlend: (peerId: Int, message: String, onSent: () -> Unit) -> Unit = { _, _, _ -> },
+    val onClearBlendInviteError: () -> Unit = {},
+    val onPlayUnitingTrack: (BlendUnitingTrack) -> Unit = {},
 )
 
 @Composable
@@ -129,11 +140,35 @@ fun CollectionRoute(
     val addingSuggestionIds by viewModel.addingSuggestionIds.collectAsStateWithLifecycle()
     val addedSuggestionIds by viewModel.addedSuggestionIds.collectAsStateWithLifecycle()
     val users by viewModel.users.collectAsStateWithLifecycle()
+    val blendDetails by viewModel.blendDetails.collectAsStateWithLifecycle()
+    val invitePeers by viewModel.invitePeers.collectAsStateWithLifecycle()
+    val refreshingBlend by viewModel.refreshingBlend.collectAsStateWithLifecycle()
+    val sendingBlendInvite by viewModel.sendingBlendInvite.collectAsStateWithLifecycle()
+    val blendInviteError by viewModel.blendInviteError.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var playlistTargetTrack by remember { mutableStateOf<Track?>(null) }
 
+    val blendId = state.playlist?.blendId.orEmpty()
+    LaunchedEffect(blendId) {
+        if (blendId.isNotBlank()) viewModel.ensureBlendLoaded(blendId)
+    }
+    val activeBlend = if (blendId.isNotBlank()) {
+        blendDetails[blendId] ?: BlendPlaylist(
+            id = blendId,
+            name = state.title,
+            playlistName = state.playlist?.name ?: state.title,
+            tasteMatch = state.playlist?.tasteMatch ?: 0,
+            members = state.playlist?.members.orEmpty(),
+            canInviteMore = (state.playlist?.members?.size ?: 0) < BlendPlaylist.MAX_MEMBERS,
+            trackCount = state.tracks.size,
+        )
+    } else {
+        null
+    }
+
     val canEditPlaylist = state.kind == CollectionKind.Playlist &&
+        state.playlist?.blend != true &&
         (state.playlist?.isOwner == true || state.playlist?.canEdit == true)
 
     CollectionScreen(
@@ -145,6 +180,11 @@ fun CollectionRoute(
             addingSuggestionIds = addingSuggestionIds,
             addedSuggestionIds = addedSuggestionIds,
             users = users,
+            blendDetail = activeBlend,
+            invitePeers = invitePeers,
+            refreshingBlend = refreshingBlend,
+            sendingBlendInvite = sendingBlendInvite,
+            blendInviteError = blendInviteError,
         ),
         onBack = onBack,
         onArtist = onArtist,
@@ -205,6 +245,12 @@ fun CollectionRoute(
                         runCatching { context.startActivity(Intent.createChooser(intent, state.title)) }
                     }
                 },
+                onRefreshBlend = { if (blendId.isNotBlank()) viewModel.refreshBlendMix(blendId) },
+                onInviteToBlend = { peerId, msg, onSent ->
+                    activeBlend?.let { viewModel.inviteToBlend(it, peerId, msg, onSent) }
+                },
+                onClearBlendInviteError = viewModel::clearBlendInviteError,
+                onPlayUnitingTrack = viewModel::playUnitingTrack,
             )
         } else {
             null
@@ -279,6 +325,9 @@ fun CollectionScreen(
     var showRenameDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showOwnerDialog by remember { mutableStateOf(false) }
+    var showBlendStoryDialog by remember { mutableStateOf(false) }
+    var showBlendInviteDialog by remember { mutableStateOf(false) }
+    val isBlendPlaylist = state.playlist?.blend == true || state.blendDetail != null
 
     Scaffold(
         modifier = modifier,
@@ -320,72 +369,134 @@ fun CollectionScreen(
                                             onShareCollection()
                                         },
                                     )
-                                    if (state.kind == CollectionKind.Playlist && playlistActions != null && state.playlist != null) {
+                                    if (
+                                        state.kind == CollectionKind.Playlist &&
+                                        playlistActions != null &&
+                                        state.playlist != null
+                                    ) {
                                         val playlist = state.playlist
-                                        DropdownMenuItem(
-                                            text = { Text("Suggestions") },
-                                            onClick = {
-                                                menuExpanded = false
-                                                if (state.suggestions.isEmpty() && !state.loadingSuggestions) {
-                                                    playlistActions.onLoadSuggestions()
-                                                }
-                                                scope.launch {
-                                                    val target = (state.tracks.size + 1 + (if (state.favoriteError) 1 else 0))
-                                                        .coerceAtMost((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
-                                                    list.animateScrollToItem(target)
-                                                }
-                                            },
-                                        )
-                                        if (playlist.isOwner) {
+                                        if (isBlendPlaylist) {
                                             DropdownMenuItem(
-                                                text = { Text(if (playlist.isPublic) "Make Private" else "Make Public") },
+                                                text = { Text(stringResource(R.string.blend_taste_match_heading)) },
                                                 onClick = {
                                                     menuExpanded = false
-                                                    playlistActions.onToggleVisibility()
+                                                    showBlendStoryDialog = true
+                                                },
+                                            )
+                                            if (state.blendDetail?.canInviteMore != false) {
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.blend_add_listener)) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        playlistActions.onClearBlendInviteError()
+                                                        showBlendInviteDialog = true
+                                                    },
+                                                )
+                                            }
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.blend_refresh_mix)) },
+                                                enabled = !state.refreshingBlend,
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    playlistActions.onRefreshBlend()
                                                 },
                                             )
                                             DropdownMenuItem(
-                                                text = { Text("Rename") },
+                                                text = { Text(stringResource(R.string.blend_rename)) },
                                                 onClick = {
                                                     menuExpanded = false
                                                     showRenameDialog = true
                                                 },
                                             )
-                                        }
-                                        DropdownMenuItem(
-                                            text = { Text("Clone") },
-                                            onClick = {
-                                                menuExpanded = false
-                                                showCloneDialog = true
-                                            },
-                                        )
-                                        if (playlist.isPublic && !playlist.isOwner) {
                                             DropdownMenuItem(
-                                                text = { Text(if (playlist.hidden) "Unhide" else "Hide") },
+                                                text = { Text("Clone") },
                                                 onClick = {
                                                     menuExpanded = false
-                                                    playlistActions.onToggleHidden()
+                                                    showCloneDialog = true
                                                 },
                                             )
-                                        }
-                                        if (playlist.canChangeOwner) {
                                             DropdownMenuItem(
-                                                text = { Text("Transfer Ownership") },
-                                                onClick = {
-                                                    menuExpanded = false
-                                                    playlistActions.onLoadUsers()
-                                                    showOwnerDialog = true
+                                                text = {
+                                                    Text(
+                                                        stringResource(R.string.blend_leave),
+                                                        color = MaterialTheme.colorScheme.error,
+                                                    )
                                                 },
-                                            )
-                                        }
-                                        if (playlist.isOwner || playlist.canEdit) {
-                                            DropdownMenuItem(
-                                                text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                                                 onClick = {
                                                     menuExpanded = false
                                                     showDeleteDialog = true
                                                 },
                                             )
+                                        } else {
+                                            DropdownMenuItem(
+                                                text = { Text("Suggestions") },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    if (state.suggestions.isEmpty() && !state.loadingSuggestions) {
+                                                        playlistActions.onLoadSuggestions()
+                                                    }
+                                                    scope.launch {
+                                                        val errStep = if (state.favoriteError) 1 else 0
+                                                        val last = (list.layoutInfo.totalItemsCount - 1)
+                                                            .coerceAtLeast(0)
+                                                        val target = (state.tracks.size + 1 + errStep)
+                                                            .coerceAtMost(last)
+                                                        list.animateScrollToItem(target)
+                                                    }
+                                                },
+                                            )
+                                            if (playlist.isOwner) {
+                                                val visLabel = if (playlist.isPublic) "Make Private" else "Make Public"
+                                                DropdownMenuItem(
+                                                    text = { Text(visLabel) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        playlistActions.onToggleVisibility()
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("Rename") },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        showRenameDialog = true
+                                                    },
+                                                )
+                                            }
+                                            DropdownMenuItem(
+                                                text = { Text("Clone") },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    showCloneDialog = true
+                                                },
+                                            )
+                                            if (playlist.isPublic && !playlist.isOwner) {
+                                                DropdownMenuItem(
+                                                    text = { Text(if (playlist.hidden) "Unhide" else "Hide") },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        playlistActions.onToggleHidden()
+                                                    },
+                                                )
+                                            }
+                                            if (playlist.canChangeOwner) {
+                                                DropdownMenuItem(
+                                                    text = { Text("Transfer Ownership") },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        playlistActions.onLoadUsers()
+                                                        showOwnerDialog = true
+                                                    },
+                                                )
+                                            }
+                                            if (playlist.isOwner || playlist.canEdit) {
+                                                DropdownMenuItem(
+                                                    text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        showDeleteDialog = true
+                                                    },
+                                                )
+                                            }
                                         }
                                     } else if (state.kind == CollectionKind.Album) {
                                         DropdownMenuItem(
@@ -438,7 +549,9 @@ fun CollectionScreen(
                 LazyColumn(
                     state = list,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = Spacing.xl + padding.calculateBottomPadding()).plusBottomBars(),
+                    contentPadding = PaddingValues(
+                        bottom = Spacing.xl + padding.calculateBottomPadding(),
+                    ).plusBottomBars(),
                     verticalArrangement = Arrangement.spacedBy(ListStyle.Separated.gap),
                 ) {
                     item(key = "header") {
@@ -452,6 +565,11 @@ fun CollectionScreen(
                                 onPlayOrPause,
                                 onShuffle,
                                 onToggleOffline,
+                                onOpenBlendStory = if (isBlendPlaylist) {
+                                    { showBlendStoryDialog = true }
+                                } else {
+                                    null
+                                },
                             )
                         }
                     }
@@ -465,6 +583,7 @@ fun CollectionScreen(
                         }
                     }
                     itemsIndexed(state.tracks, key = { i, t -> "$i:${t.id}" }) { index, track ->
+                        val trackAttr = state.blendDetail?.trackAttributions?.get(track.id)
                         TrackItem(
                             track = track,
                             onClick = { onPlay(index) },
@@ -480,10 +599,42 @@ fun CollectionScreen(
                             downloaded = track.id in state.offline.downloadedIds,
                             actions = trackActions,
                             showDuration = false,
+                            trailingMeta = if (trackAttr != null && trackAttr.users.isNotEmpty()) {
+                                {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(end = 4.dp),
+                                    ) {
+                                        Tag(
+                                            label = when (trackAttr.category) {
+                                                BlendTrackAttribution.CATEGORY_OVERLAP ->
+                                                    stringResource(R.string.blend_badge_overlap)
+                                                BlendTrackAttribution.CATEGORY_DISCOVERY ->
+                                                    stringResource(R.string.blend_badge_discovery)
+                                                else -> stringResource(R.string.blend_badge_bridge)
+                                            },
+                                            tone = if (trackAttr.category == BlendTrackAttribution.CATEGORY_OVERLAP) {
+                                                TagTone.Primary
+                                            } else {
+                                                TagTone.Surface
+                                            },
+                                            small = true,
+                                        )
+                                        UserAvatarStack(
+                                            users = trackAttr.users,
+                                            size = 22.dp,
+                                            maxShown = 3,
+                                        )
+                                    }
+                                }
+                            } else {
+                                null
+                            },
                             modifier = Modifier.padding(horizontal = Spacing.screen),
                         )
                     }
-                    if (state.kind == CollectionKind.Playlist && playlistActions != null) {
+                    if (state.kind == CollectionKind.Playlist && playlistActions != null && !isBlendPlaylist) {
                         item(key = "playlist-suggestions") {
                             PlaylistSuggestionsSection(
                                 suggestions = state.suggestions,
@@ -565,19 +716,68 @@ fun CollectionScreen(
     if (showDeleteDialog && playlistActions != null) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete playlist?") },
-            text = { Text("Delete \"${state.title}\" from the server?") },
+            title = {
+                Text(
+                    if (isBlendPlaylist) {
+                        stringResource(R.string.blend_leave_confirm_title, state.title)
+                    } else {
+                        "Delete playlist?"
+                    },
+                )
+            },
+            text = {
+                Text(
+                    if (isBlendPlaylist) {
+                        stringResource(R.string.blend_leave_confirm_body)
+                    } else {
+                        "Delete \"${state.title}\" from the server?"
+                    },
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
                         showDeleteDialog = false
                         playlistActions.onDelete()
                     },
-                ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                ) {
+                    Text(
+                        if (isBlendPlaylist) stringResource(R.string.blend_leave) else "Delete",
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) { Text(stringResource(R.string.action_cancel)) }
             },
+        )
+    }
+
+    if (showBlendStoryDialog && state.blendDetail != null) {
+        BlendStoryDialog(
+            blend = state.blendDetail,
+            onDismiss = { showBlendStoryDialog = false },
+            onPlayUnitingTrack = playlistActions?.let { acts ->
+                { song ->
+                    showBlendStoryDialog = false
+                    acts.onPlayUnitingTrack(song)
+                }
+            },
+        )
+    }
+
+    if (showBlendInviteDialog && state.blendDetail != null && playlistActions != null) {
+        BlendAddListenerDialog(
+            blend = state.blendDetail,
+            peers = state.invitePeers,
+            sending = state.sendingBlendInvite,
+            errorMessage = state.blendInviteError,
+            onSend = { peerId, msg ->
+                playlistActions.onInviteToBlend(peerId, msg) {
+                    showBlendInviteDialog = false
+                }
+            },
+            onDismiss = { showBlendInviteDialog = false },
         )
     }
 
@@ -786,8 +986,11 @@ private fun Header(
     onPlayOrPause: () -> Unit,
     onShuffle: () -> Unit,
     onToggleOffline: () -> Unit,
+    onOpenBlendStory: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val blendMembers = state.blendDetail?.members?.ifEmpty { state.playlist?.members.orEmpty() }
+        ?: state.playlist?.members.orEmpty()
     Column(
         Modifier
             .fillMaxWidth()
@@ -816,6 +1019,9 @@ private fun Header(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
+            if (blendMembers.isNotEmpty()) {
+                UserAvatarStack(users = blendMembers, size = 32.dp, maxShown = 6)
+            }
             Text(
                 title,
                 style = MaterialTheme.typography.headlineMediumEmphasized,
@@ -834,20 +1040,42 @@ private fun Header(
             }
             Details(state)
         }
-        Actions(state, title, onPlayOrPause, onShuffle, onToggleOffline)
+        Actions(
+            state = state,
+            title = title,
+            onPlayOrPause = onPlayOrPause,
+            onShuffle = onShuffle,
+            onToggleOffline = onToggleOffline,
+            onOpenBlendStory = onOpenBlendStory,
+        )
     }
 }
 
 /** Year, songs and length as small tags: they wrap whole, never mid-value. */
 @Composable
 private fun Details(state: CollectionUiState) {
+    val isBlend = state.playlist?.blend == true || state.blendDetail != null
+    val tasteScore = state.blendDetail?.effectiveTasteMatch() ?: state.playlist?.tasteMatch ?: 0
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         if (state.year.isNotBlank()) Tag(state.year, small = true, tone = TagTone.OnColor)
-        state.playlist?.takeIf { it.owner.isNotBlank() }?.let { pl ->
-            Tag("by ${pl.owner}", small = true, tone = TagTone.OnColor)
+        if (isBlend) {
+            Tag(
+                stringResource(R.string.blend_taste_match_pct, tasteScore),
+                small = true,
+                tone = TagTone.OnColor,
+            )
+            Tag(
+                stringResource(R.string.blend_updates_daily),
+                small = true,
+                tone = TagTone.OnColor,
+            )
+        } else {
+            state.playlist?.takeIf { it.owner.isNotBlank() }?.let { pl ->
+                Tag("by ${pl.owner}", small = true, tone = TagTone.OnColor)
+            }
         }
         Tag(songsCount(state.tracks.size), small = true, tone = TagTone.OnColor)
     }
@@ -861,6 +1089,7 @@ private fun Actions(
     onPlayOrPause: () -> Unit,
     onShuffle: () -> Unit,
     onToggleOffline: () -> Unit,
+    onOpenBlendStory: (() -> Unit)? = null,
 ) {
     val playing = state.isCurrentContext && state.isPlaying
     val scheme = MaterialTheme.colorScheme
@@ -877,6 +1106,15 @@ private fun Actions(
             enabled = state.tracks.isNotEmpty() || state.offline.kept,
             onClick = { if (state.offline.kept) confirmRemove = true else onToggleOffline() },
         )
+        if (onOpenBlendStory != null) {
+            FilterChip(
+                selected = false,
+                onClick = onOpenBlendStory,
+                label = { Text(stringResource(R.string.blend_taste_match_heading)) },
+                shape = CircleShape,
+                modifier = Modifier.heightIn(min = 40.dp),
+            )
+        }
         Spacer(Modifier.weight(1f))
         CircleButton(
             DowntifyIcons.Shuffle,
