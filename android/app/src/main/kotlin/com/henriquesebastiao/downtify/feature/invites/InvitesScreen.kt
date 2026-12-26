@@ -610,9 +610,10 @@ private fun ProfilePhotoCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (!profile?.username.isNullOrBlank()) {
+                val username = profile?.username?.trim().orEmpty()
+                if (username.isNotEmpty()) {
                     Text(
-                        text = "@${profile.username}",
+                        text = "@$username",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

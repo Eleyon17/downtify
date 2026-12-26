@@ -1190,4 +1190,3 @@ async def mobile_upgrade_start(request: Request) -> dict[str, Any]:
     payload = await _json_body(request)
     return api.start_library_upgrades(payload)
 
-

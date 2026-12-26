@@ -1,6 +1,6 @@
 #!make
 
-DOWNTIFY_VERSION := v14
+DOWNTIFY_VERSION := v15
 TARGET := Eleyon17/downtify
 
 all: build up

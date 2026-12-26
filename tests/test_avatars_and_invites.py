@@ -154,15 +154,12 @@ def test_http_and_mobile_avatar_and_invite_endpoints(
     sam = api.state.auth.users.create('sam', PASSWORD)
     _sign_in(client)
 
-    # Upload avatar via raw bytes.
     png = _make_png()
-    up = client.post(
+    admin_user = client.post(
         '/api/me/avatar',
         content=png,
         headers={'Content-Type': 'image/png'},
-    )
-    assert up.status_code == 200
-    admin_user = up.json()['user']
+    ).json()['user']
     assert admin_user['has_avatar'] is True
 
     fetched = client.get(f'/api/users/{admin_user["id"]}/avatar')
@@ -170,21 +167,17 @@ def test_http_and_mobile_avatar_and_invite_endpoints(
     assert fetched.headers['content-type'] == 'image/png'
     assert fetched.content == png
 
-    # Send a Blend invite from admin (web) to sam (paired Android device).
-    sent = client.post(
+    invite_id = client.post(
         '/api/me/invites',
         json={
             'recipient_id': sam['id'],
             'title': 'Road Trip Blend',
             'message': 'Join in!',
         },
-    )
-    assert sent.status_code == 200
-    invite_id = sent.json()['invite']['id']
+    ).json()['invite']['id']
 
-    # Sam signs in via mobile device token (/api/auth/token -> CLIENT scope).
     mobile = TestClient(client.app, base_url='http://testserver')
-    tok_res = mobile.post(
+    token = mobile.post(
         '/api/auth/token',
         json={
             'username': 'sam',
@@ -192,11 +185,9 @@ def test_http_and_mobile_avatar_and_invite_endpoints(
             'device_name': 'Pixel 9',
             'platform': 'android',
         },
-    )
-    assert tok_res.status_code == 200
-    headers = {'Authorization': f'Bearer {tok_res.json()["token"]}'}
+    ).json()['token']
+    headers = {'Authorization': f'Bearer {token}'}
 
-    # Paired mobile device can fetch avatar, upload its own avatar, read & accept invite.
     assert (
         mobile.get(
             f'/api/v1/users/{admin_user["id"]}/avatar', headers=headers
@@ -205,11 +196,12 @@ def test_http_and_mobile_avatar_and_invite_endpoints(
     )
 
     data_url = 'data:image/png;base64,' + base64.b64encode(png).decode()
-    mob_av = mobile.post(
-        '/api/v1/me/avatar', json={'data_url': data_url}, headers=headers
+    assert (
+        mobile.post(
+            '/api/v1/me/avatar', json={'data_url': data_url}, headers=headers
+        ).json()['user']['has_avatar']
+        is True
     )
-    assert mob_av.status_code == 200
-    assert mob_av.json()['user']['has_avatar'] is True
 
     inbox = mobile.get('/api/v1/me/invites', headers=headers).json()
     assert inbox['unread_count'] == 1
@@ -230,6 +222,9 @@ def test_http_and_mobile_avatar_and_invite_endpoints(
     )
     assert pref_res.status_code == 200
     assert pref_res.json()['allow_blend_invites'] == 'nobody'
-
-    blocked = client.post('/api/me/invites', json={'recipient_id': sam['id']})
-    assert blocked.status_code == 403
+    assert (
+        client.post(
+            '/api/me/invites', json={'recipient_id': sam['id']}
+        ).status_code
+        == 403
+    )

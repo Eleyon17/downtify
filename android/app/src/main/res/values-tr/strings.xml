@@ -594,7 +594,7 @@
     <string name="blend_empty_title">Henüz aktif Blend yok</string>
     <string name="blend_empty_body">Günlük ortak bir karışım ve Zevk Uyumu kartı oluşturmak için davet gönderin veya bir daveti kabul edin.</string>
     <string name="blend_taste_match_heading">Zevk Uyumu</string>
-    <string name="blend_taste_match_pct">%%%1$d Zevk Uyumu</string>
+    <string name="blend_taste_match_pct">%1$d%% Zevk Uyumu</string>
     <string name="blend_updates_daily">Her gün güncellenir</string>
     <string name="blend_open_playlist">Blend’i aç</string>
     <string name="blend_add_listener">Dinleyici ekle</string>

@@ -344,9 +344,8 @@ private fun MadeForUsBlendSection(
     Column(modifier = Modifier.padding(top = Spacing.md)) {
         SectionHeader(
             title = stringResource(R.string.blend_home_hub_title),
-            action = stringResource(R.string.invites_title),
+            actionLabel = stringResource(R.string.invites_title),
             onAction = onOpenInvites,
-            modifier = Modifier.padding(horizontal = Spacing.screen),
         )
         LazyRow(
             contentPadding = PaddingValues(horizontal = Spacing.screen, vertical = Spacing.xs),
