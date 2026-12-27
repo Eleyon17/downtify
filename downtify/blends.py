@@ -851,8 +851,8 @@ def _unique_blend_name(
         if len(fallback_names) > 3:
             base_raw = f'{base_raw} +{len(fallback_names) - 3}'
     safe = m3u.sanitize_playlist_name(base_raw[:MAX_BLEND_NAME_LENGTH]).strip()
-    if not safe or safe.casefold() == 'downtify liked songs':
-        safe = 'Downtify Blend'
+    if not safe or safe.casefold() in {'downtify liked songs', 'kord liked songs'}:
+        safe = 'Kord Blend'
     if safe.casefold() not in taken_casefolded:
         return safe
     idx = 1

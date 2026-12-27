@@ -4,7 +4,7 @@ icon: lucide/list-music
 
 # M3U Export
 
-Downtify automatically generates a standard `EXTM3U` playlist file whenever a Spotify playlist is downloaded — either manually or via the [Playlist Monitor](playlist-monitor.md).
+Kord automatically generates a standard `EXTM3U` playlist file whenever a Spotify playlist is downloaded — either manually or via the [Playlist Monitor](playlist-monitor.md).
 
 ## File location
 
@@ -15,11 +15,11 @@ Downtify automatically generates a standard `EXTM3U` playlist file whenever a Sp
 
 When *Organize by artist* is on, tracks are spread across multiple artist folders, so the M3U is placed in a central `Playlists/` directory instead of the playlist subfolder.
 
-[Liked songs](liked-songs.md) are written to `Playlists/Downtify Liked Songs.m3u` too, whatever the layout and whether or not *Write M3U playlists* is on.
+[Liked songs](liked-songs.md) are written to `Playlists/Kord Liked Songs.m3u` too, whatever the layout and whether or not *Write M3U playlists* is on.
 
 ## Relative paths
 
-Track paths inside the M3U are written **relative to the M3U file itself**, not as absolute paths. This means the same file works whether it is read from inside the Downtify container (`/downloads/…`) or from another consumer that mounts the same library at a different root — for example Jellyfin under `/nas/music/…`. Just point your media server at the same library mount and the playlist will appear as a single unit.
+Track paths inside the M3U are written **relative to the M3U file itself**, not as absolute paths. This means the same file works whether it is read from inside the Kord container (`/downloads/…`) or from another consumer that mounts the same library at a different root — for example Jellyfin under `/nas/music/…`. Just point your media server at the same library mount and the playlist will appear as a single unit.
 
 ## Enabling / disabling
 
@@ -27,7 +27,7 @@ M3U generation is controlled by **Settings → Downloads & files → Write M3U p
 
 ## Cover art
 
-Right below that setting, **Save playlist cover art** (on by default) writes the playlist's own cover image next to its M3U, under the same name — before the tracks, so the folder looks like the playlist from the start. Downtify then shows that artwork for the playlist instead of a grid of its track covers. A playlist you create in the Library gets a mosaic of up to four track covers written the same way. See [Playlist cover art](playlist-cover-art.md).
+Right below that setting, **Save playlist cover art** (on by default) writes the playlist's own cover image next to its M3U, under the same name — before the tracks, so the folder looks like the playlist from the start. Kord then shows that artwork for the playlist instead of a grid of its track covers. A playlist you create in the Library gets a mosaic of up to four track covers written the same way. See [Playlist cover art](playlist-cover-art.md).
 
 ## When it is written
 
@@ -61,7 +61,7 @@ This is compatible with Jellyfin, Navidrome, Plex, VLC, Kodi, Sonos and any othe
 
 ## Playlists you create
 
-**Library → Playlists → New playlist** writes the same kind of M3U under `Playlists/`, with an extra `#EXTDOWNTIFY:manual` line so Downtify can tell it apart from a downloaded Spotify/YouTube playlist. You can rename it, and add or remove songs (including ones from [extra folders](external-library.md)). Deleting that playlist, deleting a track, or unmapping an extra folder updates the M3U; the audio is only deleted when you delete the track itself or an imported playlist.
+**Library → Playlists → New playlist** writes the same kind of M3U under `Playlists/`, with an extra `#EXTDOWNTIFY:manual` line so Kord can tell it apart from a downloaded Spotify/YouTube playlist. You can rename it, and add or remove songs (including ones from [extra folders](external-library.md)). Deleting that playlist, deleting a track, or unmapping an extra folder updates the M3U; the audio is only deleted when you delete the track itself or an imported playlist.
 
 ### Adding songs to a playlist
 

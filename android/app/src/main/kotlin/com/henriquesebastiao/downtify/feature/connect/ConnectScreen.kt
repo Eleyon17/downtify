@@ -105,6 +105,9 @@ import com.henriquesebastiao.downtify.core.model.PairingPayload
 import com.henriquesebastiao.downtify.core.model.ServerAddress
 import com.henriquesebastiao.downtify.core.model.ServerInfo
 import com.henriquesebastiao.downtify.core.network.discovery.DiscoveredServer
+import com.henriquesebastiao.downtify.core.network.session.Session
+import com.henriquesebastiao.downtify.ui.common.CoverUrls
+import com.henriquesebastiao.downtify.ui.common.UserAvatar
 
 @Composable
 fun ConnectRoute(
@@ -158,6 +161,8 @@ fun ConnectRoute(
         localNetworkDenied = localNetworkDenied,
         onAddressChange = viewModel::onAddressChange,
         onPickDiscovered = viewModel::onPickDiscovered,
+        onSwitchSavedProfile = viewModel::switchProfile,
+        onRemoveSavedProfile = viewModel::removeProfile,
         onConnect = viewModel::connect,
         onUsernameChange = viewModel::onUsernameChange,
         onPasswordChange = viewModel::onPasswordChange,
@@ -207,6 +212,8 @@ fun ConnectScreen(
     permissionDenied: Boolean = false,
     localNetworkDenied: Boolean = false,
     onSignUp: ((username: String, password: String, email: String, displayName: String) -> Unit)? = null,
+    onSwitchSavedProfile: (String) -> Unit = {},
+    onRemoveSavedProfile: (String) -> Unit = {},
 ) {
     val step = state.step
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
@@ -237,6 +244,8 @@ fun ConnectScreen(
                                 onScan,
                                 permissionDenied,
                                 localNetworkDenied,
+                                onSwitchSavedProfile,
+                                onRemoveSavedProfile,
                             )
 
                         is ConnectStep.SignIn ->
@@ -303,6 +312,8 @@ private fun AddressStep(
     onScan: () -> Unit,
     permissionDenied: Boolean,
     localNetworkDenied: Boolean,
+    onSwitchSavedProfile: (String) -> Unit = {},
+    onRemoveSavedProfile: (String) -> Unit = {},
 ) {
     val typing = WindowInsets.isImeVisible
     StepColumn {
@@ -311,6 +322,65 @@ private fun AddressStep(
             accent = stringResource(R.string.connect_title_line2),
             small = true,
         )
+        if (!typing && state.savedSessions.isNotEmpty()) {
+            Column(
+                Modifier.padding(horizontal = Spacing.xl),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                Text(
+                    text = stringResource(R.string.profile_saved_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                state.savedSessions.take(3).forEach { acct ->
+                    val avatarUrl = if (acct.userId > 0) {
+                        CoverUrls(acct.baseUrl).userAvatar(acct.userId, acct.hasAvatar, acct.avatarVersion)
+                    } else {
+                        null
+                    }
+                    FilledTonalButton(
+                        onClick = { onSwitchSavedProfile(acct.profileKey) },
+                        enabled = !state.busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        ) {
+                            UserAvatar(
+                                avatarUrl = avatarUrl,
+                                initial = acct.initial,
+                                contentDescription = acct.displayLabel,
+                                size = 26.dp,
+                            )
+                            Text(
+                                text = buildString {
+                                    append(acct.displayLabel)
+                                    if (acct.username.isNotBlank()) append(" (@${acct.username})")
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = { onRemoveSavedProfile(acct.profileKey) },
+                                enabled = !state.busy,
+                                modifier = Modifier.size(28.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(DowntifyIcons.Close),
+                                    contentDescription = stringResource(
+                                        R.string.profile_remove_account,
+                                        acct.displayLabel,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if (state.revoked || localNetworkDenied) {
             Column(Modifier.padding(horizontal = Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 if (state.revoked) Notice(stringResource(R.string.connect_revoked), DowntifyIcons.Unpair)
@@ -868,7 +938,7 @@ private fun ConnectAddressPreview() {
 private val previewInfo = ServerInfo(
     "cf12",
     "nas.local",
-    "Downtify",
+    "Kord",
     "3.8.0",
     1,
     true,

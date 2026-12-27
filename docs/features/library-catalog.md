@@ -4,7 +4,7 @@ icon: lucide/library
 
 # Library catalog & path sync
 
-Downtify keeps a small **catalog** of the files under `/downloads` (the slskd folder, when [slskd files are left in place](slskd-navidrome.md#leave-files-in-place), and [extra folders](external-library.md) you add in Settings) so the Library page, player, M3U export, Navidrome sync and duplicate detection stay consistent when files move or playlists grow.
+Kord keeps a small **catalog** of the files under `/downloads` (the slskd folder, when [slskd files are left in place](slskd-navidrome.md#leave-files-in-place), and [extra folders](external-library.md) you add in Settings) so the Library page, player, M3U export, Navidrome sync and duplicate detection stay consistent when files move or playlists grow.
 
 ## What gets stored
 
@@ -25,14 +25,14 @@ Files are matched across moves by a **content key** — a hash of the file's nam
 
 ### Cache cover art on disk
 
-When enabled, Downtify keeps extracted cover images under `/data/cover_cache`, so the Library and player don't re-read tags for every thumbnail. Safe to turn off anytime; it only costs disk space.
+When enabled, Kord keeps extracted cover images under `/data/cover_cache`, so the Library and player don't re-read tags for every thumbnail. Safe to turn off anytime; it only costs disk space.
 
 ### Fix library paths
 
-Use this after you **move or rename files on disk** outside Downtify, or delete them by hand.
+Use this after you **move or rename files on disk** outside Kord, or delete them by hand.
 
 1. Open **Settings → Library → Fix library paths**.
-2. Downtify scans the library folders and:
+2. Kord scans the library folders and:
     - **updates paths** in the track index and playlist catalog when a file is no longer where it was but the same file (same content key) is found elsewhere;
     - **removes stale entries** for files that no longer exist;
     - **indexes** older entries that were stored before content keys existed;
@@ -43,7 +43,7 @@ It only runs when you press the button (or call `POST /api/library/reconcile`) �
 
 ### Existing music folders
 
-To play a collection that Downtify did not download, add the folders in **Settings → Library** and press **Sync folders**. Files stay on disk; tags are read and artists are matched. See [Existing music folders](external-library.md).
+To play a collection that Kord did not download, add the folders in **Settings → Library** and press **Sync folders**. Files stay on disk; tags are read and artists are matched. See [Existing music folders](external-library.md).
 
 ::: warning
 Rewriting a playlist deletes library files whose tags clearly don't match the Spotify track they're registered for — see [slskd & Navidrome](slskd-navidrome.md#playlist-sync).
@@ -63,7 +63,7 @@ The Library page has four tabs — **Albums**, **Artists**, **Playlists** and **
 
 Opening an album, artist or playlist shows its tracks with **Play**, **Shuffle**, **Add to queue** and **Download as ZIP**. A playlist you created also has **Add songs** and **Rename**; a downloaded playlist page shows how many of its tracks are downloaded, lists the missing ones with **Download missing**, and offers **Watch for new tracks**. **Delete playlist** is in the **⋯** menu: imported playlists delete the audio; a playlist you created only removes the playlist.
 
-**Download as ZIP** saves the selected tracks to the device you're browsing from as a single ZIP, keeping their folder layout — handy when Downtify runs on a home server and you want a batch of tracks locally. Combine it with **Select all** to take everything the current filter shows. The archive is built while it downloads, so nothing is written to the server's disk, and it's capped at 2000 tracks per download.
+**Download as ZIP** saves the selected tracks to the device you're browsing from as a single ZIP, keeping their folder layout — handy when Kord runs on a home server and you want a batch of tracks locally. Combine it with **Select all** to take everything the current filter shows. The archive is built while it downloads, so nothing is written to the server's disk, and it's capped at 2000 tracks per download.
 
 ## API
 

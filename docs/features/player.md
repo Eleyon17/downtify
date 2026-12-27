@@ -4,7 +4,7 @@ icon: lucide/headphones
 
 # Built-in Player
 
-Downtify ships with a web player so you can listen to your downloaded music without a separate app. Hit play on any track, album, artist or playlist in the Library — or on a finished download in the Queue — and the player starts.
+Kord ships with a web player so you can listen to your downloaded music without a separate app. Hit play on any track, album, artist or playlist in the Library — or on a finished download in the Queue — and the player starts.
 
 ## Player bar
 
@@ -45,10 +45,10 @@ Prefer the artwork and the queue without the words? Turn off **Settings → Gene
 Now playing then opens on **Up next** instead. A link to `&panel=lyrics` from before you turned it off lands there too, rather than on an empty tab. The player doesn't ask for a track's lyrics at all while they're hidden.
 
 ::: info Hiding is not deleting
-This only changes what the player shows. Your files keep the lyrics Downtify embedded in them, and the `.lrc` files next to them stay in place, so media servers and other players still see them. Downloads keep fetching lyrics too — that's the separate **Download lyrics** setting under **Tags & lyrics** (see [Lyrics](lyrics.md)).
+This only changes what the player shows. Your files keep the lyrics Kord embedded in them, and the `.lrc` files next to them stay in place, so media servers and other players still see them. Downloads keep fetching lyrics too — that's the separate **Download lyrics** setting under **Tags & lyrics** (see [Lyrics](lyrics.md)).
 :::
 
-Like the theme and the equalizer, the choice is saved in the browser (`localStorage`), so it is per device and per browser, not per Downtify server — you can hide the lyrics on a phone and keep them on a desktop.
+Like the theme and the equalizer, the choice is saved in the browser (`localStorage`), so it is per device and per browser, not per Kord server — you can hide the lyrics on a phone and keep them on a desktop.
 
 ## Equalizer
 
@@ -60,9 +60,9 @@ A ten-band graphic equalizer, in the **Equalizer** panel of Now playing (or pres
 - **On/off switch** and **Reset** (back to Flat, preamp 0, off). Moving a band or picking a preset also switches the equalizer on.
 - The curve behind the sliders is the combined response of all bands.
 
-Boosting bands would push loud music past full scale and distort it, so Downtify automatically lowers the volume by the curve's highest boost — the panel says by how much. That keeps the peak at 0 dB, so a boosted preset reshapes the sound rather than just making it louder. Raising the preamp above 0 dB removes that safety margin, and the panel warns that loud passages may distort.
+Boosting bands would push loud music past full scale and distort it, so Kord automatically lowers the volume by the curve's highest boost — the panel says by how much. That keeps the peak at 0 dB, so a boosted preset reshapes the sound rather than just making it louder. Raising the preamp above 0 dB removes that safety margin, and the panel warns that loud passages may distort.
 
-The settings are saved in the browser (`localStorage`) and apply to everything you play, in every tab, until you change them. They're per browser, not per Downtify server.
+The settings are saved in the browser (`localStorage`) and apply to everything you play, in every tab, until you change them. They're per browser, not per Kord server.
 
 ### Browser support
 
@@ -86,7 +86,7 @@ Every track's menu (the **⋯** button, or right-click on desktop) has:
 
 The same actions apply to a multi-track selection in the Library.
 
-The queue, the current track, its position, shuffle and repeat are remembered, so reopening Downtify resumes where you left off (queues of more than 2000 tracks aren't remembered). Deleted files drop out of the queue automatically.
+The queue, the current track, its position, shuffle and repeat are remembered, so reopening Kord resumes where you left off (queues of more than 2000 tracks aren't remembered). Deleted files drop out of the queue automatically.
 
 ## Keyboard and media keys
 

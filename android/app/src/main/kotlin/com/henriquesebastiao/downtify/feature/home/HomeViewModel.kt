@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.invites.InvitesRepository
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
+import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
 import com.henriquesebastiao.downtify.core.data.library.RecentsRepository
 import com.henriquesebastiao.downtify.core.data.library.SyncStatus
+import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
 import com.henriquesebastiao.downtify.core.data.session.ConnectionState
 import com.henriquesebastiao.downtify.core.data.session.ServerRepository
 import com.henriquesebastiao.downtify.core.data.sync.SyncCoordinator
@@ -66,16 +68,18 @@ data class HomeUiState(
     val storyBlend: BlendPlaylist? = null,
     val profile: UserProfile? = null,
     val inviteBadgeCount: Int = 0,
+    val isOffline: Boolean = false,
 )
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val library: LibraryRepository,
     recents: RecentsRepository,
-    server: ServerRepository,
+    private val server: ServerRepository,
     private val sync: SyncCoordinator,
     private val player: PlayerController,
     private val invites: InvitesRepository,
+    private val offline: OfflineRepository,
 ) : ViewModel() {
 
     private val remoteMix = MutableStateFlow<SuggestedMixDto?>(null)
@@ -111,15 +115,27 @@ class HomeViewModel @Inject constructor(
             combine(invites.blends, invites.blendDetails, storyBlendId, ::Triple),
             ::Triple,
         ),
-        combine(server.connection, server.session, server.serverInfo, ::Triple),
+        combine(
+            combine(server.connection, server.session, server.serverInfo, ::Triple),
+            combine(server.isOffline, offline.state, ::Pair),
+            ::Pair,
+        ),
         combine(player.nowPlaying, player.recentTrackIds, ::Pair),
-    ) { libGroup, mixGroup, inviteGroup, serverGroup, playerGroup ->
-        val (snapshot, _, playlists) = libGroup
+    ) { libGroup, mixGroup, inviteGroup, serverPair, playerGroup ->
+        val (rawSnapshot, _, playlists) = libGroup
         val (_, mixDto, serverRecentPlays) = mixGroup
         val (syncStatus, profilePair, blendGroup) = inviteGroup
         val (profile, badgeCount) = profilePair
         val (activeBlends, blendDetails, currentStoryId) = blendGroup
+        val (serverGroup, offlinePair) = serverPair
         val (connection, session, info) = serverGroup
+        val (isOffline, offlineState) = offlinePair
+        val downloadedIds = offlineState?.files?.keys.orEmpty()
+        val snapshot = if (rawSnapshot != null && isOffline) {
+            LibrarySnapshot(rawSnapshot.tracks.filter { it.id in downloadedIds })
+        } else {
+            rawSnapshot
+        }
         val (playing, playedIds) = playerGroup
         val resolvedStory = currentStoryId?.let { id ->
             blendDetails[id] ?: activeBlends.firstOrNull { it.id == id }
@@ -212,7 +228,30 @@ class HomeViewModel @Inject constructor(
         } else {
             emptyList()
         }
-        val homePlaylists = playlists
+        val filteredPlaylists = if (isOffline) {
+            playlists.mapNotNull { pl ->
+                val playableIds = pl.trackIds.filter { it in downloadedIds }
+                if (playableIds.isEmpty()) null else pl.copy(trackIds = playableIds)
+            }
+        } else {
+            playlists
+        }
+        val filteredBlends = if (isOffline) {
+            activeBlends.mapNotNull { bl ->
+                val sourceIds = bl.trackIds.ifEmpty {
+                    playlists.firstOrNull { it.name == bl.playlistName }?.trackIds.orEmpty()
+                }
+                val playableIds = sourceIds.filter { it in downloadedIds }
+                if (playableIds.isEmpty()) {
+                    null
+                } else {
+                    bl.copy(trackIds = playableIds, trackCount = playableIds.size)
+                }
+            }
+        } else {
+            activeBlends
+        }
+        val homePlaylists = filteredPlaylists
             .filter { it.trackIds.isNotEmpty() && !it.hidden }
             .sortedWith(
                 compareByDescending<Playlist> { it.liked }
@@ -221,30 +260,31 @@ class HomeViewModel @Inject constructor(
             )
             .take(HOME_PLAYLIST_LIMIT)
         HomeUiState(
-            loading = snapshot == null,
+            loading = rawSnapshot == null,
             serverName = session?.serverName.orEmpty().ifBlank { session?.baseUrl?.substringAfter("://").orEmpty() },
             status = when {
                 connection == ConnectionState.DifferentServer -> ServerStatus.DifferentServer
+                isOffline || syncStatus is SyncStatus.Failed -> ServerStatus.Unreachable
                 syncStatus == SyncStatus.Syncing -> ServerStatus.Syncing
-                connection == ConnectionState.Unreachable || syncStatus is SyncStatus.Failed -> ServerStatus.Unreachable
                 else -> ServerStatus.Streaming
             },
             jumpBackIn = emptyList(),
             recentlyAdded = newest.take(RECENTLY_ADDED_SIZE),
-            favoritePlaylists = playlists.filter { it.favorite && !it.liked }.sortedBy { it.title.lowercase() },
+            favoritePlaylists = filteredPlaylists.filter { it.favorite && !it.liked }.sortedBy { it.title.lowercase() },
             suggestedMix = mixUi,
             refreshing = syncStatus == SyncStatus.Syncing,
             libraryEmpty = snapshot?.isEmpty == true,
-            showDiscover = info?.capabilities?.discover == true,
-            showPodcasts = info?.capabilities?.podcasts == true,
+            showDiscover = !isOffline && info?.capabilities?.discover == true,
+            showPodcasts = !isOffline && info?.capabilities?.podcasts == true,
             recentTracks = resolvedRecentTracks,
             playingTrackId = playing.trackId,
             isPlaying = playing.isPlaying,
             playlists = homePlaylists,
-            blends = activeBlends,
+            blends = filteredBlends,
             storyBlend = resolvedStory,
             profile = profile ?: session?.username?.takeIf { it.isNotBlank() }?.let { UserProfile(username = it) },
             inviteBadgeCount = badgeCount,
+            isOffline = isOffline,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
 
@@ -288,7 +328,13 @@ class HomeViewModel @Inject constructor(
     }
 
     fun playPlaylist(playlist: Playlist) {
-        val tracks = library.library.value?.tracks(playlist.trackIds).orEmpty()
+        val rawTracks = library.library.value?.tracks(playlist.trackIds).orEmpty()
+        val downloadedIds = offline.state.value?.files?.keys.orEmpty()
+        val tracks = if (server.isOffline.value) {
+            rawTracks.filter { it.id in downloadedIds }
+        } else {
+            rawTracks
+        }
         if (tracks.isEmpty()) return
         player.recordRecentTrack(tracks.first().id)
         val ctx = if (playlist.liked) {
@@ -303,7 +349,13 @@ class HomeViewModel @Inject constructor(
         val pl = uiState.value.playlists.firstOrNull { it.name == blend.playlistName }
             ?: library.playlists.value.firstOrNull { it.name == blend.playlistName }
         val trackIds = blend.trackIds.ifEmpty { pl?.trackIds.orEmpty() }
-        val tracks = library.library.value?.tracks(trackIds).orEmpty()
+        val rawTracks = library.library.value?.tracks(trackIds).orEmpty()
+        val downloadedIds = offline.state.value?.files?.keys.orEmpty()
+        val tracks = if (server.isOffline.value) {
+            rawTracks.filter { it.id in downloadedIds }
+        } else {
+            rawTracks
+        }
         if (tracks.isEmpty()) return
         player.recordRecentTrack(tracks.first().id)
         player.play(

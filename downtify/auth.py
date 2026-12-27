@@ -94,6 +94,10 @@ def allows(held: str, needed: str) -> bool:
 
 #: The cookie a signed-in browser carries.
 SESSION_COOKIE = 'downtify_session'
+#: HttpOnly vault of signed-in session tokens remembered on this browser
+#: for 1-tap quick profile switching.
+SAVED_SESSIONS_COOKIE = 'downtify_saved_sessions'
+MAX_SAVED_SESSIONS = 10
 #: How long a web session lasts without being used.
 SESSION_TTL = timedelta(days=30)
 #: A web session's expiry is pushed back at most this often.
@@ -868,6 +872,8 @@ RULES: list[tuple[frozenset[str], re.Pattern[str], str]] = [
         (_READ, r'^/api/auth/status$', PUBLIC),
         (_m('POST'), r'^/api/auth/login$', PUBLIC),
         (_m('POST'), r'^/api/auth/logout$', PUBLIC),
+        (_m('POST'), r'^/api/auth/switch$', PUBLIC),
+        (_m('POST'), r'^/api/auth/accounts/remove$', PUBLIC),
         (_m('POST'), r'^/api/auth/signup$', PUBLIC),
         (_m('POST'), r'^/api/auth/google$', PUBLIC),
         (_READ, r'^/api/auth/google/login$', PUBLIC),
@@ -1066,7 +1072,7 @@ def _cookie(scope: MutableMapping[str, Any], name: str) -> str:
     return ''
 
 
-def _same_origin(scope: MutableMapping[str, Any], trusted: list[Any]) -> bool:
+def same_origin(scope: MutableMapping[str, Any], trusted: list[Any]) -> bool:
     """Whether the request's ``Origin`` (or ``Referer``) is this host.
     A request with neither (a non-browser client) passes.
     ``X-Forwarded-Host`` only counts from a trusted proxy."""
@@ -1148,9 +1154,12 @@ def open_principal(store: AuthStore) -> Optional[Principal]:
 
 
 def auth_disabled_from_env() -> bool:
-    """``DOWNTIFY_DISABLE_AUTH``: ``true`` turns accounts and sign-in off."""
+    """``KORD_DISABLE_AUTH`` / ``DOWNTIFY_DISABLE_AUTH``: ``true`` turns accounts and sign-in off."""
 
-    raw = os.getenv('DOWNTIFY_DISABLE_AUTH', '').strip().lower()
+    raw = (
+        os.getenv('KORD_DISABLE_AUTH')
+        or os.getenv('DOWNTIFY_DISABLE_AUTH', '')
+    ).strip().lower()
     return raw in {'1', 'true', 'yes', 'on'}
 
 
@@ -1158,6 +1167,24 @@ def session_cookie(scope: MutableMapping[str, Any]) -> str:
     """The web session cookie a request carries, or ``''``."""
 
     return _cookie(scope, SESSION_COOKIE)
+
+
+def saved_session_tokens(scope: MutableMapping[str, Any]) -> list[str]:
+    """Remembered browser session tokens for multi-profile quick switching."""
+
+    raw = _cookie(scope, SAVED_SESSIONS_COOKIE)
+    if not raw:
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for part in raw.split('|'):
+        tok = part.strip()
+        if tok and tok not in seen and re.match(r'^[A-Za-z0-9_-]{16,128}$', tok):
+            seen.add(tok)
+            out.append(tok)
+            if len(out) >= MAX_SAVED_SESSIONS:
+                break
+    return out
 
 
 class AuthMiddleware:
@@ -1237,7 +1264,7 @@ class AuthMiddleware:
             principal is not None
             and principal.kind in {'session', 'open'}
             and (method in _UNSAFE or kind == 'websocket')
-            and not _same_origin(scope, self._trusted)
+            and not same_origin(scope, self._trusted)
         ):
             await self._deny(scope, send, 403, 'Cross-site request refused')
             return
@@ -1293,7 +1320,7 @@ class AuthMiddleware:
             (b'cache-control', b'no-store'),
         ]
         if status == 401:
-            headers.append((b'www-authenticate', b'Bearer realm="Downtify"'))
+            headers.append((b'www-authenticate', b'Bearer realm="Kord"'))
         await send({
             'type': 'http.response.start',
             'status': status,

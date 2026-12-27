@@ -13,7 +13,7 @@ data class ServerInfo(
     /** Whether this app can talk to the server at all. */
     val compatibility: Compatibility
         get() = when {
-            product != PRODUCT -> Compatibility.NotDowntify
+            product !in ACCEPTED_PRODUCTS -> Compatibility.NotDowntify
             apiVersion > SUPPORTED_API_VERSION -> Compatibility.TooNew
             else -> Compatibility.Ok
         }
@@ -21,7 +21,8 @@ data class ServerInfo(
     enum class Compatibility { Ok, NotDowntify, TooNew }
 
     companion object {
-        const val PRODUCT = "Downtify"
+        const val PRODUCT = "Kord"
+        val ACCEPTED_PRODUCTS = setOf("Kord", "Downtify")
 
         /** The highest `api_version` this app understands. */
         const val SUPPORTED_API_VERSION = 1

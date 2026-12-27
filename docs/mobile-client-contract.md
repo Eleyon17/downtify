@@ -4,7 +4,7 @@ icon: lucide/file-code
 
 # Mobile Client Contract
 
-How an app (the official Android client, or any other) talks to a Downtify server: **discover → check → pair → sync → stream → report**. Everything here is `api_version` **1**; the full request/response shapes of each endpoint are in the [API reference](api-reference.md#server-and-sign-in). User-facing behaviour (pairing, accounts, transcoding limits) is described in [Mobile Apps](features/mobile-apps.md) and [Users & Sign-in](features/users.md).
+How an app (the official Android client, or any other) talks to a Kord server: **discover → check → pair → sync → stream → report**. Everything here is `api_version` **1**; the full request/response shapes of each endpoint are in the [API reference](api-reference.md#server-and-sign-in). User-facing behaviour (pairing, accounts, transcoding limits) is described in [Mobile Apps](features/mobile-apps.md) and [Users & Sign-in](features/users.md).
 
 ## 1. Discover
 
@@ -14,7 +14,7 @@ Browse mDNS/DNS-SD for **`_downtify._tcp`** (Android: `NsdManager`). Each servic
 |-----|---------|---------|
 | `id` | `cf12b3c4…` | Server id (stable; same as `server_id` below) |
 | `name` | `nas` | Server name, editable in Settings → Apps |
-| `version` | `3.2.0` | Downtify version |
+| `version` | `3.2.0` | Kord version |
 | `api` | `1` | API version |
 | `port` | `8000` | Port |
 | `scheme` | `http` | `http` (a reverse proxy in front may offer `https` — the user types that address) |
@@ -30,7 +30,7 @@ Build the address from the resolved host + `port`. Discovery is a convenience: a
 {
   "server_id": "cf12b3c4f530731551690cc62b1365a1",
   "name": "nas",
-  "product": "Downtify",
+  "product": "Kord",
   "version": "3.2.0",
   "api_version": 1,
   "require_sign_in": true,
@@ -41,7 +41,7 @@ Build the address from the resolved host + `port`. Discovery is a convenience: a
 }
 ```
 
-- Refuse to continue when `product` isn't `Downtify` or `api_version` is higher than the app knows.
+- Refuse to continue when `product` isn't `Kord` or `api_version` is higher than the app knows.
 - Remember `server_id`: it identifies the server across address changes. When the address later answers with a different id, it's a different server.
 - Use `capabilities` to enable features (e.g. hide mobile-data quality when `transcoding.available` is false).
 
@@ -134,7 +134,7 @@ GET /api/v1/tracks/{id}/stream?format=opus&bitrate=160  # transcoded (opus | aac
 ```
 
 - Full **HTTP Range** support (`206`, `Content-Range`, `Accept-Ranges: bytes`), exact `Content-Length`, `Content-Type` (`audio/flac`, `audio/mpeg`, `audio/mp4`, `audio/ogg`). `HEAD` works too.
-- `X-Downtify-Transcoded: opus/160` for a transcoded copy; `no` when the original was served because it already fits (lossy and not above the requested bitrate).
+- `X-Kord-Transcoded: opus/160` for a transcoded copy; `no` when the original was served because it already fits (lossy and not above the requested bitrate).
 - A transcoded copy is made on the first request (the request waits — a few seconds for a song) and cached; after that it behaves like a file. Set a generous read timeout (≥ 60 s) for transcoded requests.
 - **Offline copies:** the same URL, with `download=true` for a `Content-Disposition` filename. Resume interrupted downloads with `Range`. Use the size from `Content-Length` (or the track's `size` for originals) for storage planning.
 - Media3: set the `Authorization` header on the `DataSource.Factory` (`DefaultHttpDataSource.Factory().setDefaultRequestProperties(...)`); cache with `CacheDataSource`.
@@ -159,7 +159,7 @@ Authorization: Bearer <token>
 
 - Prepend the base address. Valid for `GET`/`HEAD` of exactly that path and those parameters, until `exp`, while the device stays paired. `ttl` 60 s – 24 h.
 - Signable paths: `/api/v1/tracks/…`, `/downloads/…`, `/media/…`, `/cover`, `/playlist-cover`.
-- CORS: responses allow any origin and expose `Accept-Ranges`, `Content-Length`, `Content-Range`, `ETag`, `X-Downtify-Transcoded`.
+- CORS: responses allow any origin and expose `Accept-Ranges`, `Content-Length`, `Content-Range`, `ETag`, `X-Kord-Transcoded`.
 - The receiver must be able to reach the server's address (same network, or a public HTTPS address).
 
 ## 7. Live updates (WebSocket)

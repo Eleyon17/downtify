@@ -24,13 +24,14 @@ class CarLibraryTest {
         assertEquals(listOf("b", "a"), catalog().children(CarLibrary.TRACKS)!!.map { it.track!!.id })
     }
 
-    @Test fun `playlist order and selected position survive browsing`() {
+    @Test fun `playlist tracks sort A-Z with letter groups and selected position survives browsing`() {
         val index = catalog(listOf(Playlist("list:/été", false, "", listOf("a", "gone", "b"))))
         val playlist = index.children(CarLibrary.PLAYLISTS)!!.single()
         val rows = index.children(playlist.id)!!
-        assertEquals(listOf("a", "b"), rows.map { it.track!!.id })
+        assertEquals(listOf("b", "a"), rows.map { it.track!!.id })
+        assertEquals(listOf("B", "E"), rows.map { it.groupTitle })
         val playback = index.playback(rows[1].id)!!
-        assertEquals(listOf(first, second), playback.first)
+        assertEquals(listOf(second, first), playback.first)
         assertEquals(1, playback.second)
     }
 
@@ -45,7 +46,22 @@ class CarLibraryTest {
         val rows = index.children(folder.id)!!
         assertEquals(3, rows.map { it.id }.distinct().size)
         assertEquals(2, index.playback(rows.last().id)!!.second)
-        assertEquals(listOf(first, second, first), index.playback(rows.last().id)!!.first)
+        assertEquals(listOf(second, first, first), index.playback(rows.last().id)!!.first)
+    }
+
+    @Test fun `large playlist stays a single flat A-Z list without range subfolders`() {
+        val tracks = (0 until 250).map { i ->
+            val prefix = ('A' + (24 - (i % 25)))
+            track("p$i", "$prefix Song %03d".format(i), "Artist", "Album")
+        }
+        val playlist = Playlist("Mega Mix", false, "", tracks.map { it.id })
+        val index = CarLibrary(LibrarySnapshot(tracks), listOf(playlist), emptyList(), emptySet())
+        val folder = index.children(CarLibrary.PLAYLISTS)!!.single()
+        val rows = index.children(folder.id)!!
+        assertEquals(250, rows.size)
+        assertTrue(rows.all { it.track != null && !it.groupTitle.isNullOrBlank() })
+        assertEquals("A", rows.first().groupTitle)
+        assertEquals("Y", rows.last().groupTitle)
     }
 
     @Test fun `favorites preserve the native liked order and omit missing IDs`() {

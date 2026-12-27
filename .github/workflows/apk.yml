@@ -68,8 +68,8 @@ jobs:
         id: package
         run: |
           TAG="$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n1)"
-          TAG="${TAG:-v13}"
-          APK_NAME="downtify-${TAG}.apk"
+          TAG="${TAG:-v16}"
+          APK_NAME="kord-${TAG}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$APK_NAME"
           sha256sum "$APK_NAME" > "${APK_NAME}.sha256"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
@@ -98,5 +98,5 @@ jobs:
           elif [ -f "docs/releases/${TAG}.md" ]; then
             gh release create "$TAG" "$APK" "${APK}.sha256" --title "$TAG" --notes-file "docs/releases/${TAG}.md"
           else
-            gh release create "$TAG" "$APK" "${APK}.sha256" --title "$TAG" --notes "Downtify $TAG release with native Android APK"
+            gh release create "$TAG" "$APK" "${APK}.sha256" --title "$TAG" --notes "Kord $TAG release with native Android APK"
           fi

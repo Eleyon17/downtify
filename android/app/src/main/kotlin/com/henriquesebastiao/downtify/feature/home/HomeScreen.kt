@@ -87,6 +87,7 @@ import com.henriquesebastiao.downtify.feature.invites.BlendStoryDialog
 import com.henriquesebastiao.downtify.ui.common.CoverCard
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.PreviewData
+import com.henriquesebastiao.downtify.ui.common.ProfileSwitcherHost
 import com.henriquesebastiao.downtify.ui.common.UserAvatar
 import com.henriquesebastiao.downtify.ui.common.UserAvatarStack
 import com.henriquesebastiao.downtify.ui.common.albumSubtitle
@@ -177,6 +178,12 @@ fun HomeScreen(
     onOpenBlendStory: (BlendPlaylist?) -> Unit = {},
     onOpenBlendPlaylist: (BlendPlaylist) -> Unit = {},
 ) {
+    var showProfileSwitcher by rememberSaveable { mutableStateOf(false) }
+    ProfileSwitcherHost(
+        open = showProfileSwitcher,
+        onDismiss = { showProfileSwitcher = false },
+        onOpenInvites = onOpenInvites,
+    )
     Scaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0),
@@ -219,6 +226,12 @@ fun HomeScreen(
                 },
                 actions = {
                     CircleButton(
+                        DowntifyIcons.Repeat,
+                        stringResource(R.string.profile_switch_action),
+                        { showProfileSwitcher = true },
+                        Modifier.padding(end = Spacing.xs),
+                    )
+                    CircleButton(
                         DowntifyIcons.Settings,
                         stringResource(R.string.action_settings),
                         onOpenSettings,
@@ -250,9 +263,13 @@ fun HomeScreen(
                     state.libraryEmpty -> item(key = "empty") {
                         if (state.favoritePlaylists.isNotEmpty()) HomeAccess(state, onOpenRecent)
                         EmptyState(
-                            icon = DowntifyIcons.Library,
-                            title = stringResource(R.string.home_empty_title),
-                            body = stringResource(R.string.home_empty_body),
+                            icon = if (state.isOffline) DowntifyIcons.Offline else DowntifyIcons.Library,
+                            title = stringResource(
+                                if (state.isOffline) R.string.offline_empty_title else R.string.home_empty_title,
+                            ),
+                            body = stringResource(
+                                if (state.isOffline) R.string.offline_empty_body else R.string.home_empty_body,
+                            ),
                             hero = true,
                         )
                     }

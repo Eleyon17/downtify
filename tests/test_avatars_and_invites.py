@@ -112,9 +112,13 @@ def test_invite_store_rules_and_preferences(tmp_path: Path) -> None:
     assert accepted['status'] == 'accepted'
     assert accepted['unread'] is False
 
-    # Blocking invites via preferences prevents further invites.
+    # Blocking invites via preferences prevents further invites;
+    # peer lookup requires a 2+ character username search query.
     users.set_preferences(sam['id'], {'allow_blend_invites': 'nobody'})
-    peers = invites.list_peers(alex['id'])
+    assert invites.list_peers(alex['id']) == []
+    assert invites.search_peers(alex['id'], 's') == []
+    assert invites.search_peers(alex['id'], '%%') == []
+    peers = invites.search_peers(alex['id'], '@sa')
     sam_peer = next(p for p in peers if p['id'] == sam['id'])
     assert sam_peer['accepts_invites'] is False
 
@@ -166,6 +170,11 @@ def test_http_and_mobile_avatar_and_invite_endpoints(
     assert fetched.status_code == 200
     assert fetched.headers['content-type'] == 'image/png'
     assert fetched.content == png
+
+    # Peers endpoint never lists everyone on empty query, only on 2+ char search.
+    assert client.get('/api/me/invites/peers').json()['peers'] == []
+    found_peers = client.get('/api/me/invites/peers?q=@sa').json()['peers']
+    assert [p['username'] for p in found_peers] == ['sam']
 
     invite_id = client.post(
         '/api/me/invites',

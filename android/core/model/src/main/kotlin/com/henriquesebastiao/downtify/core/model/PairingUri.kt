@@ -10,17 +10,18 @@ import java.net.URLDecoder
  */
 data class PairingPayload(val baseUrl: String, val serverId: String, val code: String) {
     companion object {
-        private const val SCHEME = "downtify"
+        private val SCHEMES = setOf("kord", "downtify")
         private const val HOST = "pair"
 
-        /** The payload in [text], or null when it isn't a Downtify pairing code. */
+        /** The payload in [text], or null when it isn't a Kord/Downtify pairing code. */
         fun parse(text: String): PairingPayload? {
             val uri = try {
                 URI(text.trim())
             } catch (_: URISyntaxException) {
                 return null
             }
-            if (!uri.scheme.equals(SCHEME, ignoreCase = true) || !uri.host.equals(HOST, ignoreCase = true)) {
+            val scheme = uri.scheme?.lowercase()
+            if (scheme !in SCHEMES || !uri.host.equals(HOST, ignoreCase = true)) {
                 return null
             }
             val params = queryParams(uri.rawQuery ?: return null)

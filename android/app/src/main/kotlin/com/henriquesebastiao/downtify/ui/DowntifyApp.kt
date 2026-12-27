@@ -10,21 +10,36 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
@@ -47,6 +62,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -62,6 +79,7 @@ import androidx.navigation.compose.rememberNavController
 import com.henriquesebastiao.downtify.AppState
 import com.henriquesebastiao.downtify.MainViewModel
 import com.henriquesebastiao.downtify.R
+import com.henriquesebastiao.downtify.core.designsystem.component.DowntifyIcons
 import com.henriquesebastiao.downtify.core.designsystem.theme.LocalFloatingNavBar
 import com.henriquesebastiao.downtify.core.designsystem.theme.Spacing
 import com.henriquesebastiao.downtify.core.model.PlaybackContext
@@ -135,6 +153,7 @@ import kotlinx.coroutines.launch
 fun DowntifyApp(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     val appState by viewModel.appState.collectAsStateWithLifecycle()
     val pairingRequest by viewModel.pairingRequest.collectAsStateWithLifecycle()
+    val isOffline by viewModel.isOffline.collectAsStateWithLifecycle()
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         when (val state = appState) {
             AppState.Loading -> Unit
@@ -148,7 +167,10 @@ fun DowntifyApp(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                 // Opening a pairing link while paired does nothing: unpair in Settings first.
                 LaunchedEffect(pairingRequest) { if (pairingRequest != null) viewModel.consumePairingRequest() }
                 CompositionLocalProvider(LocalCoverUrls provides remember(state.baseUrl) { CoverUrls(state.baseUrl) }) {
-                    MainShell()
+                    MainShell(
+                        isOffline = isOffline,
+                        onRetryConnection = viewModel::retryConnection,
+                    )
                 }
             }
         }
@@ -156,7 +178,10 @@ fun DowntifyApp(viewModel: MainViewModel, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MainShell() {
+private fun MainShell(
+    isOffline: Boolean = false,
+    onRetryConnection: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val destination = backStack?.destination
@@ -230,50 +255,68 @@ private fun MainShell() {
                 },
                 layoutType = if (noBar) NavigationSuiteType.None else adaptiveLayout,
             ) {
-                // The content runs on behind the mini player and the floating bar, as in PixelPlayer:
-                // they float over its end, and the screens pad their lists by what they cover.
-                Box(Modifier.fillMaxSize()) {
-                    // What sits at the bottom clears the system's navigation bar, unless the full-width bar
-                    // under it already does; the screens above then leave no room for it themselves.
-                    val fullWidthBar = !noBar && phone
-                    val bottomStack = (miniPlayer || floatingBar) && !fullWidthBar
-                    val content = if (bottomStack) {
-                        Modifier.consumeWindowInsets(
-                            WindowInsets.navigationBars,
+                Column(Modifier.fillMaxSize()) {
+                    AnimatedVisibility(visible = isOffline) {
+                        OfflineModeBanner(
+                            onOpenDownloads = {
+                                if (expansion.expanded) {
+                                    scope.launch { expansion.collapse() }
+                                }
+                                navController.navigate(DownloadsDestination) { launchSingleTop = true }
+                            },
+                            onRetry = onRetryConnection,
                         )
-                    } else {
+                    }
+                    // The content runs on behind the mini player and the floating bar, as in PixelPlayer:
+                    // they float over its end, and the screens pad their lists by what they cover.
+                    Box(
                         Modifier
-                    }
-                    var stackHeight by remember { mutableStateOf(0.dp) }
-                    val covered = if (miniPlayer || floatingBar) stackHeight else 0.dp
-                    CompositionLocalProvider(LocalBottomBarsInset provides covered) {
-                        Box(Modifier.fillMaxSize().then(content)) {
-                            MoveToTrashHost(onMessage = { text -> scope.launch { snackbar.showSnackbar(text) } }) {
-                                AppNavHost(navController, onOpenTab = openTab)
-                            }
-                        }
-                    }
-                    if (miniPlayer || floatingBar) {
-                        val density = LocalDensity.current
-                        Column(
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .then(if (isOffline) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier),
+                    ) {
+                        // What sits at the bottom clears the system's navigation bar, unless the full-width bar
+                        // under it already does; the screens above then leave no room for it themselves.
+                        val fullWidthBar = !noBar && phone
+                        val bottomStack = (miniPlayer || floatingBar) && !fullWidthBar
+                        val content = if (bottomStack) {
+                            Modifier.consumeWindowInsets(
+                                WindowInsets.navigationBars,
+                            )
+                        } else {
                             Modifier
-                                .align(Alignment.BottomCenter)
-                                // Measured with the system bar's padding: that's covered too.
-                                .onSizeChanged { stackHeight = with(density) { it.height.toDp() } }
-                                .then(if (fullWidthBar) Modifier else Modifier.navigationBarsPadding()),
-                        ) {
-                            if (miniPlayer) {
-                                MiniPlayerHost(
-                                    player = player,
-                                    expansion = expansion,
-                                    onOpen = { scope.launch { expansion.expand() } },
-                                    attached = floatingBar,
-                                )
-                            }
-                            if (floatingBar) FloatingNavBar(currentTab, openTab, attached = miniPlayer)
                         }
+                        var stackHeight by remember { mutableStateOf(0.dp) }
+                        val covered = if (miniPlayer || floatingBar) stackHeight else 0.dp
+                        CompositionLocalProvider(LocalBottomBarsInset provides covered) {
+                            Box(Modifier.fillMaxSize().then(content)) {
+                                MoveToTrashHost(onMessage = { text -> scope.launch { snackbar.showSnackbar(text) } }) {
+                                    AppNavHost(navController, onOpenTab = openTab)
+                                }
+                            }
+                        }
+                        if (miniPlayer || floatingBar) {
+                            val density = LocalDensity.current
+                            Column(
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    // Measured with the system bar's padding: that's covered too.
+                                    .onSizeChanged { stackHeight = with(density) { it.height.toDp() } }
+                                    .then(if (fullWidthBar) Modifier else Modifier.navigationBarsPadding()),
+                            ) {
+                                if (miniPlayer) {
+                                    MiniPlayerHost(
+                                        player = player,
+                                        expansion = expansion,
+                                        onOpen = { scope.launch { expansion.expand() } },
+                                        attached = floatingBar,
+                                    )
+                                }
+                                if (floatingBar) FloatingNavBar(currentTab, openTab, attached = miniPlayer)
+                            }
+                        }
+                        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = covered))
                     }
-                    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = covered))
                 }
             }
             if (hasMedia) {
@@ -291,6 +334,85 @@ private fun MainShell() {
             }
         }
     }
+
+@Composable
+private fun OfflineModeBanner(
+    onOpenDownloads: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        color = scheme.errorContainer,
+        contentColor = scheme.onErrorContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(scheme.errorContainer)
+            .statusBarsPadding(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            Icon(
+                painter = painterResource(DowntifyIcons.Offline),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.offline_banner_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(R.string.offline_banner_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            TextButton(
+                onClick = onOpenDownloads,
+                colors = ButtonDefaults.textButtonColors(contentColor = scheme.onErrorContainer),
+                contentPadding = PaddingValues(horizontal = Spacing.xs),
+                modifier = Modifier.heightIn(min = 32.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.offline_banner_downloads),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            FilledTonalButton(
+                onClick = onRetry,
+                shape = CircleShape,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = scheme.onErrorContainer.copy(alpha = 0.14f),
+                    contentColor = scheme.onErrorContainer,
+                ),
+                contentPadding = PaddingValues(horizontal = Spacing.md, vertical = 4.dp),
+                modifier = Modifier.heightIn(min = 32.dp),
+            ) {
+                Icon(
+                    painter = painterResource(DowntifyIcons.Refresh),
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.offline_banner_retry),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun AppNavHost(

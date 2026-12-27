@@ -5,7 +5,7 @@ export function userDisplayLabel(user) {
   const display = String(user?.display_name || '').trim()
   if (display) return display
   const username = String(user?.username || '').trim()
-  return username || 'Downtify'
+  return username || 'Kord'
 }
 
 /** Single uppercase initial for accounts without a profile photo. */

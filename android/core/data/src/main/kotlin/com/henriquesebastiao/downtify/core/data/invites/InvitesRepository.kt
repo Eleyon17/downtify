@@ -27,7 +27,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
@@ -76,6 +78,41 @@ class InvitesRepository @Inject constructor(
         prefs.badgeCount(unread, pending)
     }.stateIn(scope, SharingStarted.Eagerly, 0)
 
+    init {
+        scope.launch {
+            var lastToken: String? = null
+            sessions.session.distinctUntilChangedBy { it?.token }.collect { active ->
+                val nextToken = active?.token
+                if (lastToken != null && lastToken != nextToken) {
+                    mutableProfile.value = null
+                    mutableIncoming.value = emptyList()
+                    mutableOutgoing.value = emptyList()
+                    mutablePeers.value = emptyList()
+                    mutableBlends.value = emptyList()
+                    mutableBlendDetails.value = emptyMap()
+                    mutableUnreadCount.value = 0
+                    mutablePendingCount.value = 0
+                }
+                lastToken = nextToken
+                if (active != null) {
+                    refresh()
+                }
+            }
+        }
+    }
+
+    private fun syncSessionProfile(profile: UserProfile) {
+        sessions.update { current ->
+            current.copy(
+                userId = if (profile.id > 0) profile.id else current.userId,
+                username = profile.username.ifBlank { current.username },
+                displayName = profile.displayName,
+                hasAvatar = profile.hasAvatar,
+                avatarVersion = profile.avatarVersion,
+            )
+        }
+    }
+
     private fun mainApi(): DowntifyApi? = sessions.current?.baseUrl?.let(apis::create)
 
     private fun invitesApi(): InvitesApi? = sessions.current?.baseUrl?.let(apis::createInvites)
@@ -94,7 +131,10 @@ class InvitesRepository @Inject constructor(
         val api = mainApi() ?: return
         try {
             val me = api.me()
-            me.user?.let { mutableProfile.value = it.toProfile() }
+            me.user?.toProfile()?.let { profile ->
+                mutableProfile.value = profile
+                syncSessionProfile(profile)
+            }
             mutablePreferences.value = me.preferences.toInvitePreferences()
         } catch (e: CancellationException) {
             throw e
@@ -245,15 +285,32 @@ class InvitesRepository @Inject constructor(
         }
     }
 
-    suspend fun loadPeers() {
-        val api = invitesApi() ?: return
-        try {
-            mutablePeers.value = api.listPeers().peers.map { it.toModel() }
+    suspend fun searchPeers(query: String): List<InviteUserSummary> {
+        val clean = query.trim().trimStart('@').trim()
+        if (clean.length < MIN_PEER_QUERY_LENGTH || clean.count { it.isLetterOrDigit() } < MIN_PEER_QUERY_LENGTH) {
+            mutablePeers.value = emptyList()
+            return emptyList()
+        }
+        val api = invitesApi() ?: return emptyList()
+        return try {
+            val found = api.listPeers(clean).peers.map { it.toModel() }
+            mutablePeers.value = found
+            found
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Could not load invite peers", e)
+            Log.w(TAG, "Could not search invite peers", e)
+            mutablePeers.value = emptyList()
+            emptyList()
         }
+    }
+
+    fun clearPeers() {
+        mutablePeers.value = emptyList()
+    }
+
+    suspend fun loadPeers() {
+        clearPeers()
     }
 
     suspend fun uploadAvatar(bytes: ByteArray, mimeType: String): Result<UserProfile> {
@@ -263,6 +320,7 @@ class InvitesRepository @Inject constructor(
             val user = api.uploadMyAvatar(body).user?.toProfile()
                 ?: return Result.failure(IllegalStateException("Missing user response"))
             mutableProfile.value = user
+            syncSessionProfile(user)
             Result.success(user)
         } catch (e: CancellationException) {
             throw e
@@ -276,7 +334,10 @@ class InvitesRepository @Inject constructor(
     suspend fun deleteAvatar(): Boolean {
         val api = invitesApi() ?: return false
         return try {
-            api.deleteMyAvatar().user?.toProfile()?.let { mutableProfile.value = it }
+            api.deleteMyAvatar().user?.toProfile()?.let { profile ->
+                mutableProfile.value = profile
+                syncSessionProfile(profile)
+            }
             true
         } catch (e: CancellationException) {
             throw e
@@ -301,16 +362,19 @@ class InvitesRepository @Inject constructor(
     }
 
     suspend fun sendInvite(
-        recipientId: Int,
+        recipientId: Int? = null,
         title: String,
         message: String,
         blendId: String? = null,
+        username: String? = null,
     ): Result<BlendInvite> {
         val api = invitesApi() ?: return Result.failure(IllegalStateException("Not paired"))
+        val cleanUsername = username?.trim()?.trimStart('@')?.trim()?.takeIf { it.isNotEmpty() }
         return try {
             val created = api.sendInvite(
                 SendInviteRequestDto(
-                    recipientId = recipientId,
+                    recipientId = recipientId?.takeIf { it > 0 },
+                    username = if (recipientId != null && recipientId > 0) null else cleanUsername,
                     title = title.trim(),
                     message = message.trim(),
                     blendId = blendId?.takeIf { it.isNotBlank() },
@@ -387,5 +451,6 @@ class InvitesRepository @Inject constructor(
 
     private companion object {
         const val TAG = "InvitesRepository"
+        const val MIN_PEER_QUERY_LENGTH = 2
     }
 }

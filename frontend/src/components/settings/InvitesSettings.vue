@@ -47,6 +47,14 @@
           >
             {{ t('invites.removePhoto') }}
           </UiButton>
+          <UiButton
+            v-if="!auth.authDisabled.value"
+            variant="secondary"
+            icon="repeat"
+            @click="auth.openSwitcher()"
+          >
+            {{ t('auth.switchAccount') }}
+          </UiButton>
         </div>
       </div>
     </SettingGroup>
@@ -265,16 +273,79 @@
         class="grid gap-3 px-5 py-4 sm:grid-cols-2"
         @submit.prevent="handleSend"
       >
-        <div class="flex flex-col gap-1.5">
-          <label class="text-[13px] font-semibold text-fg-3">
-            {{ t('invites.recipientLabel') }}
-          </label>
-          <UiSelect
-            v-model="selectedPeerId"
-            :options="peerOptions"
+        <div class="relative flex flex-col gap-1.5">
+          <UiInput
+            v-model="recipientQuery"
             :label="t('invites.recipientLabel')"
-            icon="users"
+            :placeholder="t('invites.searchUsernamePlaceholder')"
+            icon="search"
+            autocomplete="off"
+            @input="onRecipientInput"
           />
+          <div
+            v-if="selectedPeer"
+            class="flex items-center gap-2 rounded-control border border-accent/40 bg-accent/10 px-3 py-1.5 text-xs"
+          >
+            <UserAvatar :user="selectedPeer" :size="22" />
+            <span class="min-w-0 flex-1 truncate font-semibold text-fg">
+              {{ userDisplayLabel(selectedPeer) }}
+              <span class="font-normal text-muted"
+                >(@{{ selectedPeer.username }})</span
+              >
+            </span>
+            <button
+              type="button"
+              class="text-muted hover:text-fg"
+              :aria-label="t('common.clear')"
+              @click="clearSelectedPeer"
+            >
+              <AppIcon name="close" :size="14" />
+            </button>
+          </div>
+          <ul
+            v-else-if="showPeerDropdown && matchingPeers.length"
+            class="flex max-h-48 flex-col divide-y divide-line-2 overflow-y-auto rounded-control border border-line-2 bg-surface-2 shadow-md"
+          >
+            <li v-for="peer in matchingPeers" :key="peer.id">
+              <button
+                type="button"
+                class="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs transition-colors"
+                :class="
+                  peer.accepts_invites
+                    ? 'hover:bg-surface cursor-pointer'
+                    : 'opacity-55 cursor-not-allowed'
+                "
+                :disabled="!peer.accepts_invites"
+                @click="choosePeer(peer)"
+              >
+                <UserAvatar :user="peer" :size="26" />
+                <span class="flex min-w-0 flex-1 flex-col">
+                  <span class="truncate font-semibold text-fg">{{
+                    userDisplayLabel(peer)
+                  }}</span>
+                  <span class="truncate text-[11px] text-muted"
+                    >@{{ peer.username }}</span
+                  >
+                </span>
+                <UiBadge v-if="!peer.accepts_invites" tone="warn">
+                  {{ t('invites.invitesBlockedTag') }}
+                </UiBadge>
+              </button>
+            </li>
+          </ul>
+          <p
+            v-else-if="
+              showPeerDropdown &&
+              !invites.searchingPeers.value &&
+              cleanRecipientUsername.length >= 2
+            "
+            class="text-[11px] text-muted"
+          >
+            {{ t('invites.noUsernameMatches') }}
+          </p>
+          <p v-else class="text-[11px] text-faint">
+            {{ t('invites.searchUsernameHint') }}
+          </p>
         </div>
         <UiInput
           v-model.trim="blendTitle"
@@ -310,7 +381,7 @@
             variant="primary"
             icon="plus"
             :loading="sending"
-            :disabled="!selectedPeerId"
+            :disabled="!canSendInvite"
           >
             {{ t('invites.sendButton') }}
           </UiButton>
@@ -449,14 +520,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '../ui/AppIcon.vue'
 import UiBadge from '../ui/UiBadge.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiInput from '../ui/UiInput.vue'
 import UiSegmented from '../ui/UiSegmented.vue'
-import UiSelect from '../ui/UiSelect.vue'
 import UiSwitch from '../ui/UiSwitch.vue'
 import UserAvatar from '../ui/UserAvatar.vue'
 import SettingGroup from './SettingGroup.vue'
@@ -485,7 +555,9 @@ const fileInput = ref(null)
 const uploadingPhoto = ref(false)
 const removingPhoto = ref(false)
 
-const selectedPeerId = ref('')
+const recipientQuery = ref('')
+const selectedPeer = ref(null)
+const showPeerDropdown = ref(false)
 const blendTitle = ref('')
 const inviteMessage = ref('')
 const sending = ref(false)
@@ -496,27 +568,65 @@ const creatingLink = ref(false)
 const joinLinkInput = ref('')
 const joiningLink = ref(false)
 
-const peerOptions = computed(() => {
-  const available = invites.peers.value.filter((p) => p.accepts_invites)
-  if (!available.length) {
-    return [{ value: '', label: t('invites.noPeersAvailable') }]
+let peerSearchTimer = null
+
+const cleanRecipientUsername = computed(() =>
+  String(recipientQuery.value || '')
+    .trim()
+    .replace(/^@+/, '')
+    .trim()
+)
+
+const matchingPeers = computed(() => invites.peers.value)
+
+const canSendInvite = computed(
+  () => Boolean(selectedPeer.value?.id) || cleanRecipientUsername.value.length >= 2
+)
+
+function onRecipientInput() {
+  if (
+    selectedPeer.value &&
+    cleanRecipientUsername.value.toLowerCase() !==
+      String(selectedPeer.value.username || '').toLowerCase()
+  ) {
+    selectedPeer.value = null
   }
-  return [
-    { value: '', label: t('invites.selectRecipient') },
-    ...available.map((peer) => ({
-      value: String(peer.id),
-      label: peer.display_name
-        ? `${peer.display_name} (@${peer.username})`
-        : `@${peer.username}`,
-    })),
-  ]
+  if (peerSearchTimer) clearTimeout(peerSearchTimer)
+  const q = cleanRecipientUsername.value
+  if (q.length < 2) {
+    showPeerDropdown.value = false
+    invites.clearPeers()
+    return
+  }
+  showPeerDropdown.value = true
+  peerSearchTimer = setTimeout(() => {
+    invites.searchPeers(q)
+  }, 200)
+}
+
+function choosePeer(peer) {
+  if (!peer?.accepts_invites) return
+  selectedPeer.value = peer
+  recipientQuery.value = `@${peer.username}`
+  showPeerDropdown.value = false
+  invites.clearPeers()
+}
+
+function clearSelectedPeer() {
+  selectedPeer.value = null
+  recipientQuery.value = ''
+  showPeerDropdown.value = false
+  invites.clearPeers()
+}
+
+onBeforeUnmount(() => {
+  if (peerSearchTimer) clearTimeout(peerSearchTimer)
+  invites.clearPeers()
 })
 
 onMounted(async () => {
+  invites.clearPeers()
   await Promise.all([invites.load(), blends.load()])
-  if (!auth.authDisabled.value) {
-    await invites.loadPeers()
-  }
   if (invites.unreadCount.value > 0) {
     invites.markAllRead()
   }
@@ -556,18 +666,19 @@ async function removePhoto() {
 }
 
 async function handleSend() {
-  if (!selectedPeerId.value) return
+  if (!canSendInvite.value) return
   sending.value = true
   sendError.value = ''
   try {
     await invites.send({
-      recipientId: Number(selectedPeerId.value),
+      recipientId: selectedPeer.value ? Number(selectedPeer.value.id) : undefined,
+      username: selectedPeer.value ? '' : cleanRecipientUsername.value,
       title: blendTitle.value,
       message: inviteMessage.value,
     })
     blendTitle.value = ''
     inviteMessage.value = ''
-    selectedPeerId.value = ''
+    clearSelectedPeer()
     ui.toast(t('invites.sentToast'), { kind: 'success' })
   } catch (err) {
     sendError.value = errorMessage(err)

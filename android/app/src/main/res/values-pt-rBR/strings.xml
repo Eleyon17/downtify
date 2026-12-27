@@ -17,11 +17,11 @@
     <string name="connect_title_line1">Sua música,</string>
     <string name="connect_title_line2">do seu servidor.</string>
     <string name="connect_address_label">Endereço do servidor</string>
-    <string name="connect_address_hint">O mesmo endereço que você usa para abrir o Downtify no navegador.</string>
+    <string name="connect_address_hint">O mesmo endereço que você usa para abrir o Kord no navegador.</string>
     <string name="connect_found">Encontrados nesta rede</string>
     <string name="connect_searching">Procurando servidores…</string>
     <string name="connect_none_found">Nenhum servidor encontrado nesta rede ainda.</string>
-    <string name="connect_server_subtitle">%1$s · Downtify\u00A0%2$s</string>
+    <string name="connect_server_subtitle">%1$s · Kord\u00A0%2$s</string>
     <string name="connect_action">Conectar</string>
     <string name="connect_step">Etapa %1$d de %2$d</string>
     <string name="connect_scan">Ler QR de emparelhamento</string>
@@ -29,8 +29,8 @@
     <string name="connect_revoked">Este celular foi desconectado do servidor. Entre de novo para continuar ouvindo.</string>
     <string name="connect_error_invalid">Isso não parece um endereço. Tente http://192.168.1.20:8000.</string>
     <string name="connect_error_unreachable">Não foi possível alcançar um servidor nesse endereço. Confira-o e veja se o celular está na mesma rede.</string>
-    <string name="connect_error_not_downtify">Algo respondeu, mas não é o Downtify.</string>
-    <string name="connect_error_too_new">Este servidor (Downtify %1$s) é mais novo do que o app entende. Atualize o app.</string>
+    <string name="connect_error_not_downtify">Algo respondeu, mas não é o Kord.</string>
+    <string name="connect_error_too_new">Este servidor (Kord %1$s) é mais novo do que o app entende. Atualize o app.</string>
 
     <string name="sign_in_title">Entrar em %1$s</string>
     <string name="sign_in_body">Use sua conta da página web.</string>
@@ -64,7 +64,7 @@
     <string name="scan_close">Fechar o leitor</string>
     <string name="connect_local_network_denied">O acesso à rede local está desativado. Para digitar um endereço, permita nas configurações do app.</string>
     <string name="scan_permission_denied">O acesso à câmera está desativado. Digite o código ou permita a câmera nas configurações do celular.</string>
-    <string name="scan_not_downtify">Esse código QR não é um código de emparelhamento do Downtify.</string>
+    <string name="scan_not_downtify">Esse código QR não é um código de emparelhamento do Kord.</string>
 
     <!-- Home -->
     <string name="home_streaming_from">Transmitindo de %1$s</string>
@@ -230,7 +230,7 @@
     <string name="home_shortcut_podcasts_body">Os programas que seu servidor acompanha, com o ponto onde você parou em cada um</string>
     <string name="podcasts_title">Podcasts</string>
     <string name="podcasts_empty_title">Nenhum podcast ainda</string>
-    <string name="podcasts_empty_body">Os podcasts são adicionados na página web do Downtify, em Podcasts. Eles aparecem aqui e tocam a partir do seu servidor.</string>
+    <string name="podcasts_empty_body">Os podcasts são adicionados na página web do Kord, em Podcasts. Eles aparecem aqui e tocam a partir do seu servidor.</string>
     <string name="podcasts_pull_to_retry">Puxe para baixo para tentar de novo.</string>
     <plurals name="podcasts_episodes">
         <item quantity="one">%1$d episódio</item>
@@ -334,9 +334,9 @@
     <string name="settings_theme_light">Claro</string>
     <string name="settings_theme_body">Sistema segue o modo claro ou escuro do dispositivo.</string>
     <string name="settings_dynamic_color">Usar as cores do papel de parede</string>
-    <string name="settings_dynamic_color_body">Material You em vez do verde do Downtify</string>
+    <string name="settings_dynamic_color_body">Material You em vez do verde do Kord</string>
     <string name="settings_about">Sobre</string>
-    <string name="settings_app_version">Downtify para Android %1$s</string>
+    <string name="settings_app_version">Kord para Android %1$s</string>
     <string name="settings_server_api">Versão %1$d da API do servidor</string>
     <string name="settings_unpair">Sair</string>
     <string name="settings_unpair_body">Esquecer neste celular a chave deste servidor</string>
@@ -397,7 +397,7 @@
     <string name="player_lyrics_offset">%1$s\u00A0s</string>
     <string name="player_error_network">Não foi possível alcançar o servidor para tocar esta música.</string>
     <string name="player_error_not_found">Esta música não está mais no servidor.</string>
-    <string name="player_error_old_server">O servidor é antigo demais para a transmissão — atualize o Downtify no servidor.</string>
+    <string name="player_error_old_server">O servidor é antigo demais para a transmissão — atualize o Kord no servidor.</string>
     <string name="player_error_other">Não foi possível tocar esta música.</string>
     <string name="player_notifications_rationale">Permita notificações para controlar a reprodução pela tela de bloqueio e pela central de notificações.</string>
 
@@ -411,13 +411,13 @@
     <string name="settings_floating_nav_bar">Barra de navegação flutuante</string>
     <string name="settings_floating_nav_bar_body">No celular, a barra vira uma pílula arredondada em vez de ocupar a largura da tela</string>
     <string name="settings_font">Fonte</string>
-    <string name="settings_font_downtify">Downtify clássico</string>
+    <string name="settings_font_downtify">Kord clássico</string>
     <string name="settings_font_system">Fonte do sistema</string>
-    <string name="settings_about_entry">Sobre o Downtify</string>
+    <string name="settings_about_entry">Sobre o Kord</string>
 
     <!-- About -->
     <string name="about_title">Sobre</string>
-    <string name="about_tagline">O app Android oficial para o seu servidor Downtify próprio.</string>
+    <string name="about_tagline">O app Android oficial para o seu servidor Kord próprio.</string>
     <string name="about_report_bug">Relatar um bug</string>
     <string name="about_report_bug_body">Abra uma issue no GitHub</string>
     <string name="about_version">Versão</string>
@@ -432,19 +432,19 @@
     <string name="about_donate_body">Pague um café ao desenvolvedor ou apoie no GitHub</string>
 
     <!-- Support sheet -->
-    <string name="donate_title">Apoie o Downtify</string>
-    <string name="donate_body">O Downtify para Android é gratuito e de código aberto, feito nas horas vagas. Se ele é útil para você, pode ajudar a mantê-lo vivo. Nunca é obrigatório, e sempre é bem-vindo.</string>
+    <string name="donate_title">Apoie o Kord</string>
+    <string name="donate_body">O Kord para Android é gratuito e de código aberto, feito nas horas vagas. Se ele é útil para você, pode ajudar a mantê-lo vivo. Nunca é obrigatório, e sempre é bem-vindo.</string>
     <string name="donate_buy_me_a_coffee_body">Um café único para o desenvolvedor</string>
     <string name="donate_github_sponsors_body">Apoie o trabalho no GitHub</string>
 
     <!-- Terms and disclaimer sheet -->
     <string name="terms_title">Termos e isenção de responsabilidade</string>
     <string name="terms_use_title">O que é este app</string>
-    <string name="terms_use_body">O Downtify para Android é um cliente gratuito e de código aberto do Downtify, um servidor de música que você mesmo hospeda. Ele toca e gerencia a música do seu próprio servidor. Não é um serviço de música e não hospeda nenhuma música.</string>
+    <string name="terms_use_body">O Kord para Android é um cliente gratuito e de código aberto do Kord, um servidor de música que você mesmo hospeda. Ele toca e gerencia a música do seu próprio servidor. Não é um serviço de música e não hospeda nenhuma música.</string>
     <string name="terms_responsibility_title">Sua responsabilidade</string>
-    <string name="terms_responsibility_body">Você é responsável pelas músicas que busca, baixa, armazena e toca com o Downtify, e por cumprir as leis de direitos autorais e os termos dos serviços envolvidos no lugar onde vive. O Downtify não apoia o download não autorizado de material protegido por direitos autorais, e os desenvolvedores não assumem responsabilidade pelas ações dos usuários nem por suas consequências legais.</string>
+    <string name="terms_responsibility_body">Você é responsável pelas músicas que busca, baixa, armazena e toca com o Kord, e por cumprir as leis de direitos autorais e os termos dos serviços envolvidos no lugar onde vive. O Kord não apoia o download não autorizado de material protegido por direitos autorais, e os desenvolvedores não assumem responsabilidade pelas ações dos usuários nem por suas consequências legais.</string>
     <string name="terms_affiliation_title">Sem vínculo</string>
-    <string name="terms_affiliation_body">O Downtify não é afiliado, endossado nem patrocinado por Spotify, YouTube, YouTube Music, Deezer, Soulseek ou qualquer outro serviço por meio do qual encontre músicas, prévias ou capas. Os nomes e logotipos pertencem aos respectivos donos.</string>
+    <string name="terms_affiliation_body">O Kord não é afiliado, endossado nem patrocinado por Spotify, YouTube, YouTube Music, Deezer, Soulseek ou qualquer outro serviço por meio do qual encontre músicas, prévias ou capas. Os nomes e logotipos pertencem aos respectivos donos.</string>
     <string name="terms_warranty_title">Sem garantia, sem responsabilidade</string>
     <string name="terms_warranty_body">O app é fornecido \"como está\", sem garantia de qualquer tipo, expressa ou implícita, incluindo a adequação a uma finalidade específica. Os desenvolvedores não respondem por reclamações, danos, perda de dados ou consequências legais decorrentes do uso do app.</string>
     <string name="terms_privacy_title">Seus dados</string>
@@ -452,7 +452,7 @@
 
     <!-- License screen -->
     <string name="license_title">Licença</string>
-    <string name="license_intro">O Downtify para Android é software livre. Você pode usar, estudar, compartilhar e modificar sob os termos da Licença Pública Geral GNU, versão 3, publicada pela Free Software Foundation. Em resumo:</string>
+    <string name="license_intro">O Kord para Android é software livre. Você pode usar, estudar, compartilhar e modificar sob os termos da Licença Pública Geral GNU, versão 3, publicada pela Free Software Foundation. Em resumo:</string>
     <string name="license_permissions">Permissões</string>
     <string name="license_conditions">Condições</string>
     <string name="license_limitations">Limitações</string>
@@ -638,4 +638,25 @@
     <string name="blend_made_for_two_badge">Feito para dois</string>
     <string name="blend_group_badge">Blend em grupo · %1$d</string>
     <string name="blend_play_now">Reproduzir</string>
+    <string name="profile_switch_action">Trocar perfil</string>
+    <string name="profile_switch_title">Trocar de perfil</string>
+    <string name="profile_switch_hint">Toque em um perfil conectado para alternar imediatamente ou adicione outra conta.</string>
+    <string name="profile_active_badge">Ativo</string>
+    <string name="profile_add_account">Adicionar outra conta</string>
+    <string name="profile_remove_account">Remover %1$s</string>
+    <string name="profile_saved_title">Perfis conectados</string>
+    <string name="profile_server_address_label">Endereço do servidor</string>
+    <string name="profile_username_label">Nome de usuário</string>
+    <string name="profile_password_label">Senha</string>
+    <string name="profile_sign_in_button">Entrar</string>
+    <string name="invites_search_username_label">Buscar por @usuário</string>
+    <string name="invites_search_username_hint">Digite pelo menos 2 caracteres para buscar um nome de usuário ou informe @usuário diretamente.</string>
+    <string name="invites_no_username_matches">Nenhum nome de usuário encontrado</string>
+    <string name="invites_blocked_tag">Convites desativados</string>
+    <string name="offline_banner_title">Modo offline — Apenas músicas baixadas</string>
+    <string name="offline_banner_subtitle">Servidor inacessível. Exibindo apenas músicas salvas neste dispositivo.</string>
+    <string name="offline_banner_retry">Tentar novamente</string>
+    <string name="offline_banner_downloads">Downloads</string>
+    <string name="offline_empty_title">Você está offline</string>
+    <string name="offline_empty_body">Nenhuma música baixada corresponde agora. Baixe músicas, álbuns ou playlists enquanto estiver online para ouvir offline.</string>
 </resources>

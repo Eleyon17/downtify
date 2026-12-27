@@ -93,7 +93,7 @@ export async function downloadBlendStoryPng(blend, t) {
   ctx.textAlign = 'center'
   ctx.fillStyle = '#1ed760'
   ctx.font = '700 28px system-ui, -apple-system, sans-serif'
-  ctx.fillText('DOWNTIFY BLEND', width / 2, 210)
+  ctx.fillText('KORD BLEND', width / 2, 210)
 
   ctx.fillStyle = '#f8fafc'
   ctx.font = '800 54px system-ui, -apple-system, sans-serif'
@@ -235,7 +235,7 @@ export async function downloadBlendStoryPng(blend, t) {
   ctx.fillStyle = 'rgba(148, 163, 184, 0.75)'
   ctx.font = '600 26px system-ui, -apple-system, sans-serif'
   ctx.fillText(
-    `${t('blend.updatesDaily')} · Downtify`,
+    `${t('blend.updatesDaily')} · Kord`,
     width / 2,
     height - 156
   )

@@ -22,6 +22,7 @@ import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 /**
  * Profile photo and Blend/user invite endpoints (`/api/v1/me/avatar`, `/api/v1/me/invites…`),
@@ -38,7 +39,7 @@ interface InvitesApi {
     suspend fun listMyInvites(): InvitesListDto
 
     @GET("api/v1/me/invites/peers")
-    suspend fun listPeers(): InvitePeersDto
+    suspend fun listPeers(@Query("q") query: String = ""): InvitePeersDto
 
     @POST("api/v1/me/invites")
     suspend fun sendInvite(@Body body: SendInviteRequestDto): InviteWrapperDto

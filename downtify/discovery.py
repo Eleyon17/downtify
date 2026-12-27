@@ -36,16 +36,18 @@ _VIRTUAL_PREFIXES = ('docker', 'br-', 'veth', 'virbr', 'cni', 'flannel')
 
 
 def discovery_enabled() -> bool:
-    raw = os.getenv('DOWNTIFY_DISCOVERY', '').strip().lower()
+    raw = (
+        os.getenv('KORD_DISCOVERY') or os.getenv('DOWNTIFY_DISCOVERY', '')
+    ).strip().lower()
     return raw not in {'0', 'false', 'no', 'off'}
 
 
 def instance_name(name: str) -> str:
     """A DNS-SD instance label for *name*: no dots, at most 63 bytes."""
 
-    text = ' '.join(str(name or 'Downtify').replace('.', ' ').split())
+    text = ' '.join(str(name or 'Kord').replace('.', ' ').split())
     encoded = text.encode()[:63]
-    return encoded.decode(errors='ignore').strip() or 'Downtify'
+    return encoded.decode(errors='ignore').strip() or 'Kord'
 
 
 def txt_record(

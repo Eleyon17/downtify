@@ -119,7 +119,9 @@ data class PlaylistManageActions(
     val onChangeOwner: (Int) -> Unit = {},
     val onShare: () -> Unit = {},
     val onRefreshBlend: () -> Unit = {},
-    val onInviteToBlend: (peerId: Int, message: String, onSent: () -> Unit) -> Unit = { _, _, _ -> },
+    val onSearchInvitePeers: (String) -> Unit = {},
+    val onInviteToBlend: (peerId: Int?, username: String, message: String, onSent: () -> Unit) -> Unit =
+        { _, _, _, _ -> },
     val onClearBlendInviteError: () -> Unit = {},
     val onPlayUnitingTrack: (BlendUnitingTrack) -> Unit = {},
 )
@@ -175,8 +177,8 @@ fun CollectionRoute(
         state = state.copy(
             favoriteBusy = favoriteBusy,
             favoriteError = favoriteError,
-            suggestions = suggestions,
-            loadingSuggestions = loadingSuggestions,
+            suggestions = if (state.isOffline) emptyList() else suggestions,
+            loadingSuggestions = if (state.isOffline) false else loadingSuggestions,
             addingSuggestionIds = addingSuggestionIds,
             addedSuggestionIds = addedSuggestionIds,
             users = users,
@@ -246,8 +248,9 @@ fun CollectionRoute(
                     }
                 },
                 onRefreshBlend = { if (blendId.isNotBlank()) viewModel.refreshBlendMix(blendId) },
-                onInviteToBlend = { peerId, msg, onSent ->
-                    activeBlend?.let { viewModel.inviteToBlend(it, peerId, msg, onSent) }
+                onSearchInvitePeers = viewModel::searchInvitePeers,
+                onInviteToBlend = { peerId, username, msg, onSent ->
+                    activeBlend?.let { viewModel.inviteToBlend(it, peerId, username, msg, onSent) }
                 },
                 onClearBlendInviteError = viewModel::clearBlendInviteError,
                 onPlayUnitingTrack = viewModel::playUnitingTrack,
@@ -772,8 +775,9 @@ fun CollectionScreen(
             peers = state.invitePeers,
             sending = state.sendingBlendInvite,
             errorMessage = state.blendInviteError,
-            onSend = { peerId, msg ->
-                playlistActions.onInviteToBlend(peerId, msg) {
+            onSearchPeers = playlistActions.onSearchInvitePeers,
+            onSend = { peerId, username, msg ->
+                playlistActions.onInviteToBlend(peerId, username, msg) {
                     showBlendInviteDialog = false
                 }
             },

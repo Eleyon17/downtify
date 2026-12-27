@@ -7,7 +7,7 @@
     <string name="car_albums">Albums</string>
     <string name="car_tracks">Titres</string>
     <string name="car_offline">Hors ligne</string>
-    <string name="car_pair">Associez Downtify depuis votre téléphone.</string>
+    <string name="car_pair">Associez Kord depuis votre téléphone.</string>
     <string name="car_loading">Chargement de la bibliothèque. Réessayez.</string>
     <string name="car_unavailable">Ce morceau est indisponible.</string>
     <string name="car_choose_result">Plusieurs résultats : choisissez un morceau dans la recherche.</string>

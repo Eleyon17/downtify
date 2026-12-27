@@ -35,6 +35,7 @@
     <ShareModal />
     <BlendStoryModal />
     <BlendInviteModal />
+    <ProfileSwitcherModal v-if="!auth.authDisabled.value" />
     <DefaultPasswordPrompt />
     <ReplaceAudioDialog v-if="auth.isAdmin.value" />
     <TrackArtModal v-if="auth.isAdmin.value" />
@@ -59,6 +60,7 @@ import AddTracksToPlaylistModal from '../library/AddTracksToPlaylistModal.vue'
 import ShareModal from '../library/ShareModal.vue'
 import BlendStoryModal from '../library/BlendStoryModal.vue'
 import BlendInviteModal from '../library/BlendInviteModal.vue'
+import ProfileSwitcherModal from './ProfileSwitcherModal.vue'
 import SignIn from './SignIn.vue'
 import DefaultPasswordPrompt from './DefaultPasswordPrompt.vue'
 import ReplaceAudioDialog from '../library/ReplaceAudioDialog.vue'

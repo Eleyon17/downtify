@@ -14,7 +14,7 @@ describe('invites & avatar helpers', () => {
     expect(userDisplayLabel({ username: 'alex', display_name: '  ' })).toBe(
       'alex'
     )
-    expect(userDisplayLabel(null)).toBe('Downtify')
+    expect(userDisplayLabel(null)).toBe('Kord')
   })
 
   it('extracts uppercase initial', () => {

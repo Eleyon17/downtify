@@ -29,6 +29,8 @@ class PairingPayloadTest {
     fun `parameter order does not matter`() {
         val payload = PairingPayload.parse("downtify://pair?code=AAAA-BBBB&sid=s1&url=http%3A%2F%2Fnas%3A8000")
         assertEquals(PairingPayload("http://nas:8000", "s1", "AAAA-BBBB"), payload)
+        val kordPayload = PairingPayload.parse("kord://pair?code=AAAA-BBBB&sid=s1&url=http%3A%2F%2Fnas%3A8000")
+        assertEquals(PairingPayload("http://nas:8000", "s1", "AAAA-BBBB"), kordPayload)
     }
 
     @Test

@@ -28,16 +28,17 @@ RUN npm run build
 # Final minimal runtime image
 FROM python:3.15-alpine
 
-ARG VERSION=v15
+ARG VERSION=v16
 ENV DOWNTIFY_VERSION=${VERSION}
+ENV KORD_VERSION=${VERSION}
 
 LABEL maintainer="Eleyon17 <https://github.com/Eleyon17>"
-LABEL version="v15"
+LABEL version="v16"
 LABEL description="Self-hosted Spotify downloader"
 
-LABEL org.opencontainers.image.title="Downtify" \
+LABEL org.opencontainers.image.title="Kord" \
     org.opencontainers.image.description="Download your Spotify playlists and songs along with album art and metadata in a self-hosted way via Docker." \
-    org.opencontainers.image.version="v15" \
+    org.opencontainers.image.version="v16" \
     org.opencontainers.image.authors="Eleyon17 <https://github.com/Eleyon17>" \
     org.opencontainers.image.url="https://github.com/Eleyon17/downtify" \
     org.opencontainers.image.source="https://github.com/Eleyon17/downtify" \

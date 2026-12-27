@@ -3,10 +3,10 @@
     class="sticky top-0 h-dvh shrink-0 flex-col gap-7 overflow-y-auto border-r border-line bg-side px-3 py-6 transition-[width] duration-300 ease-out-soft"
     :class="collapsed ? 'w-[72px]' : 'w-[72px] xl:w-[248px] xl:px-4'"
   >
-    <div class="flex items-center gap-2.5 px-2.5">
+    <div class="flex items-center justify-between gap-1.5 px-2.5">
       <RouterLink
         :to="{ name: 'Settings', params: { section: 'invites' } }"
-        class="flex min-w-0 items-center gap-2.5 rounded-control py-1 transition-opacity hover:opacity-90"
+        class="flex min-w-0 flex-1 items-center gap-2.5 rounded-control py-1 transition-opacity hover:opacity-90"
         :title="t('invites.openSettings')"
       >
         <UserAvatar
@@ -20,6 +20,22 @@
           >{{ userDisplayLabel(auth.user.value) }}</span
         >
       </RouterLink>
+      <button
+        v-if="!auth.authDisabled.value"
+        type="button"
+        class="relative shrink-0 items-center justify-center rounded-full border border-line-2 bg-surface-2/70 p-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-fg"
+        :class="collapsed ? 'hidden' : 'hidden xl:inline-flex'"
+        :title="t('auth.switchAccount')"
+        :aria-label="t('auth.switchAccount')"
+        @click="auth.openSwitcher()"
+      >
+        <AppIcon name="repeat" :size="14" />
+        <span
+          v-if="auth.accounts.value.length > 1"
+          class="tabular ml-1 text-[10px] font-bold text-accent"
+          >{{ auth.accounts.value.length }}</span
+        >
+      </button>
     </div>
 
     <nav class="flex flex-col gap-0.5" :aria-label="t('nav.main')">
@@ -129,6 +145,26 @@
       <button
         v-if="auth.user.value && !auth.authDisabled.value"
         type="button"
+        class="relative flex h-10 items-center gap-3 rounded-control px-3 text-left text-sm font-medium text-muted transition-colors hover:bg-surface-2/60 hover:text-fg"
+        :title="t('auth.switchAccount')"
+        @click="auth.openSwitcher()"
+      >
+        <AppIcon name="repeat" :size="18" />
+        <span :class="labelClass">{{ t('auth.switchAccount') }}</span>
+        <span
+          v-if="auth.accounts.value.length > 1"
+          class="tabular flex h-5 min-w-5 items-center justify-center rounded-full bg-accent/15 px-1.5 text-[11px] font-bold text-accent"
+          :class="
+            collapsed
+              ? 'absolute top-0.5 right-0.5 h-4 min-w-4 px-1 text-[10px]'
+              : 'absolute top-0.5 right-0.5 h-4 min-w-4 px-1 text-[10px] xl:static xl:ml-auto xl:h-5 xl:min-w-5 xl:px-1.5 xl:text-[11px]'
+          "
+          >{{ auth.accounts.value.length }}</span
+        >
+      </button>
+      <button
+        v-if="auth.user.value && !auth.authDisabled.value"
+        type="button"
         class="flex h-10 items-center gap-3 rounded-control px-3 text-left text-sm font-medium text-muted transition-colors hover:bg-surface-2/60 hover:text-fg"
         :title="t('nav.signOutAs', { name: auth.user.value.display_name || auth.user.value.username })"
         @click="auth.signOut"
@@ -155,7 +191,7 @@
         class="tabular px-3 pt-2 text-[11px] text-faint"
         :class="labelClass"
       >
-        Downtify {{ version }}
+        Kord {{ version }}
       </p>
     </div>
   </aside>

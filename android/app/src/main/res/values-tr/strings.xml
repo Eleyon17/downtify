@@ -17,11 +17,11 @@
     <string name="connect_title_line1">Müziğin,</string>
     <string name="connect_title_line2">sunucundan.</string>
     <string name="connect_address_label">Sunucu adresi</string>
-    <string name="connect_address_hint">Downtify\'ı tarayıcıda açtığın adresin aynısı.</string>
+    <string name="connect_address_hint">Kord\'ı tarayıcıda açtığın adresin aynısı.</string>
     <string name="connect_found">Bu ağda bulunanlar</string>
     <string name="connect_searching">Sunucular aranıyor…</string>
     <string name="connect_none_found">Bu ağda henüz sunucu bulunamadı.</string>
-    <string name="connect_server_subtitle">%1$s · Downtify\u00A0%2$s</string>
+    <string name="connect_server_subtitle">%1$s · Kord\u00A0%2$s</string>
     <string name="connect_action">Bağlan</string>
     <string name="connect_step">Adım %1$d/%2$d</string>
     <string name="connect_scan">Eşleştirme QR kodunu tara</string>
@@ -29,8 +29,8 @@
     <string name="connect_revoked">Bu telefonun sunucudaki oturumu kapatıldı. Dinlemeye devam etmek için yeniden giriş yap.</string>
     <string name="connect_error_invalid">Bu bir adrese benzemiyor. http://192.168.1.20:8000 gibi dene.</string>
     <string name="connect_error_unreachable">Bu adresteki sunucuya ulaşılamıyor. Adresi ve telefonun aynı ağda olup olmadığını kontrol et.</string>
-    <string name="connect_error_not_downtify">Bir şey yanıt verdi ama bu Downtify değil.</string>
-    <string name="connect_error_too_new">Bu sunucu (Downtify %1$s) uygulamanın anladığından daha yeni. Uygulamayı güncelle.</string>
+    <string name="connect_error_not_downtify">Bir şey yanıt verdi ama bu Kord değil.</string>
+    <string name="connect_error_too_new">Bu sunucu (Kord %1$s) uygulamanın anladığından daha yeni. Uygulamayı güncelle.</string>
 
     <string name="sign_in_title">%1$s sunucusuna giriş yap</string>
     <string name="sign_in_body">Web sayfasındaki hesabını kullan.</string>
@@ -64,7 +64,7 @@
     <string name="scan_close">Tarayıcıyı kapat</string>
     <string name="connect_local_network_denied">Yerel ağ erişimi kapalı. Adres yazmak için uygulamanın ayarlarından izin ver.</string>
     <string name="scan_permission_denied">Kamera erişimi kapalı. Kodu yaz ya da telefonun ayarlarından kameraya izin ver.</string>
-    <string name="scan_not_downtify">Bu QR kodu bir Downtify eşleştirme kodu değil.</string>
+    <string name="scan_not_downtify">Bu QR kodu bir Kord eşleştirme kodu değil.</string>
 
     <!-- Home -->
     <string name="home_streaming_from">%1$s üzerinden akıyor</string>
@@ -226,7 +226,7 @@
     <string name="home_shortcut_podcasts_body">Sunucunun takip ettiği programlar, her birinde kaldığın yerle birlikte</string>
     <string name="podcasts_title">Podcast\'ler</string>
     <string name="podcasts_empty_title">Henüz podcast yok</string>
-    <string name="podcasts_empty_body">Podcast\'ler Downtify web sayfasında Podcast\'ler bölümünden eklenir. Burada görünür ve sunucundan çalınır.</string>
+    <string name="podcasts_empty_body">Podcast\'ler Kord web sayfasında Podcast\'ler bölümünden eklenir. Burada görünür ve sunucundan çalınır.</string>
     <string name="podcasts_pull_to_retry">Tekrar denemek için aşağı çek.</string>
     <plurals name="podcasts_episodes">
         <item quantity="one">%1$d bölüm</item>
@@ -325,9 +325,9 @@
     <string name="settings_theme_light">Açık</string>
     <string name="settings_theme_body">Sistem, cihazının açık veya koyu modunu izler.</string>
     <string name="settings_dynamic_color">Duvar kâğıdı renklerini kullan</string>
-    <string name="settings_dynamic_color_body">Downtify yeşili yerine Material You</string>
+    <string name="settings_dynamic_color_body">Kord yeşili yerine Material You</string>
     <string name="settings_about">Hakkında</string>
-    <string name="settings_app_version">Android için Downtify %1$s</string>
+    <string name="settings_app_version">Android için Kord %1$s</string>
     <string name="settings_server_api">Sunucu API sürümü %1$d</string>
     <string name="settings_unpair">Çıkış yap</string>
     <string name="settings_unpair_body">Bu sunucunun anahtarını telefondan sil</string>
@@ -388,7 +388,7 @@
     <string name="player_lyrics_offset">%1$s\u00A0sn</string>
     <string name="player_error_network">Bu şarkıyı çalmak için sunucuya ulaşılamıyor.</string>
     <string name="player_error_not_found">Bu şarkı artık sunucuda değil.</string>
-    <string name="player_error_old_server">Sunucu akış için çok eski — sunucudaki Downtify\'ı güncelle.</string>
+    <string name="player_error_old_server">Sunucu akış için çok eski — sunucudaki Kord\'ı güncelle.</string>
     <string name="player_error_other">Bu şarkı çalınamadı.</string>
     <string name="player_notifications_rationale">Oynatmayı kilit ekranından ve bildirim panelinden denetlemek için bildirimlere izin ver.</string>
 
@@ -402,13 +402,13 @@
     <string name="settings_floating_nav_bar">Kayan gezinme çubuğu</string>
     <string name="settings_floating_nav_bar_body">Telefonda çubuk, ekranın tüm genişliğini kaplamak yerine yuvarlak bir hap şeklini alır</string>
     <string name="settings_font">Yazı tipi</string>
-    <string name="settings_font_downtify">Klasik Downtify</string>
+    <string name="settings_font_downtify">Klasik Kord</string>
     <string name="settings_font_system">Sistem yazı tipi</string>
-    <string name="settings_about_entry">Downtify hakkında</string>
+    <string name="settings_about_entry">Kord hakkında</string>
 
     <!-- About -->
     <string name="about_title">Hakkında</string>
-    <string name="about_tagline">Kendi barındırdığın Downtify sunucusu için resmî Android istemcisi.</string>
+    <string name="about_tagline">Kendi barındırdığın Kord sunucusu için resmî Android istemcisi.</string>
     <string name="about_report_bug">Hata bildir</string>
     <string name="about_report_bug_body">GitHub\'da bir sorun aç</string>
     <string name="about_version">Sürüm</string>
@@ -423,19 +423,19 @@
     <string name="about_donate_body">Geliştiriciye bir kahve ısmarla ya da GitHub\'da sponsor ol</string>
 
     <!-- Support sheet -->
-    <string name="donate_title">Downtify\'ı destekle</string>
-    <string name="donate_body">Android için Downtify ücretsiz ve açık kaynaklıdır, boş zamanlarda geliştirilir. İşine yarıyorsa yaşamasına yardım edebilirsin. Asla zorunlu değil, her zaman değerli.</string>
+    <string name="donate_title">Kord\'ı destekle</string>
+    <string name="donate_body">Android için Kord ücretsiz ve açık kaynaklıdır, boş zamanlarda geliştirilir. İşine yarıyorsa yaşamasına yardım edebilirsin. Asla zorunlu değil, her zaman değerli.</string>
     <string name="donate_buy_me_a_coffee_body">Geliştiriciye tek seferlik bir kahve</string>
     <string name="donate_github_sponsors_body">Çalışmayı GitHub\'da destekle</string>
 
     <!-- Terms and disclaimer sheet -->
     <string name="terms_title">Şartlar ve sorumluluk reddi</string>
     <string name="terms_use_title">Bu uygulama nedir</string>
-    <string name="terms_use_body">Android için Downtify, kendi barındırdığın bir müzik sunucusu olan Downtify\'ın ücretsiz ve açık kaynaklı istemcisidir. Kendi sunucundaki müziği çalar ve yönetir. Bir müzik hizmeti değildir ve hiçbir müzik barındırmaz.</string>
+    <string name="terms_use_body">Android için Kord, kendi barındırdığın bir müzik sunucusu olan Kord\'ın ücretsiz ve açık kaynaklı istemcisidir. Kendi sunucundaki müziği çalar ve yönetir. Bir müzik hizmeti değildir ve hiçbir müzik barındırmaz.</string>
     <string name="terms_responsibility_title">Sorumluluğun</string>
-    <string name="terms_responsibility_body">Downtify ile aradığın, indirdiğin, sakladığın ve çaldığın müzikten; yaşadığın yerdeki telif hakkı yasalarına ve ilgili hizmetlerin şartlarına uymaktan sen sorumlusun. Downtify, telif hakkıyla korunan materyalin izinsiz indirilmesini desteklemez; geliştiriciler kullanıcıların eylemlerinin ve hukuki sonuçlarının sorumluluğunu üstlenmez.</string>
+    <string name="terms_responsibility_body">Kord ile aradığın, indirdiğin, sakladığın ve çaldığın müzikten; yaşadığın yerdeki telif hakkı yasalarına ve ilgili hizmetlerin şartlarına uymaktan sen sorumlusun. Kord, telif hakkıyla korunan materyalin izinsiz indirilmesini desteklemez; geliştiriciler kullanıcıların eylemlerinin ve hukuki sonuçlarının sorumluluğunu üstlenmez.</string>
     <string name="terms_affiliation_title">Bağlantı yok</string>
-    <string name="terms_affiliation_body">Downtify; Spotify, YouTube, YouTube Music, Deezer, Soulseek ya da müzik, önizleme veya kapak bulduğu başka bir hizmetle bağlantılı değildir; onlar tarafından onaylanmamış veya desteklenmemiştir. Adları ve logoları sahiplerine aittir.</string>
+    <string name="terms_affiliation_body">Kord; Spotify, YouTube, YouTube Music, Deezer, Soulseek ya da müzik, önizleme veya kapak bulduğu başka bir hizmetle bağlantılı değildir; onlar tarafından onaylanmamış veya desteklenmemiştir. Adları ve logoları sahiplerine aittir.</string>
     <string name="terms_warranty_title">Garanti yok, sorumluluk yok</string>
     <string name="terms_warranty_body">Uygulama, belirli bir amaca uygunluk dahil açık ya da zımni hiçbir garanti verilmeksizin \"olduğu gibi\" sunulur. Geliştiriciler, uygulamanın kullanımından doğan hiçbir talepten, zarardan, veri kaybından veya hukuki sonuçtan sorumlu değildir.</string>
     <string name="terms_privacy_title">Verilerin</string>
@@ -443,7 +443,7 @@
 
     <!-- License screen -->
     <string name="license_title">Lisans</string>
-    <string name="license_intro">Android için Downtify özgür yazılımdır. Free Software Foundation tarafından yayımlanan GNU Genel Kamu Lisansı\'nın 3. sürümünün şartları altında kullanabilir, inceleyebilir, paylaşabilir ve değiştirebilirsin. Kısaca:</string>
+    <string name="license_intro">Android için Kord özgür yazılımdır. Free Software Foundation tarafından yayımlanan GNU Genel Kamu Lisansı\'nın 3. sürümünün şartları altında kullanabilir, inceleyebilir, paylaşabilir ve değiştirebilirsin. Kısaca:</string>
     <string name="license_permissions">İzinler</string>
     <string name="license_conditions">Koşullar</string>
     <string name="license_limitations">Sınırlamalar</string>
@@ -624,4 +624,25 @@
     <string name="blend_made_for_two_badge">İki Kişilik</string>
     <string name="blend_group_badge">Grup Blend · %1$d</string>
     <string name="blend_play_now">Çal</string>
+    <string name="profile_switch_action">Profil değiştir</string>
+    <string name="profile_switch_title">Profil Değiştir</string>
+    <string name="profile_switch_hint">Hemen geçmek için oturum açılmış bir profile dokunun veya başka bir hesap ekleyin.</string>
+    <string name="profile_active_badge">Etkin</string>
+    <string name="profile_add_account">Başka bir hesap ekle</string>
+    <string name="profile_remove_account">%1$s hesabını kaldır</string>
+    <string name="profile_saved_title">Oturum açılmış profiller</string>
+    <string name="profile_server_address_label">Sunucu adresi</string>
+    <string name="profile_username_label">Kullanıcı adı</string>
+    <string name="profile_password_label">Parola</string>
+    <string name="profile_sign_in_button">Oturum aç</string>
+    <string name="invites_search_username_label">@kullanıcı_adı ile ara</string>
+    <string name="invites_search_username_hint">Kullanıcı adı bulmak için en az 2 karakter yazın veya doğrudan @kullanıcı_adı girin.</string>
+    <string name="invites_no_username_matches">Eşleşen kullanıcı adı bulunamadı</string>
+    <string name="invites_blocked_tag">Davetler kapalı</string>
+    <string name="offline_banner_title">Çevrimdışı mod — Yalnızca indirilen şarkılar</string>
+    <string name="offline_banner_subtitle">Sunucuya ulaşılamıyor. Yalnızca bu cihaza kaydedilen müzikler gösteriliyor.</string>
+    <string name="offline_banner_retry">Yeniden dene</string>
+    <string name="offline_banner_downloads">İndirilenler</string>
+    <string name="offline_empty_title">Çevrimdışısınız</string>
+    <string name="offline_empty_body">Şu anda eşleşen indirilen şarkı yok. Çevrimdışı dinlemek için çevrimiçiyken şarkı, albüm veya çalma listesi indirin.</string>
 </resources>

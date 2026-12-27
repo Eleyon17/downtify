@@ -126,7 +126,7 @@ icon: lucide/history
 
 **Merged pull requests:**
 
-- Downtify v3 [\#359](https://github.com/henriquesebastiao/downtify/pull/359) ([henriquesebastiao](https://github.com/henriquesebastiao))
+- Kord v3 [\#359](https://github.com/henriquesebastiao/downtify/pull/359) ([henriquesebastiao](https://github.com/henriquesebastiao))
 - feat: download playlist cover art [\#356](https://github.com/henriquesebastiao/downtify/pull/356) ([fvidals](https://github.com/fvidals))
 
 ## [2.13.0-rc.1](https://github.com/henriquesebastiao/downtify/tree/2.13.0-rc.1) (2026-09-16)
@@ -136,7 +136,7 @@ icon: lucide/history
 **Implemented enhancements:**
 
 - 'Download All' button on Library page [\#344](https://github.com/henriquesebastiao/downtify/issues/344)
-- connect slskd to Downtify [\#174](https://github.com/henriquesebastiao/downtify/issues/174)
+- connect slskd to Kord [\#174](https://github.com/henriquesebastiao/downtify/issues/174)
 
 **Fixed bugs:**
 
@@ -163,14 +163,14 @@ icon: lucide/history
 - Replace `requests` with `httpx` [\#330](https://github.com/henriquesebastiao/downtify/issues/330)
 - Improved page number display when pagination is present [\#328](https://github.com/henriquesebastiao/downtify/issues/328)
 - Enable the selection of tracks for mass deletion via the Library menu [\#326](https://github.com/henriquesebastiao/downtify/issues/326)
-- Add a notification for the user that a new version of Downtify is available [\#325](https://github.com/henriquesebastiao/downtify/issues/325)
+- Add a notification for the user that a new version of Kord is available [\#325](https://github.com/henriquesebastiao/downtify/issues/325)
 - PWA \(progressive web app\) Icon [\#324](https://github.com/henriquesebastiao/downtify/issues/324)
 - paste cookies file via web interface [\#280](https://github.com/henriquesebastiao/downtify/issues/280)
 
 **Fixed bugs:**
 
 - Delete lyrics when the music file is deleted from the library [\#319](https://github.com/henriquesebastiao/downtify/issues/319)
-- Downtify v2.10.2 cannot download: yt-dlp cookies issue [\#308](https://github.com/henriquesebastiao/downtify/issues/308)
+- Kord v2.10.2 cannot download: yt-dlp cookies issue [\#308](https://github.com/henriquesebastiao/downtify/issues/308)
 - OS error: file name too long [\#268](https://github.com/henriquesebastiao/downtify/issues/268)
 - Adjust CSS con mobile [\#228](https://github.com/henriquesebastiao/downtify/issues/228)
 - youtube bot detection error [\#225](https://github.com/henriquesebastiao/downtify/issues/225)
@@ -184,7 +184,7 @@ icon: lucide/history
 - refactor\(ui\): replace all Clarity icons with Font Awesome [\#334](https://github.com/henriquesebastiao/downtify/pull/334) ([henriquesebastiao](https://github.com/henriquesebastiao))
 - fix\(ui\): condense pagination to a fixed number of pages, not all of them [\#332](https://github.com/henriquesebastiao/downtify/pull/332) ([henriquesebastiao](https://github.com/henriquesebastiao))
 - core: Replacing requests with httpx [\#331](https://github.com/henriquesebastiao/downtify/pull/331) ([henriquesebastiao](https://github.com/henriquesebastiao))
-- feat\(update-check\): notify when a newer Downtify version is out [\#329](https://github.com/henriquesebastiao/downtify/pull/329) ([henriquesebastiao](https://github.com/henriquesebastiao))
+- feat\(update-check\): notify when a newer Kord version is out [\#329](https://github.com/henriquesebastiao/downtify/pull/329) ([henriquesebastiao](https://github.com/henriquesebastiao))
 - feat\(library\): select and bulk-delete tracks, including across pages [\#327](https://github.com/henriquesebastiao/downtify/pull/327) ([henriquesebastiao](https://github.com/henriquesebastiao))
 - fix\(library\): clean up sidecars and empty folders when deleting a track [\#323](https://github.com/henriquesebastiao/downtify/pull/323) ([henriquesebastiao](https://github.com/henriquesebastiao))
 - feat\(cookies\): upload a YouTube cookies.txt from the settings UI [\#320](https://github.com/henriquesebastiao/downtify/pull/320) ([henriquesebastiao](https://github.com/henriquesebastiao))
@@ -258,7 +258,7 @@ icon: lucide/history
 
 **Fixed bugs:**
 
-- Downtify 2.9.1 fails to download YouTube Music [\#247](https://github.com/henriquesebastiao/downtify/issues/247)
+- Kord 2.9.1 fails to download YouTube Music [\#247](https://github.com/henriquesebastiao/downtify/issues/247)
 
 **Merged pull requests:**
 
@@ -301,7 +301,7 @@ icon: lucide/history
 
 **Fixed bugs:**
 
-- Downtify grabbing the wrong audio [\#159](https://github.com/henriquesebastiao/downtify/issues/159)
+- Kord grabbing the wrong audio [\#159](https://github.com/henriquesebastiao/downtify/issues/159)
 
 **Merged pull requests:**
 
@@ -660,7 +660,7 @@ icon: lucide/history
 
 **Closed issues:**
 
-- \[Resolved\] Bug Report: FFmpeg conversion error on Downtify 0.3.2 [\#29](https://github.com/henriquesebastiao/downtify/issues/29)
+- \[Resolved\] Bug Report: FFmpeg conversion error on Kord 0.3.2 [\#29](https://github.com/henriquesebastiao/downtify/issues/29)
 - ffmpeg erro v0.3.1 [\#28](https://github.com/henriquesebastiao/downtify/issues/28)
 - Error ffmpeg [\#25](https://github.com/henriquesebastiao/downtify/issues/25)
 - ffmpeg error [\#24](https://github.com/henriquesebastiao/downtify/issues/24)

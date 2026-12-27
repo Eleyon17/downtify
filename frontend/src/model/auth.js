@@ -9,11 +9,15 @@ import { ROLE_ADMIN, needsSignIn } from '/src/lib/auth'
 const status = ref(null)
 const mustSignIn = ref(false)
 const loaded = ref(false)
+const switcherOpen = ref(false)
 
 const user = computed(() => status.value?.user || null)
+const accounts = computed(() =>
+  Array.isArray(status.value?.accounts) ? status.value.accounts : []
+)
 const isAdmin = computed(() => user.value?.role === ROLE_ADMIN)
-// DOWNTIFY_DISABLE_AUTH: nobody signs in, so there is nothing to sign out
-// of and no accounts to manage.
+// KORD_DISABLE_AUTH / DOWNTIFY_DISABLE_AUTH: nobody signs in, so there is
+// nothing to sign out of and no accounts to manage.
 const authDisabled = computed(() => Boolean(status.value?.auth_disabled))
 
 async function load() {
@@ -76,9 +80,55 @@ async function signOut() {
   }
 }
 
+async function switchAccount(userId) {
+  try {
+    await API.switchAuthAccount(userId)
+  } catch (err) {
+    return err?.response?.data?.detail || err?.message || 'failed'
+  }
+  window.location.reload()
+  return true
+}
+
+async function removeSavedAccount(userId) {
+  try {
+    const { data } = await API.removeAuthAccount(userId)
+    if (data?.switched) {
+      window.location.reload()
+      return true
+    }
+    await load()
+    return true
+  } catch (err) {
+    return err?.response?.data?.detail || err?.message || 'failed'
+  }
+}
+
+function openSwitcher() {
+  switcherOpen.value = true
+}
+
+function closeSwitcher() {
+  switcherOpen.value = false
+}
+
 /** Replace what's known about the signed-in user (after a change). */
 function setUser(next) {
-  if (status.value && next) status.value = { ...status.value, user: next }
+  if (status.value && next) {
+    const nextAccounts = accounts.value.map((acct) =>
+      Number(acct.id) === Number(next.id)
+        ? {
+            ...acct,
+            username: next.username || acct.username,
+            display_name: next.display_name ?? acct.display_name,
+            has_avatar: Boolean(next.has_avatar),
+            avatar_version: next.avatar_version || '',
+            avatar_url: next.avatar_url || '',
+          }
+        : acct
+    )
+    status.value = { ...status.value, user: next, accounts: nextAccounts }
+  }
 }
 
 export function useAuth() {
@@ -87,13 +137,19 @@ export function useAuth() {
     loaded,
     mustSignIn,
     user,
+    accounts,
     isAdmin,
     authDisabled,
+    switcherOpen,
+    openSwitcher,
+    closeSwitcher,
     load,
     signIn,
     signUp,
     signInWithGoogle,
     signOut,
+    switchAccount,
+    removeSavedAccount,
     setUser,
   }
 }

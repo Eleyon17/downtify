@@ -99,7 +99,7 @@ export default {
       'Busca en YouTube Music o pega un enlace de Spotify o YouTube Music de una canción, álbum o playlist.',
     step2Title: 'Descárgala',
     step2Body:
-      'Downtify obtiene el audio y etiqueta cada archivo con título, artista, álbum, portada y letra.',
+      'Kord obtiene el audio y etiqueta cada archivo con título, artista, álbum, portada y letra.',
     step3Title: 'Escucha donde quieras',
     step3Body:
       'Reprodúcela aquí, mantén playlists sincronizadas con el Monitor de playlists o apunta Jellyfin, Plex o Navidrome a tu biblioteca.',
@@ -130,7 +130,7 @@ export default {
     typeSingle: 'Sencillo',
     typeEp: 'EP',
     unsupportedLink:
-      'Downtify no puede descargar ese enlace. Pega una canción, álbum o playlist de Spotify, o un enlace de YouTube Music.',
+      'Kord no puede descargar ese enlace. Pega una canción, álbum o playlist de Spotify, o un enlace de YouTube Music.',
     tipSearchTitle: 'Busca por nombre',
     tipSearchBody:
       'Escribe un artista, álbum o canción — los resultados vienen de YouTube Music.',
@@ -315,7 +315,7 @@ export default {
     clearFilters: 'Quitar filtros',
     loadFailed: 'No se pudo cargar la biblioteca',
     loadFailedHint:
-      'Comprueba que Downtify está en ejecución y vuelve a intentarlo.',
+      'Comprueba que Kord está en ejecución y vuelve a intentarlo.',
     maybeDeleted: 'Puede que se haya eliminado o renombrado.',
     backToLibrary: 'Volver a la biblioteca',
     selectAll: 'Seleccionar todo',
@@ -350,7 +350,7 @@ export default {
     subtitle:
       'Mejora la música que ya descargaste, en vez de descargarla otra vez.',
     intro:
-      'Downtify revisa cada canción de tu biblioteca y arregla las que dejó atrás una versión anterior: portadas pequeñas, letras que faltan, etiquetas incompletas.',
+      'Kord revisa cada canción de tu biblioteca y arregla las que dejó atrás una versión anterior: portadas pequeñas, letras que faltan, etiquetas incompletas.',
     audioNote:
       'Los archivos de audio nunca se reemplazan: solo se actualizan portadas, letras y etiquetas. Una canción descargada de la fuente equivocada se queda como está — bórrala y descárgala de nuevo.',
     safeNote:
@@ -382,7 +382,7 @@ export default {
       'Busca letras para las canciones que no tienen ninguna, con tu lista de proveedores, e incrusta lo que encuentre.',
     metadata: 'Actualizar etiquetas',
     metadataHint:
-      'Rellena álbum, artista del álbum, fecha de lanzamiento y número de pista desde Spotify. Solo para canciones cuya pista de Spotify Downtify todavía conoce.',
+      'Rellena álbum, artista del álbum, fecha de lanzamiento y número de pista desde Spotify. Solo para canciones cuya pista de Spotify Kord todavía conoce.',
     format: 'Volver a descargar en formato y calidad de destino',
     formatHint:
       'Vuelve a descargar archivos de audio que no coincidan con el formato o la tasa de bits seleccionados en Ajustes.',
@@ -398,7 +398,7 @@ export default {
     preferYoutube: 'Preferir YouTube Music',
     recheck: 'No volver a revisar una canción durante',
     recheckHint:
-      'Una canción revisada hace poco se salta en el siguiente análisis. Un Downtify más nuevo siempre lo revisa todo otra vez.',
+      'Una canción revisada hace poco se salta en el siguiente análisis. Un Kord más nuevo siempre lo revisa todo otra vez.',
     recheckDays: { one: '{count} día', other: '{count} días' },
     recheckNever: 'Revisar siempre todas las canciones',
     start: 'Empezar',
@@ -828,7 +828,7 @@ export default {
   settings: {
     apps: 'Apps',
     title: 'Ajustes',
-    subtitle: 'Cómo Downtify busca, descarga y etiqueta tu música.',
+    subtitle: 'Cómo Kord busca, descarga y etiqueta tu música.',
     sections: 'Secciones',
     general: 'General',
     sources: 'Fuentes de audio',
@@ -899,7 +899,7 @@ export default {
     slskdKey: 'Clave de API',
     slskdFolder: 'Carpeta de descargas de slskd',
     slskdFolderHint:
-      'La ruta dentro del contenedor de Downtify, no en el host.',
+      'La ruta dentro del contenedor de Kord, no en el host.',
     slskdTimeout: 'Tiempo de espera total',
     slskdQueuedTimeout: 'Tiempo de espera en cola',
     slskdInPlace: 'Dejar los archivos en la carpeta de slskd',
@@ -1014,7 +1014,7 @@ export default {
     lyricsNeteaseHint: 'Catálogo amplio, normalmente sincronizado',
     navidromeTitle: 'Navidrome',
     navidromeHint:
-      'Replica las playlists descargadas en Navidrome. Su carpeta de música debe incluir las descargas de Downtify.',
+      'Replica las playlists descargadas en Navidrome. Su carpeta de música debe incluir las descargas de Kord.',
     navidromeEnabled: 'Usar Navidrome',
     navidromeEnabledHint:
       'Necesita la URL del servidor, un usuario y una contraseña.',
@@ -1024,18 +1024,18 @@ export default {
     navidromeAdminUser: 'Usuario administrador',
     navidromeAdminPassword: 'Contraseña de administrador',
     navidromeAdminHint:
-      'Opcional — permite a Downtify iniciar un escaneo para que las canciones nuevas aparezcan antes.',
+      'Opcional — permite a Kord iniciar un escaneo para que las canciones nuevas aparezcan antes.',
     test: {
       button: 'Probar conexión',
       testing: 'Probando…',
       needFields: 'Rellena primero los campos de arriba.',
       requestFailed:
-        'No se pudo ejecutar la prueba. ¿Sigue accesible Downtify?',
+        'No se pudo ejecutar la prueba. ¿Sigue accesible Kord?',
       connected: 'Conectado a {server}.',
       unknown: 'Respuesta inesperada de la prueba ({code}).',
       config_missing: 'Rellena primero los campos obligatorios.',
       connection_unreachable:
-        'No se puede llegar a {url}. Revisa la dirección y que el servidor esté en marcha y accesible desde Downtify.',
+        'No se puede llegar a {url}. Revisa la dirección y que el servidor esté en marcha y accesible desde Kord.',
       connection_timeout: '{url} no respondió a tiempo.',
       connection_bad_url:
         'Esa dirección no es válida. Empieza con http:// o https://.',
@@ -1052,9 +1052,9 @@ export default {
       soulseek_ok: 'slskd está conectado a Soulseek.',
       soulseek_offline:
         'slskd no está conectado a Soulseek. No encontrará nada hasta que lo esté.',
-      folder_ok: 'Downtify puede leer {detail}.',
+      folder_ok: 'Kord puede leer {detail}.',
       folder_missing:
-        'Downtify no puede leer {detail}. Debe ser la carpeta donde descarga slskd, montada en este contenedor.',
+        'Kord no puede leer {detail}. Debe ser la carpeta donde descarga slskd, montada en este contenedor.',
       scan_ok: 'Esta cuenta puede iniciar escaneos de la biblioteca.',
       scan_not_admin:
         'Esta cuenta no puede iniciar escaneos de la biblioteca: Navidrome solo lo permite a los administradores. Rellena el usuario y la contraseña de administrador para que las canciones nuevas aparezcan antes.',
@@ -1073,7 +1073,7 @@ export default {
       'Guarda las portadas extraídas en disco para que la biblioteca cargue más rápido. Usa espacio extra.',
     reconcile: 'Reparar rutas de la biblioteca',
     reconcileHint:
-      '¿Moviste o renombraste archivos fuera de Downtify? Esto actualiza las rutas guardadas y reescribe las playlists M3U y de Navidrome si están activadas.',
+      '¿Moviste o renombraste archivos fuera de Kord? Esto actualiza las rutas guardadas y reescribe las playlists M3U y de Navidrome si están activadas.',
     reconcileButton: 'Reparar rutas',
     reconcilePaths: {
       one: '{count} ruta actualizada.',
@@ -1092,10 +1092,10 @@ export default {
     reconcileError: 'No se pudieron reparar las rutas de la biblioteca.',
     externalLibraryTitle: 'Carpetas de música existentes',
     externalLibraryHint:
-      'Carpetas de audio que ya tienes. Los archivos se quedan donde están; Downtify lee las etiquetas y las agrupa con los artistas coincidentes. En Docker, usa la ruta dentro del contenedor y monta la carpeta del host.',
+      'Carpetas de audio que ya tienes. Los archivos se quedan donde están; Kord lee las etiquetas y las agrupa con los artistas coincidentes. En Docker, usa la ruta dentro del contenedor y monta la carpeta del host.',
     externalLibraryFolder: 'Carpeta',
     externalLibraryFolderHint:
-      'La ruta dentro del contenedor de Downtify, no en el host.',
+      'La ruta dentro del contenedor de Kord, no en el host.',
     externalLibraryPlaceholder: '/music/collection',
     externalLibraryAdd: 'Añadir carpeta',
     externalLibraryRemove: 'Quitar carpeta',
@@ -1142,7 +1142,7 @@ export default {
     version: 'Versión {version}',
     upToDate: 'Al día',
     source: 'Código fuente',
-    sourceHint: 'Downtify es de código abierto.',
+    sourceHint: 'Kord es de código abierto.',
     docs: 'Documentación',
     docsHint: 'Instalación, ajustes y referencia de la API.',
     openDocs: 'Abrir documentación',
@@ -1155,7 +1155,7 @@ export default {
     networkHint: 'Cómo se llega a este servidor. Solo lo ven los admins.',
     experimental: 'Experimental',
     experimentalHint:
-      'Las apps para móvil todavía se están construyendo. La app de Android aún no tiene ninguna versión publicada, y la forma de vincular y reproducir puede cambiar entre versiones de Downtify.',
+      'Las apps para móvil todavía se están construyendo. La app de Android aún no tiene ninguna versión publicada, y la forma de vincular y reproducir puede cambiar entre versiones de Kord.',
   },
   shortcuts: {
     title: 'Atajos de teclado',
@@ -1177,7 +1177,7 @@ export default {
     help: 'Ver atajos',
   },
   auth: {
-    signInTitle: 'Inicia sesión en Downtify',
+    signInTitle: 'Inicia sesión en Kord',
     signInBody: 'Inicia sesión con tu usuario y contraseña.',
     signUpTitle: 'Crear una cuenta',
     signUpBody: 'Regístrate para comenzar tu biblioteca de música personal.',
@@ -1197,16 +1197,24 @@ export default {
     tooMany: 'Demasiados intentos. Espera unos minutos y vuelve a intentarlo.',
     forgotHint:
       '¿Olvidaste la contraseña del admin? Ejecuta «python main.py auth-reset» en el servidor.',
-    noticeTitle: 'Downtify ahora tiene cuentas de usuario',
+    noticeTitle: 'Kord ahora tiene cuentas de usuario',
     noticeBody:
       'Ahora todos inician sesión con usuario y contraseña, y un admin puede crear cuentas para otras personas en Ajustes → Usuarios. Inicia sesión con:',
     noticeKeptPassword: 'la contraseña que configuraste antes',
     noticeChange: 'Después, cambia la contraseña en Ajustes → General.',
     noticeOk: 'Entendido',
+    switchAccount: 'Cambiar perfil',
+    switchTitle: 'Cambiar de perfil',
+    switchHint:
+      'Toca una cuenta con sesión iniciada en este dispositivo o añade otra.',
+    activeBadge: 'Activa',
+    addAnotherAccount: 'Añadir otra cuenta',
+    removeSavedAccount: 'Quitar a {name} de este dispositivo',
+    savedAccountsTitle: 'Perfiles con sesión iniciada',
   },
   apps: {
     serverGroup: 'Este servidor',
-    serverGroupHint: 'Cómo ven este servidor las apps de Downtify.',
+    serverGroupHint: 'Cómo ven este servidor las apps de Kord.',
     serverName: 'Nombre del servidor',
     serverNameHint:
       'Se muestra en las apps y cuando buscan servidores en tu red.',
@@ -1231,7 +1239,7 @@ export default {
     signOutEverywhereTitle: '¿Cerrar sesión en todas partes?',
     pairTitle: 'Vincular un teléfono',
     pairBody:
-      'En la app de Downtify, elige “Escanear el código” y apunta la cámara aquí.',
+      'En la app de Kord, elige “Escanear el código” y apunta la cámara aquí.',
     qrLabel: 'Código QR para vincular',
     orTypeCode: 'o escribe este código',
     expiresIn: 'Caduca en {time}',
@@ -1246,7 +1254,7 @@ export default {
       'Desvincula todas tus apps y cierra tu sesión en todos los navegadores, también en este.',
     signOutEverywhereBody:
       'Tendrás que volver a vincular tus apps e iniciar sesión de nuevo en cada navegador.',
-    androidGroup: 'Downtify para Android',
+    androidGroup: 'Kord para Android',
     androidHint:
       'Una app que explora y reproduce tu biblioteca directamente desde este servidor.',
     androidBody:
@@ -1278,7 +1286,7 @@ export default {
   },
   port: {
     label: 'Puerto',
-    hint: 'El puerto en el que escucha Downtify. Se aplica al iniciar el servidor, o en el momento con «Guardar y reiniciar».',
+    hint: 'El puerto en el que escucha Kord. Se aplica al iniciar el servidor, o en el momento con «Guardar y reiniciar».',
     locked:
       'Lo fija {source} en el servidor. Quítalo para elegir el puerto aquí.',
     save: 'Guardar',
@@ -1288,18 +1296,18 @@ export default {
     saved: 'Puerto {port} guardado para el próximo inicio',
     invalid: 'Usa un puerto de {min} a {max}',
     dockerWarning:
-      'Downtify se ejecuta en Docker: cambia el mapeo de puertos al mismo puerto (ports: NUEVO:NUEVO) y vuelve a crear el contenedor, o usa network_mode: host; si no, Downtify quedará inaccesible. Definir DOWNTIFY_PORT devuelve el puerto anterior.',
+      'Kord se ejecuta en Docker: cambia el mapeo de puertos al mismo puerto (ports: NUEVO:NUEVO) y vuelve a crear el contenedor, o usa network_mode: host; si no, Kord quedará inaccesible. Definir DOWNTIFY_PORT devuelve el puerto anterior.',
     proxyWarning:
-      'Llegas a Downtify por otra dirección (un proxy inverso o un mapeo de puertos): apúntala también al nuevo puerto.',
+      'Llegas a Kord por otra dirección (un proxy inverso o un mapeo de puertos): apúntala también al nuevo puerto.',
     confirmTitle: '¿Reiniciar en el puerto {port}?',
     confirmBody:
       'Las descargas en curso se detienen, y todas las páginas y apps se reconectan en el nuevo puerto.',
     restartingTitle: 'Reiniciando en el puerto {port}',
     restartingBody:
-      'Esperando a que Downtify vuelva… Esta página abrirá la nueva dirección sola.',
+      'Esperando a que Kord vuelva… Esta página abrirá la nueva dirección sola.',
     unreachable:
-      'Downtify aún no responde en el nuevo puerto. Prueba la nueva dirección o revisa los registros del servidor.',
-    openNew: 'Downtify se está reiniciando. Ábrelo en su nueva dirección:',
+      'Kord aún no responde en el nuevo puerto. Prueba la nueva dirección o revisa los registros del servidor.',
+    openNew: 'Kord se está reiniciando. Ábrelo en su nueva dirección:',
   },
   account: {
     title: 'Cuenta',
@@ -1323,7 +1331,7 @@ export default {
     needsAdmin: 'Solo un admin puede hacer eso',
     defaultPasswordTitle: 'Cambia la contraseña predeterminada',
     defaultPasswordBody:
-      '{name} ha iniciado sesión con la contraseña predeterminada, que conoce cualquiera que conozca Downtify. Cámbiala en Ajustes → General.',
+      '{name} ha iniciado sesión con la contraseña predeterminada, que conoce cualquiera que conozca Kord. Cámbiala en Ajustes → General.',
     later: 'Más tarde',
     changePassword: 'Cambiar contraseña',
   },
@@ -1509,7 +1517,7 @@ export default {
     kicker: 'Podcast',
     notFound: 'Ya no estás suscrito a este programa',
     noEpisodesTitle: 'Aún no hay episodios',
-    noEpisodesBody: 'Downtify revisa este feed según su propio horario.',
+    noEpisodesBody: 'Kord revisa este feed según su propio horario.',
     download: 'Descargar episodio',
     downloadFailed: 'No se pudo descargar el episodio',
     played: 'Reproducido',
@@ -1602,7 +1610,7 @@ export default {
     copyLink: 'Copiar enlace',
     linkCopied: '¡Copiado!',
     notFound: 'Enlace compartido no encontrado o ya no disponible',
-    playingShared: 'Compartido con Downtify',
+    playingShared: 'Compartido con Kord',
     queue: 'Cola',
     removeFromQueue: 'Eliminar de la cola',
     export: 'Exportar CSV',
@@ -1622,7 +1630,7 @@ export default {
     photoRemoved: 'Foto de perfil eliminada',
     incomingTitle: 'Invitaciones recibidas',
     incomingHint:
-      'Invitaciones de Blend de otros usuarios en este servidor Downtify.',
+      'Invitaciones de Blend de otros usuarios en este servidor Kord.',
     unreadBanner: {
       one: '1 invitación nueva',
       other: '{count} invitaciones nuevas',
@@ -1644,6 +1652,11 @@ export default {
     recipientLabel: 'Oyente',
     selectRecipient: 'Elige un usuario…',
     noPeersAvailable: 'Aún no hay otros usuarios que acepten invitaciones',
+    searchUsernamePlaceholder: 'Buscar por @usuario…',
+    searchUsernameHint:
+      'Escribe al menos 2 caracteres para buscar un usuario o introduce @usuario directamente.',
+    noUsernameMatches: 'No se encontraron nombres de usuario coincidentes',
+    invitesBlockedTag: 'Invitaciones desactivadas',
     blendNameLabel: 'Nombre del Blend (opcional)',
     blendNamePlaceholder: 'p. ej., Mix nocturno',
     noteLabel: 'Mensaje (opcional)',

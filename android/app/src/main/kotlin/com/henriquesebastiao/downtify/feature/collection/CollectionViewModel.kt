@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.invites.InvitesRepository
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
 import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
+import com.henriquesebastiao.downtify.core.data.session.ServerRepository
 import com.henriquesebastiao.downtify.core.model.BlendPlaylist
 import com.henriquesebastiao.downtify.core.model.BlendUnitingTrack
 import com.henriquesebastiao.downtify.core.model.CatalogSource
@@ -63,6 +64,7 @@ data class CollectionUiState(
     val refreshingBlend: Boolean = false,
     val sendingBlendInvite: Boolean = false,
     val blendInviteError: String? = null,
+    val isOffline: Boolean = false,
 ) {
     val durationSeconds: Double get() = tracks.sumOf { it.duration }
 }
@@ -88,6 +90,7 @@ class CollectionViewModel @Inject constructor(
     private val offline: OfflineRepository,
     private val remotePlayback: RemotePlayback,
     private val invites: InvitesRepository,
+    private val server: ServerRepository,
 ) : ViewModel() {
     private val albumId: String? = savedState["albumId"]
     private val initialPlaylistName: String? = savedState["name"]
@@ -140,7 +143,6 @@ class CollectionViewModel @Inject constructor(
                     ?: invites.blends.value.firstOrNull { it.playlistName == currentName }?.id
                 if (!bid.isNullOrBlank()) {
                     invites.loadBlendDetail(bid)
-                    invites.loadPeers()
                 }
             }
         }
@@ -151,16 +153,19 @@ class CollectionViewModel @Inject constructor(
         library.likedIds,
         player.nowPlaying,
         offline.state,
-    ) { (snapshot, playlists, currentPlaylistName), liked, playing, offlineState ->
-        if (snapshot == null) return@combine CollectionUiState(kind = kind)
+        server.isOffline,
+    ) { (snapshot, playlists, currentPlaylistName), liked, playing, offlineState, isOffline ->
+        if (snapshot == null) return@combine CollectionUiState(kind = kind, isOffline = isOffline)
+        val downloadedIds = offlineState?.files?.keys.orEmpty()
         val base = CollectionUiState(
             loading = false,
             kind = kind,
             currentTrackId = playing.trackId,
             isPlaying = playing.isPlaying,
             likedIds = liked.toSet(),
+            isOffline = isOffline,
         )
-        val state = when (kind) {
+        val rawState = when (kind) {
             CollectionKind.Album -> snapshot.albumsById[albumId]?.let { album ->
                 base.copy(
                     title = album.title,
@@ -189,6 +194,11 @@ class CollectionViewModel @Inject constructor(
                 base.copy(tracks = tracks, coverTrackId = tracks.firstOrNull { it.hasCover }?.id)
             }
         } ?: base.copy(notFound = true)
+        val state = if (isOffline && !rawState.notFound) {
+            rawState.copy(tracks = rawState.tracks.filter { it.id in downloadedIds })
+        } else {
+            rawState
+        }
         val kept = offlineState?.kept(contextType, refId)
         state.copy(
             isCurrentContext = playing.context == context(state.title),
@@ -197,13 +207,7 @@ class CollectionViewModel @Inject constructor(
                 downloaded = kept?.progress?.downloaded ?: 0,
                 total = kept?.progress?.total ?: 0,
                 downloadedIds =
-                    offlineState?.files?.keys?.let { ids ->
-                        state.tracks.map { it.id }.filterTo(mutableSetOf()) {
-                            it in
-                                ids
-                        }
-                    }
-                        ?: emptySet(),
+                    rawState.tracks.map { it.id }.filterTo(mutableSetOf()) { it in downloadedIds },
             ),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), CollectionUiState(kind = kind))
@@ -393,7 +397,12 @@ class CollectionViewModel @Inject constructor(
         if (blendId.isBlank()) return
         viewModelScope.launch {
             invites.loadBlendDetail(blendId)
-            invites.loadPeers()
+        }
+    }
+
+    fun searchInvitePeers(query: String) {
+        viewModelScope.launch {
+            invites.searchPeers(query)
         }
     }
 
@@ -410,7 +419,13 @@ class CollectionViewModel @Inject constructor(
         }
     }
 
-    fun inviteToBlend(blend: BlendPlaylist, peerId: Int, message: String, onSent: () -> Unit) {
+    fun inviteToBlend(
+        blend: BlendPlaylist,
+        peerId: Int?,
+        username: String,
+        message: String,
+        onSent: () -> Unit,
+    ) {
         if (mutableSendingBlendInvite.value) return
         mutableSendingBlendInvite.value = true
         mutableBlendInviteError.value = null
@@ -418,10 +433,12 @@ class CollectionViewModel @Inject constructor(
             try {
                 invites.sendInvite(
                     recipientId = peerId,
+                    username = username,
                     title = blend.name,
                     message = message,
                     blendId = blend.id,
                 ).onSuccess {
+                    invites.clearPeers()
                     onSent()
                 }.onFailure { err ->
                     mutableBlendInviteError.value = err.message

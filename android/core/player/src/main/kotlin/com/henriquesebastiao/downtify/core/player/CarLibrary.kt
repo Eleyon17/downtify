@@ -20,6 +20,7 @@ internal class CarLibrary(
         val subtitle: String = "",
         val track: Track? = null,
         val coverTrackId: String? = null,
+        val groupTitle: String? = null,
     )
 
     private val children = mutableMapOf<String, List<Entry>>()
@@ -44,8 +45,10 @@ internal class CarLibrary(
             .sortedWith(compareBy({ letterSortKey(it.title) }, { normalized(it.title) }, { it.name }))
             .map { playlist ->
                 val id = folder("playlist", playlist.name)
-                val playlistTracks = snapshot.tracks(playlist.trackIds)
-                addTracks(id, playlistTracks)
+                val playlistTracks = snapshot.tracks(playlist.trackIds).sortedWith(
+                    compareBy({ letterSortKey(it.displayTitle) }, { normalized(it.displayTitle) }, { it.id }),
+                )
+                addTracks(id, playlistTracks, assignLetterGroup = true)
                 Entry(
                     id,
                     playlist.title,
@@ -113,6 +116,10 @@ internal class CarLibrary(
      * while driving; oversized single buckets subdivide into ranges <= [MAX_CHILDREN].
      */
     private fun group(parent: String, rows: List<Entry>) {
+        if (parent.startsWith("auto:playlist:") || parent == FAVORITES) {
+            browseChildren[parent] = rows
+            return
+        }
         if (parent in ALPHABETICAL_PARENTS && rows.size > LETTER_INDEX_THRESHOLD) {
             val byLetter = linkedMapOf<String, MutableList<Entry>>()
             for (row in rows) {
@@ -367,16 +374,21 @@ internal class CarLibrary(
         return snapshot.byId[id]?.let { listOf(it) to 0 }
     }
 
-    private fun addTracks(parent: String, tracks: List<Track>) {
+    private fun addTracks(
+        parent: String,
+        tracks: List<Track>,
+        assignLetterGroup: Boolean = false,
+    ) {
         children[parent] = tracks.mapIndexed { position, track ->
             val id = "auto:track:${encode(parent)}:${encode(track.id)}:$position"
             positions[id] = parent to position
             Entry(
-                id,
-                track.displayTitle,
-                track.displayArtist,
-                track,
-                track.id.takeIf { track.hasCover },
+                id = id,
+                title = track.displayTitle,
+                subtitle = track.displayArtist,
+                track = track,
+                coverTrackId = track.id.takeIf { track.hasCover },
+                groupTitle = if (assignLetterGroup) letterBucket(track.displayTitle) else null,
             )
         }
     }
@@ -439,6 +451,7 @@ internal class CarLibrary(
             "my songs",
             "library",
             "my library",
+            "kord",
             "downtify",
             "anything",
             "something",

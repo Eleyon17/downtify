@@ -24,11 +24,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,6 +58,7 @@ import com.henriquesebastiao.downtify.core.model.BlendUnitingTrack
 import com.henriquesebastiao.downtify.core.model.InviteUserSummary
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.UserAvatar
+import kotlinx.coroutines.delay
 import com.henriquesebastiao.downtify.ui.common.UserAvatarStack
 import com.henriquesebastiao.downtify.ui.common.songsCount
 
@@ -383,23 +384,40 @@ fun BlendStoryDialog(
 }
 
 /**
- * Dialog for inviting an additional listener (up to 10 total participants) to an active Blend.
+ * Dialog for inviting an additional listener (up to 10 total participants) to an active Blend
+ * by searching `@username` without exposing the full server user list.
  */
 @Composable
 fun BlendAddListenerDialog(
     blend: BlendPlaylist,
     peers: List<InviteUserSummary>,
     sending: Boolean,
-    onSend: (peerId: Int, message: String) -> Unit,
+    onSearchPeers: (String) -> Unit,
+    onSend: (peerId: Int?, username: String, message: String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     errorMessage: String? = null,
 ) {
     val coverUrls = LocalCoverUrls.current
     val existingIds = blend.members.map { it.id }.toSet()
-    val candidates = peers.filter { it.acceptsInvites && it.id !in existingIds }
-    var selectedPeerId by rememberSaveable { mutableStateOf(candidates.firstOrNull()?.id) }
+    val candidates = peers.filter { it.id !in existingIds }
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedPeerId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var selectedLabel by rememberSaveable { mutableStateOf("") }
+    var selectedUsername by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
+    val cleanQuery = query.trim().trimStart('@').trim()
+
+    LaunchedEffect(cleanQuery) {
+        if (cleanQuery.length >= 2 && cleanQuery.count { it.isLetterOrDigit() } >= 2) {
+            delay(220)
+            onSearchPeers(cleanQuery)
+        } else {
+            onSearchPeers("")
+        }
+    }
+
+    val canSend = !sending && (selectedPeerId != null || cleanQuery.length >= 2)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -421,49 +439,116 @@ fun BlendAddListenerDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (candidates.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.invites_no_peers),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                } else {
-                    candidates.forEach { peer ->
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { next ->
+                        query = next
+                        val nextClean = next.trim().trimStart('@').trim()
+                        if (selectedPeerId != null && !nextClean.equals(selectedUsername, ignoreCase = true)) {
+                            selectedPeerId = null
+                            selectedLabel = ""
+                            selectedUsername = ""
+                        }
+                    },
+                    label = { Text(stringResource(R.string.invites_search_username_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (selectedPeerId != null) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { selectedPeerId = peer.id }
-                                .padding(vertical = 4.dp),
+                                .padding(horizontal = Spacing.md, vertical = Spacing.xs),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                         ) {
-                            RadioButton(
-                                selected = selectedPeerId == peer.id,
-                                onClick = { selectedPeerId = peer.id },
+                            Text(
+                                text = "$selectedLabel (@$selectedUsername)",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
                             )
-                            UserAvatar(
-                                avatarUrl = coverUrls.userAvatar(peer.id, peer.hasAvatar, peer.avatarVersion),
-                                initial = peer.initial,
-                                contentDescription = peer.displayLabel,
-                                size = 32.dp,
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(peer.displayLabel, style = MaterialTheme.typography.bodyMedium)
-                                Text(
-                                    "@${peer.username}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            IconButton(
+                                onClick = {
+                                    selectedPeerId = null
+                                    selectedLabel = ""
+                                    selectedUsername = ""
+                                    query = ""
+                                },
+                            ) {
+                                Icon(
+                                    painter = painterResource(DowntifyIcons.Close),
+                                    contentDescription = stringResource(R.string.invites_clear),
                                 )
                             }
                         }
                     }
-                    OutlinedTextField(
-                        value = note,
-                        onValueChange = { note = it },
-                        label = { Text(stringResource(R.string.invites_note_label)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                } else if (cleanQuery.length >= 2) {
+                    if (candidates.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.invites_no_username_matches),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        candidates.forEach { peer ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = peer.acceptsInvites) {
+                                        selectedPeerId = peer.id
+                                        selectedLabel = peer.displayLabel
+                                        selectedUsername = peer.username
+                                        query = "@${peer.username}"
+                                    }
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            ) {
+                                UserAvatar(
+                                    avatarUrl = coverUrls.userAvatar(peer.id, peer.hasAvatar, peer.avatarVersion),
+                                    initial = peer.initial,
+                                    contentDescription = peer.displayLabel,
+                                    size = 32.dp,
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(peer.displayLabel, style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        "@${peer.username}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (!peer.acceptsInvites) {
+                                    Tag(
+                                        label = stringResource(R.string.invites_blocked_tag),
+                                        tone = TagTone.Surface,
+                                        small = true,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        text = stringResource(R.string.invites_search_username_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text(stringResource(R.string.invites_note_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 if (!errorMessage.isNullOrBlank()) {
                     Text(
                         text = errorMessage,
@@ -475,11 +560,8 @@ fun BlendAddListenerDialog(
         },
         confirmButton = {
             Button(
-                enabled = selectedPeerId != null && !sending && candidates.isNotEmpty(),
-                onClick = {
-                    val peerId = selectedPeerId ?: return@Button
-                    onSend(peerId, note)
-                },
+                enabled = canSend,
+                onClick = { onSend(selectedPeerId, cleanQuery, note) },
             ) {
                 Text(stringResource(R.string.invites_send_button))
             }

@@ -105,6 +105,7 @@ import com.henriquesebastiao.downtify.ui.common.GroupTitle
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.GroupedList
 import com.henriquesebastiao.downtify.ui.common.GroupedRow
+import com.henriquesebastiao.downtify.ui.common.ProfileSwitcherHost
 import com.henriquesebastiao.downtify.ui.common.RowAction
 import kotlin.math.roundToInt
 
@@ -137,11 +138,13 @@ fun SettingsRoute(
         upgradeStatus = upgradeStatus,
         updateCheck = updateCheck,
     )
+    var showProfileSwitcher by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     SettingsScreen(
         state = state,
         actions = SettingsActions(
             onBack = onBack,
+            onSwitchProfile = { showProfileSwitcher = true },
             onWifiQuality = viewModel::setWifiQuality,
             onMobileQuality = viewModel::setMobileQuality,
             onNormalizeVolume = viewModel::setNormalizeVolume,
@@ -178,10 +181,16 @@ fun SettingsRoute(
         ),
         modifier = modifier,
     )
+    ProfileSwitcherHost(
+        open = showProfileSwitcher,
+        onDismiss = { showProfileSwitcher = false },
+        onOpenInvites = onOpenInvites,
+    )
 }
 
 data class SettingsActions(
     val onBack: () -> Unit = {},
+    val onSwitchProfile: () -> Unit = {},
     val onWifiQuality: (StreamQuality) -> Unit = {},
     val onMobileQuality: (StreamQuality) -> Unit = {},
     val onNormalizeVolume: (Boolean) -> Unit = {},
@@ -290,6 +299,12 @@ fun SettingsScreen(state: SettingsUiState, actions: SettingsActions, modifier: M
             GroupTitle(stringResource(R.string.settings_server))
             GroupedList(
                 listOfNotNull(
+                    GroupedRow(
+                        title = stringResource(R.string.profile_switch_action),
+                        summary = stringResource(R.string.profile_switch_hint),
+                        icon = DowntifyIcons.Repeat,
+                        action = RowAction.Click(actions.onSwitchProfile, DowntifyIcons.ChevronRight),
+                    ),
                     GroupedRow(
                         title = stringResource(R.string.invites_title),
                         summary = stringResource(R.string.invites_settings_summary),

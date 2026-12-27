@@ -21,7 +21,7 @@
     <string name="connect_found">Βρέθηκαν σε αυτό το δίκτυο</string>
     <string name="connect_searching">Αναζήτηση διακομιστών…</string>
     <string name="connect_none_found">Δεν βρέθηκε ακόμη διακομιστής σε αυτό το δίκτυο.</string>
-    <string name="connect_server_subtitle">%1$s · Downtify\u00A0%2$s</string>
+    <string name="connect_server_subtitle">%1$s · Kord\u00A0%2$s</string>
     <string name="connect_action">Σύνδεση</string>
     <string name="connect_step">Βήμα %1$d από %2$d</string>
     <string name="connect_scan">Σάρωση QR αντιστοίχισης</string>
@@ -29,8 +29,8 @@
     <string name="connect_revoked">Το τηλέφωνο αποσυνδέθηκε από τον διακομιστή. Συνδέσου ξανά για να συνεχίσεις.</string>
     <string name="connect_error_invalid">Αυτό δεν μοιάζει με διεύθυνση. Δοκίμασε http://192.168.1.20:8000.</string>
     <string name="connect_error_unreachable">Δεν είναι δυνατή η πρόσβαση σε διακομιστή σε αυτή τη διεύθυνση. Έλεγξέ την και δες αν το τηλέφωνο είναι στο ίδιο δίκτυο.</string>
-    <string name="connect_error_not_downtify">Κάτι απάντησε, αλλά δεν είναι Downtify.</string>
-    <string name="connect_error_too_new">Αυτός ο διακομιστής (Downtify %1$s) είναι νεότερος από ό,τι καταλαβαίνει η εφαρμογή. Ενημέρωσε την εφαρμογή.</string>
+    <string name="connect_error_not_downtify">Κάτι απάντησε, αλλά δεν είναι Kord.</string>
+    <string name="connect_error_too_new">Αυτός ο διακομιστής (Kord %1$s) είναι νεότερος από ό,τι καταλαβαίνει η εφαρμογή. Ενημέρωσε την εφαρμογή.</string>
 
     <string name="sign_in_title">Σύνδεση στο %1$s</string>
     <string name="sign_in_body">Ο λογαριασμός της σελίδας ιστού.</string>
@@ -64,7 +64,7 @@
     <string name="scan_close">Κλείσιμο σαρωτή</string>
     <string name="connect_local_network_denied">Η πρόσβαση στο τοπικό δίκτυο είναι απενεργοποιημένη. Για να πληκτρολογήσεις διεύθυνση, επίτρεψέ το στις ρυθμίσεις της εφαρμογής.</string>
     <string name="scan_permission_denied">Η πρόσβαση στην κάμερα είναι απενεργοποιημένη. Πληκτρολόγησε τον κωδικό ή επίτρεψε την κάμερα στις ρυθμίσεις του τηλεφώνου.</string>
-    <string name="scan_not_downtify">Αυτός ο κωδικός QR δεν είναι κωδικός αντιστοίχισης Downtify.</string>
+    <string name="scan_not_downtify">Αυτός ο κωδικός QR δεν είναι κωδικός αντιστοίχισης Kord.</string>
 
     <!-- Home -->
     <string name="home_streaming_from">Αναπαραγωγή από %1$s</string>
@@ -226,7 +226,7 @@
     <string name="home_shortcut_podcasts_body">Οι εκπομπές που παρακολουθεί ο διακομιστής σου, με το σημείο σου σε κάθε μία</string>
     <string name="podcasts_title">Podcast</string>
     <string name="podcasts_empty_title">Δεν υπάρχουν podcast ακόμα</string>
-    <string name="podcasts_empty_body">Τα podcast προστίθενται στη σελίδα ιστού του Downtify, στα Podcast. Εμφανίζονται εδώ και παίζουν από τον διακομιστή σου.</string>
+    <string name="podcasts_empty_body">Τα podcast προστίθενται στη σελίδα ιστού του Kord, στα Podcast. Εμφανίζονται εδώ και παίζουν από τον διακομιστή σου.</string>
     <string name="podcasts_pull_to_retry">Τράβηξε προς τα κάτω για να δοκιμάσεις ξανά.</string>
     <plurals name="podcasts_episodes">
         <item quantity="one">%1$d επεισόδιο</item>
@@ -325,9 +325,9 @@
     <string name="settings_theme_light">Φωτεινό</string>
     <string name="settings_theme_body">Το «Σύστημα» ακολουθεί τη φωτεινή ή σκοτεινή λειτουργία της συσκευής.</string>
     <string name="settings_dynamic_color">Χρήση χρωμάτων ταπετσαρίας</string>
-    <string name="settings_dynamic_color_body">Material You αντί για το πράσινο του Downtify</string>
+    <string name="settings_dynamic_color_body">Material You αντί για το πράσινο του Kord</string>
     <string name="settings_about">Σχετικά</string>
-    <string name="settings_app_version">Downtify για Android %1$s</string>
+    <string name="settings_app_version">Kord για Android %1$s</string>
     <string name="settings_server_api">Έκδοση API διακομιστή %1$d</string>
     <string name="settings_unpair">Αποσύνδεση</string>
     <string name="settings_unpair_body">Λήθη του κλειδιού αυτού του διακομιστή στο τηλέφωνο</string>
@@ -388,7 +388,7 @@
     <string name="player_lyrics_offset">%1$s\u00A0δ</string>
     <string name="player_error_network">Δεν είναι δυνατή η πρόσβαση στον διακομιστή για να παιχτεί αυτό το τραγούδι.</string>
     <string name="player_error_not_found">Αυτό το τραγούδι δεν υπάρχει πια στον διακομιστή.</string>
-    <string name="player_error_old_server">Ο διακομιστής είναι πολύ παλιός για ροή — ενημέρωσε το Downtify στον διακομιστή.</string>
+    <string name="player_error_old_server">Ο διακομιστής είναι πολύ παλιός για ροή — ενημέρωσε το Kord στον διακομιστή.</string>
     <string name="player_error_other">Αυτό το τραγούδι δεν μπόρεσε να παιχτεί.</string>
     <string name="player_notifications_rationale">Επίτρεψε τις ειδοποιήσεις για να ελέγχεις την αναπαραγωγή από την οθόνη κλειδώματος και τον πίνακα ειδοποιήσεων.</string>
 
@@ -402,13 +402,13 @@
     <string name="settings_floating_nav_bar">Αιωρούμενη γραμμή πλοήγησης</string>
     <string name="settings_floating_nav_bar_body">Στο τηλέφωνο, η γραμμή γίνεται στρογγυλεμένη κάψουλα αντί να καλύπτει όλο το πλάτος της οθόνης</string>
     <string name="settings_font">Γραμματοσειρά</string>
-    <string name="settings_font_downtify">Κλασικό Downtify</string>
+    <string name="settings_font_downtify">Κλασικό Kord</string>
     <string name="settings_font_system">Γραμματοσειρά συστήματος</string>
-    <string name="settings_about_entry">Σχετικά με το Downtify</string>
+    <string name="settings_about_entry">Σχετικά με το Kord</string>
 
     <!-- About -->
     <string name="about_title">Σχετικά</string>
-    <string name="about_tagline">Η επίσημη εφαρμογή Android για τον δικό σου διακομιστή Downtify.</string>
+    <string name="about_tagline">Η επίσημη εφαρμογή Android για τον δικό σου διακομιστή Kord.</string>
     <string name="about_report_bug">Αναφορά σφάλματος</string>
     <string name="about_report_bug_body">Άνοιξε ένα issue στο GitHub</string>
     <string name="about_version">Έκδοση</string>
@@ -423,19 +423,19 @@
     <string name="about_donate_body">Κέρασε έναν καφέ τον προγραμματιστή ή γίνε χορηγός στο GitHub</string>
 
     <!-- Support sheet -->
-    <string name="donate_title">Υποστήριξε το Downtify</string>
-    <string name="donate_body">Το Downtify για Android είναι δωρεάν και ανοιχτού κώδικα, φτιαγμένο στον ελεύθερο χρόνο. Αν σου είναι χρήσιμο, μπορείς να βοηθήσεις να συνεχίσει να υπάρχει. Ποτέ δεν είναι υποχρεωτικό και πάντα εκτιμάται.</string>
+    <string name="donate_title">Υποστήριξε το Kord</string>
+    <string name="donate_body">Το Kord για Android είναι δωρεάν και ανοιχτού κώδικα, φτιαγμένο στον ελεύθερο χρόνο. Αν σου είναι χρήσιμο, μπορείς να βοηθήσεις να συνεχίσει να υπάρχει. Ποτέ δεν είναι υποχρεωτικό και πάντα εκτιμάται.</string>
     <string name="donate_buy_me_a_coffee_body">Ένας εφάπαξ καφές για τον προγραμματιστή</string>
     <string name="donate_github_sponsors_body">Υποστήριξε τη δουλειά στο GitHub</string>
 
     <!-- Terms and disclaimer sheet -->
     <string name="terms_title">Όροι και αποποίηση ευθύνης</string>
     <string name="terms_use_title">Τι είναι αυτή η εφαρμογή</string>
-    <string name="terms_use_body">Το Downtify για Android είναι δωρεάν πελάτης ανοιχτού κώδικα για το Downtify, έναν διακομιστή μουσικής που φιλοξενείς ο ίδιος. Αναπαράγει και διαχειρίζεται τη μουσική του δικού σου διακομιστή. Δεν είναι υπηρεσία μουσικής και δεν φιλοξενεί καθόλου μουσική.</string>
+    <string name="terms_use_body">Το Kord για Android είναι δωρεάν πελάτης ανοιχτού κώδικα για το Kord, έναν διακομιστή μουσικής που φιλοξενείς ο ίδιος. Αναπαράγει και διαχειρίζεται τη μουσική του δικού σου διακομιστή. Δεν είναι υπηρεσία μουσικής και δεν φιλοξενεί καθόλου μουσική.</string>
     <string name="terms_responsibility_title">Η ευθύνη σου</string>
-    <string name="terms_responsibility_body">Είσαι υπεύθυνος για τη μουσική που αναζητάς, κατεβάζεις, αποθηκεύεις και αναπαράγεις με το Downtify, καθώς και για την τήρηση των νόμων περί πνευματικών δικαιωμάτων και των όρων των σχετικών υπηρεσιών στον τόπο όπου ζεις. Το Downtify δεν υποστηρίζει τη μη εξουσιοδοτημένη λήψη υλικού που προστατεύεται από πνευματικά δικαιώματα και οι προγραμματιστές δεν αναλαμβάνουν ευθύνη για τις ενέργειες των χρηστών ούτε για τις νομικές συνέπειές τους.</string>
+    <string name="terms_responsibility_body">Είσαι υπεύθυνος για τη μουσική που αναζητάς, κατεβάζεις, αποθηκεύεις και αναπαράγεις με το Kord, καθώς και για την τήρηση των νόμων περί πνευματικών δικαιωμάτων και των όρων των σχετικών υπηρεσιών στον τόπο όπου ζεις. Το Kord δεν υποστηρίζει τη μη εξουσιοδοτημένη λήψη υλικού που προστατεύεται από πνευματικά δικαιώματα και οι προγραμματιστές δεν αναλαμβάνουν ευθύνη για τις ενέργειες των χρηστών ούτε για τις νομικές συνέπειές τους.</string>
     <string name="terms_affiliation_title">Καμία σχέση</string>
-    <string name="terms_affiliation_body">Το Downtify δεν συνδέεται με, δεν εγκρίνεται από και δεν χορηγείται από τα Spotify, YouTube, YouTube Music, Deezer, Soulseek ή οποιαδήποτε άλλη υπηρεσία μέσω της οποίας βρίσκει μουσική, προεπισκοπήσεις ή εξώφυλλα. Τα ονόματα και τα λογότυπά τους ανήκουν στους ιδιοκτήτες τους.</string>
+    <string name="terms_affiliation_body">Το Kord δεν συνδέεται με, δεν εγκρίνεται από και δεν χορηγείται από τα Spotify, YouTube, YouTube Music, Deezer, Soulseek ή οποιαδήποτε άλλη υπηρεσία μέσω της οποίας βρίσκει μουσική, προεπισκοπήσεις ή εξώφυλλα. Τα ονόματα και τα λογότυπά τους ανήκουν στους ιδιοκτήτες τους.</string>
     <string name="terms_warranty_title">Καμία εγγύηση, καμία ευθύνη</string>
     <string name="terms_warranty_body">Η εφαρμογή παρέχεται «ως έχει», χωρίς καμία εγγύηση, ρητή ή σιωπηρή, συμπεριλαμβανομένης της καταλληλότητας για συγκεκριμένο σκοπό. Οι προγραμματιστές δεν ευθύνονται για αξιώσεις, ζημιές, απώλεια δεδομένων ή νομικές συνέπειες που προκύπτουν από τη χρήση της εφαρμογής.</string>
     <string name="terms_privacy_title">Τα δεδομένα σου</string>
@@ -443,7 +443,7 @@
 
     <!-- License screen -->
     <string name="license_title">Άδεια</string>
-    <string name="license_intro">Το Downtify για Android είναι ελεύθερο λογισμικό. Μπορείς να το χρησιμοποιείς, να το μελετάς, να το μοιράζεσαι και να το τροποποιείς υπό τους όρους της Γενικής Δημόσιας Άδειας GNU, έκδοση 3, όπως δημοσιεύθηκε από το Free Software Foundation. Εν συντομία:</string>
+    <string name="license_intro">Το Kord για Android είναι ελεύθερο λογισμικό. Μπορείς να το χρησιμοποιείς, να το μελετάς, να το μοιράζεσαι και να το τροποποιείς υπό τους όρους της Γενικής Δημόσιας Άδειας GNU, έκδοση 3, όπως δημοσιεύθηκε από το Free Software Foundation. Εν συντομία:</string>
     <string name="license_permissions">Δικαιώματα</string>
     <string name="license_conditions">Προϋποθέσεις</string>
     <string name="license_limitations">Περιορισμοί</string>
@@ -624,4 +624,25 @@
     <string name="blend_made_for_two_badge">Φτιαγμένο για δύο</string>
     <string name="blend_group_badge">Ομαδικό Blend · %1$d</string>
     <string name="blend_play_now">Αναπαραγωγή</string>
+    <string name="profile_switch_action">Εναλλαγή προφίλ</string>
+    <string name="profile_switch_title">Εναλλαγή προφίλ</string>
+    <string name="profile_switch_hint">Πατήστε ένα συνδεδεμένο προφίλ για άμεση εναλλαγή ή προσθέστε άλλον λογαριασμό.</string>
+    <string name="profile_active_badge">Ενεργό</string>
+    <string name="profile_add_account">Προσθήκη άλλου λογαριασμού</string>
+    <string name="profile_remove_account">Αφαίρεση %1$s</string>
+    <string name="profile_saved_title">Συνδεδεμένα προφίλ</string>
+    <string name="profile_server_address_label">Διεύθυνση διακομιστή</string>
+    <string name="profile_username_label">Όνομα χρήστη</string>
+    <string name="profile_password_label">Κωδικός πρόσβασης</string>
+    <string name="profile_sign_in_button">Σύνδεση</string>
+    <string name="invites_search_username_label">Αναζήτηση με @όνομα_χρήστη</string>
+    <string name="invites_search_username_hint">Πληκτρολογήστε τουλάχιστον 2 χαρακτήρες για αναζήτηση ή εισαγάγετε απευθείας @όνομα_χρήστη.</string>
+    <string name="invites_no_username_matches">Δεν βρέθηκαν αντίστοιχα ονόματα χρήστη</string>
+    <string name="invites_blocked_tag">Προσκλήσεις ανενεργές</string>
+    <string name="offline_banner_title">Λειτουργία εκτός σύνδεσης — Μόνο ληφθέντα τραγούδια</string>
+    <string name="offline_banner_subtitle">Ο διακομιστής δεν είναι προσβάσιμος. Εμφανίζεται μόνο μουσική αποθηκευμένη στη συσκευή.</string>
+    <string name="offline_banner_retry">Δοκιμή ξανά</string>
+    <string name="offline_banner_downloads">Λήψεις</string>
+    <string name="offline_empty_title">Είστε εκτός σύνδεσης</string>
+    <string name="offline_empty_body">Δεν βρέθηκαν ληφθέντα τραγούδια. Κατεβάστε τραγούδια, άλμπουμ ή λίστες όσο είστε συνδεδεμένοι για ακρόαση εκτός σύνδεσης.</string>
 </resources>

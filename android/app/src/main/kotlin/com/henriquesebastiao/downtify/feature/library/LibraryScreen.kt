@@ -300,9 +300,23 @@ fun LibraryScreen(
                         onRefresh = onRefresh,
                         modifier = Modifier.fillMaxSize(),
                     ) {
+                        val offlineTabEmpty = state.isOffline && when (state.tab) {
+                            LibraryTab.Albums -> displayState.albums.isEmpty()
+                            LibraryTab.Artists -> displayState.artists.isEmpty()
+                            LibraryTab.Playlists -> displayState.playlists.isEmpty()
+                            LibraryTab.Songs -> displayState.songs.isEmpty()
+                        }
                         when {
                             state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 LoadingIndicator()
+                            }
+
+                            offlineTabEmpty -> {
+                                EmptyState(
+                                    icon = DowntifyIcons.Offline,
+                                    title = stringResource(R.string.offline_empty_title),
+                                    body = stringResource(R.string.offline_empty_body),
+                                )
                             }
 
                             searchQuery.isNotBlank() -> {

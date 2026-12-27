@@ -13,6 +13,51 @@
         </p>
       </div>
 
+      <!-- Quick resume for remembered profiles on this browser -->
+      <div
+        v-if="auth.accounts.value.length"
+        class="flex flex-col gap-2"
+      >
+        <span class="text-xs font-semibold uppercase tracking-wider text-muted">
+          {{ t('auth.savedAccountsTitle') }}
+        </span>
+        <div
+          class="flex flex-col divide-y divide-line-2 overflow-hidden rounded-control border border-line-2 bg-surface-2/50"
+        >
+          <div
+            v-for="acct in auth.accounts.value"
+            :key="acct.id"
+            class="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-surface-2"
+          >
+            <button
+              type="button"
+              class="flex min-w-0 flex-1 items-center gap-3 text-left"
+              :disabled="busy"
+              @click="quickResume(acct)"
+            >
+              <UserAvatar :user="acct" :size="34" />
+              <span class="flex min-w-0 flex-1 flex-col">
+                <span class="truncate text-sm font-semibold text-fg">{{
+                  userDisplayLabel(acct)
+                }}</span>
+                <span class="truncate text-xs text-muted"
+                  >@{{ acct.username }}</span
+                >
+              </span>
+            </button>
+            <UiIconButton
+              icon="close"
+              size="sm"
+              :label="
+                t('auth.removeSavedAccount', { name: userDisplayLabel(acct) })
+              "
+              :disabled="busy"
+              @click="quickForget(acct)"
+            />
+          </div>
+        </div>
+      </div>
+
       <!-- Tab toggle: Sign in vs Sign up -->
       <div class="flex rounded-control bg-surface-2 p-1 text-sm font-medium">
         <button
@@ -224,8 +269,11 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import AppLogo from '../ui/AppLogo.vue'
 import UiButton from '../ui/UiButton.vue'
+import UiIconButton from '../ui/UiIconButton.vue'
 import UiInput from '../ui/UiInput.vue'
 import UiModal from '../ui/UiModal.vue'
+import UserAvatar from '../ui/UserAvatar.vue'
+import { userDisplayLabel } from '/src/lib/invites'
 import { useAuth } from '/src/model/auth'
 import { useI18n } from '/src/i18n'
 
@@ -306,6 +354,24 @@ function useNotice() {
   username.value = notice.value?.username || username.value
   if (notice.value?.password) password.value = notice.value.password
   noticeOpen.value = false
+}
+
+async function quickResume(acct) {
+  if (!acct?.id || busy.value) return
+  busy.value = true
+  error.value = ''
+  const res = await auth.switchAccount(acct.id)
+  if (res !== true) {
+    error.value = String(res)
+    busy.value = false
+  }
+}
+
+async function quickForget(acct) {
+  if (!acct?.id || busy.value) return
+  busy.value = true
+  await auth.removeSavedAccount(acct.id)
+  busy.value = false
 }
 
 function triggerGoogleAuth() {

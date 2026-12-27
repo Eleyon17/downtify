@@ -65,6 +65,7 @@ class PairingClient @Inject constructor(private val apis: ApiFactory) {
             ),
         )
         if (res.token.isNotBlank()) {
+            val user = res.user
             Result.Paired(
                 Session(
                     baseUrl = baseUrl,
@@ -72,7 +73,11 @@ class PairingClient @Inject constructor(private val apis: ApiFactory) {
                     serverName = res.server.name,
                     deviceId = res.device.id,
                     token = res.token,
-                    username = res.user?.username ?: username.trim(),
+                    username = user?.username ?: username.trim(),
+                    userId = user?.id ?: 0,
+                    displayName = user?.displayName ?: displayName.trim(),
+                    hasAvatar = user?.hasAvatar == true,
+                    avatarVersion = user?.avatarVersion.orEmpty(),
                 ),
             )
         } else {
@@ -97,6 +102,7 @@ class PairingClient @Inject constructor(private val apis: ApiFactory) {
         call: suspend DowntifyApi.() -> PairResponse,
     ): Result = try {
         val response = apis.create(baseUrl).call()
+        val user = response.user
         Result.Paired(
             Session(
                 baseUrl = baseUrl,
@@ -104,7 +110,11 @@ class PairingClient @Inject constructor(private val apis: ApiFactory) {
                 serverName = response.server.name,
                 deviceId = response.device.id,
                 token = response.token,
-                username = response.user?.username.orEmpty(),
+                username = user?.username.orEmpty(),
+                userId = user?.id ?: 0,
+                displayName = user?.displayName.orEmpty(),
+                hasAvatar = user?.hasAvatar == true,
+                avatarVersion = user?.avatarVersion.orEmpty(),
             ),
         )
     } catch (e: CancellationException) {

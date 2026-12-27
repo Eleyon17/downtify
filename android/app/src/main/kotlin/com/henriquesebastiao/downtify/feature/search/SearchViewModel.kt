@@ -8,6 +8,8 @@ import com.henriquesebastiao.downtify.core.data.catalog.CatalogRepository
 import com.henriquesebastiao.downtify.core.data.catalog.ServerQueueRepository
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
 import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
+import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
+import com.henriquesebastiao.downtify.core.data.session.ServerRepository
 import com.henriquesebastiao.downtify.core.model.Album
 import com.henriquesebastiao.downtify.core.model.Artist
 import com.henriquesebastiao.downtify.core.model.CatalogLinks
@@ -90,6 +92,7 @@ data class SearchUiState(
     val library: LibrarySnapshot? = null,
     /** Liked library track ids. */
     val likedIds: Set<String> = emptySet(),
+    val isOffline: Boolean = false,
 )
 
 /** One-off messages for the snackbar. */
@@ -114,6 +117,8 @@ class SearchViewModel @Inject constructor(
     private val catalog: CatalogRepository,
     queue: ServerQueueRepository,
     private val remotePlayback: RemotePlayback,
+    private val offline: OfflineRepository,
+    private val serverRepo: ServerRepository,
 ) : ViewModel() {
     private val query = savedState.getStateFlow(KEY_QUERY, "")
     private val filter = savedState.getStateFlow(KEY_FILTER, SearchFilter.All.name)
@@ -122,30 +127,54 @@ class SearchViewModel @Inject constructor(
 
     val messages: Flow<SearchMessage> = messageChannel.receiveAsFlow()
 
+    private val downloadedIdsFlow = offline.state
+        .map { it?.files?.keys.orEmpty() }
+        .distinctUntilChanged()
+
+    private val effectiveLibrary = combine(
+        library.library,
+        serverRepo.isOffline,
+        downloadedIdsFlow,
+    ) { snapshot, isOffline, downloadedIds ->
+        val filtered = if (snapshot != null && isOffline) {
+            LibrarySnapshot(snapshot.tracks.filter { it.id in downloadedIds })
+        } else {
+            snapshot
+        }
+        filtered to isOffline
+    }
+
     private val server: Flow<ServerResults> = combine(
         query.debounce(SERVER_DEBOUNCE_MS).map { it.trim() }.distinctUntilChanged(),
         retries,
-    ) { q, _ -> q }
-        .flatMapLatest { q -> serverResults(q) }
+        serverRepo.isOffline,
+    ) { q, _, isOffline -> q to isOffline }
+        .flatMapLatest { (q, isOffline) -> serverResults(q, isOffline) }
 
     private val local = combine(
         query.debounce(DEBOUNCE_MS),
         filter,
-        library.library,
+        effectiveLibrary,
         library.playlists,
-    ) { q, f, snapshot, playlists ->
+    ) { q, f, (snapshot, isOffline), playlists ->
         val selected = SearchFilter.entries.firstOrNull { it.name == f } ?: SearchFilter.All
         val isLink = CatalogLinks.isLink(q)
+        val playablePlaylists = if (isOffline && snapshot != null) {
+            playlists.filter { pl -> pl.trackIds.any { id -> snapshot.byId.containsKey(id) } }
+        } else {
+            playlists
+        }
         SearchUiState(
             query = q,
             filter = selected,
             results = if (q.isBlank() || isLink || snapshot == null) {
                 SearchResults()
             } else {
-                search(q, selected, snapshot, playlists)
+                search(q, selected, snapshot, playablePlaylists)
             },
             isLink = isLink,
             library = snapshot,
+            isOffline = isOffline,
         )
     }.flowOn(Dispatchers.Default)
 
@@ -278,10 +307,14 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    private fun serverResults(q: String): Flow<ServerResults> = flow {
+    private fun serverResults(q: String, isOffline: Boolean = false): Flow<ServerResults> = flow {
         val isLink = CatalogLinks.isLink(q)
         if (!isLink && q.length < MIN_SERVER_QUERY) {
             emit(ServerResults.Idle)
+            return@flow
+        }
+        if (isOffline) {
+            emit(ServerResults.Unreachable)
             return@flow
         }
         emit(ServerResults.Loading)

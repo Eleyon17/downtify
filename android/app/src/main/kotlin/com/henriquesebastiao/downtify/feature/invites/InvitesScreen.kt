@@ -23,10 +23,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +70,7 @@ import com.henriquesebastiao.downtify.ui.common.GroupTitle
 import com.henriquesebastiao.downtify.ui.common.GroupedList
 import com.henriquesebastiao.downtify.ui.common.GroupedRow
 import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
+import com.henriquesebastiao.downtify.ui.common.ProfileSwitcherHost
 import com.henriquesebastiao.downtify.ui.common.RowAction
 import com.henriquesebastiao.downtify.ui.common.UserAvatar
 import com.henriquesebastiao.downtify.ui.common.UserAvatarStack
@@ -105,6 +108,7 @@ fun InvitesRoute(
 
     InvitesScreen(
         state = state,
+        recipientQuery = viewModel.recipientQuery,
         blendTitle = viewModel.blendTitle,
         inviteMessage = viewModel.inviteMessage,
         joinLinkText = viewModel.joinLinkText,
@@ -114,6 +118,8 @@ fun InvitesRoute(
                 photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
             onRemovePhoto = viewModel::removePhoto,
+            onRecipientQueryChange = viewModel::onRecipientQueryChange,
+            onSearchPeers = viewModel::searchPeers,
             onSelectPeer = viewModel::selectPeer,
             onBlendTitleChange = viewModel::onBlendTitleChange,
             onInviteMessageChange = viewModel::onInviteMessageChange,
@@ -151,7 +157,9 @@ data class InvitesActions(
     val onBack: () -> Unit = {},
     val onPickPhoto: () -> Unit = {},
     val onRemovePhoto: () -> Unit = {},
-    val onSelectPeer: (Int?) -> Unit = {},
+    val onRecipientQueryChange: (String) -> Unit = {},
+    val onSearchPeers: (String) -> Unit = {},
+    val onSelectPeer: (InviteUserSummary?) -> Unit = {},
     val onBlendTitleChange: (String) -> Unit = {},
     val onInviteMessageChange: (String) -> Unit = {},
     val onSendInvite: () -> Unit = {},
@@ -169,7 +177,7 @@ data class InvitesActions(
     val onDismissBlendStory: () -> Unit = {},
     val onOpenInviteToBlend: (BlendPlaylist) -> Unit = {},
     val onDismissInviteToBlend: () -> Unit = {},
-    val onSendInviteToBlend: (peerId: Int, message: String) -> Unit = { _, _ -> },
+    val onSendInviteToBlend: (peerId: Int?, username: String, message: String) -> Unit = { _, _, _ -> },
     val onLeaveBlend: (String) -> Unit = {},
 )
 
@@ -181,14 +189,16 @@ fun InvitesScreen(
     inviteMessage: String,
     actions: InvitesActions,
     modifier: Modifier = Modifier,
+    recipientQuery: String = "",
     joinLinkText: String = "",
 ) {
-    var pickingPeer by rememberSaveable { mutableStateOf(false) }
+    var showProfileSwitcher by rememberSaveable { mutableStateOf(false) }
     var confirmLeaveBlend by rememberSaveable { mutableStateOf<String?>(null) }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val coverUrls = LocalCoverUrls.current
-    val availablePeers = state.peers.filter { it.acceptsInvites }
-    val selectedPeer = availablePeers.firstOrNull { it.id == state.selectedPeerId }
+    val selectedPeer = state.selectedPeer
+    val cleanQuery = recipientQuery.trim().trimStart('@').trim()
+    val canSendInvite = !state.sendingInvite && (selectedPeer != null || cleanQuery.length >= 2)
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -212,6 +222,7 @@ fun InvitesScreen(
                 uploading = state.uploadingPhoto,
                 onPickPhoto = actions.onPickPhoto,
                 onRemovePhoto = actions.onRemovePhoto,
+                onSwitchProfile = { showProfileSwitcher = true },
             )
 
             GroupTitle(stringResource(R.string.blend_active_title))
@@ -292,19 +303,121 @@ fun InvitesScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(Spacing.md))
-                OutlinedButton(
-                    onClick = { if (availablePeers.isNotEmpty()) pickingPeer = true },
-                    enabled = availablePeers.isNotEmpty(),
+                OutlinedTextField(
+                    value = recipientQuery,
+                    onValueChange = actions.onRecipientQueryChange,
+                    label = { Text(stringResource(R.string.invites_search_username_label)) },
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                ) {
+                )
+                Spacer(Modifier.height(Spacing.xs))
+                if (selectedPeer != null) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = Spacing.md, vertical = Spacing.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        ) {
+                            UserAvatar(
+                                avatarUrl = coverUrls.userAvatar(
+                                    selectedPeer.id,
+                                    selectedPeer.hasAvatar,
+                                    selectedPeer.avatarVersion,
+                                ),
+                                initial = selectedPeer.initial,
+                                contentDescription = selectedPeer.displayLabel,
+                                size = 28.dp,
+                            )
+                            Text(
+                                text = "${selectedPeer.displayLabel} (@${selectedPeer.username})",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = { actions.onSelectPeer(null) }) {
+                                Icon(
+                                    painter = painterResource(DowntifyIcons.Close),
+                                    contentDescription = stringResource(R.string.invites_clear),
+                                )
+                            }
+                        }
+                    }
+                } else if (cleanQuery.length >= 2) {
+                    if (state.peers.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.invites_no_username_matches),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            state.peers.forEach { peer ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(enabled = peer.acceptsInvites) {
+                                            actions.onSelectPeer(peer)
+                                        },
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                    ) {
+                                        UserAvatar(
+                                            avatarUrl = coverUrls.userAvatar(
+                                                peer.id,
+                                                peer.hasAvatar,
+                                                peer.avatarVersion,
+                                            ),
+                                            initial = peer.initial,
+                                            contentDescription = peer.displayLabel,
+                                            size = 30.dp,
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = peer.displayLabel,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                text = "@${peer.username}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        if (!peer.acceptsInvites) {
+                                            Tag(
+                                                label = stringResource(R.string.invites_blocked_tag),
+                                                tone = TagTone.Surface,
+                                                small = true,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
                     Text(
-                        text = when {
-                            availablePeers.isEmpty() -> stringResource(R.string.invites_no_peers)
-                            selectedPeer != null -> "${selectedPeer.displayLabel} (@${selectedPeer.username})"
-                            else -> stringResource(R.string.invites_select_peer)
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        text = stringResource(R.string.invites_search_username_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Spacer(Modifier.height(Spacing.sm))
@@ -345,7 +458,7 @@ fun InvitesScreen(
                     }
                     Button(
                         onClick = actions.onSendInvite,
-                        enabled = selectedPeer != null && !state.sendingInvite,
+                        enabled = canSendInvite,
                     ) {
                         Text(stringResource(R.string.invites_send_button))
                     }
@@ -446,17 +559,10 @@ fun InvitesScreen(
         }
     }
 
-    if (pickingPeer) {
-        PeerPickerDialog(
-            peers = availablePeers,
-            selectedPeerId = state.selectedPeerId,
-            onSelect = { id ->
-                actions.onSelectPeer(id)
-                pickingPeer = false
-            },
-            onDismiss = { pickingPeer = false },
-        )
-    }
+    ProfileSwitcherHost(
+        open = showProfileSwitcher,
+        onDismiss = { showProfileSwitcher = false },
+    )
 
     state.storyBlend?.let { storyBlend ->
         BlendStoryDialog(
@@ -472,6 +578,7 @@ fun InvitesScreen(
             peers = state.peers,
             sending = state.sendingInvite,
             errorMessage = state.errorMessage,
+            onSearchPeers = actions.onSearchPeers,
             onSend = actions.onSendInviteToBlend,
             onDismiss = actions.onDismissInviteToBlend,
         )
@@ -583,6 +690,7 @@ private fun ProfilePhotoCard(
     uploading: Boolean,
     onPickPhoto: () -> Unit,
     onRemovePhoto: () -> Unit,
+    onSwitchProfile: () -> Unit = {},
 ) {
     val coverUrls = LocalCoverUrls.current
     val avatarUrl = if (profile != null) {
@@ -646,6 +754,9 @@ private fun ProfilePhotoCard(
                 OutlinedButton(onClick = onRemovePhoto, enabled = !uploading) {
                     Text(stringResource(R.string.invites_remove_photo))
                 }
+            }
+            OutlinedButton(onClick = onSwitchProfile) {
+                Text(stringResource(R.string.profile_switch_action))
             }
         }
     }
@@ -785,55 +896,6 @@ private fun InviteStatusTag(status: String) {
         else -> stringResource(R.string.invites_status_pending) to TagTone.Secondary
     }
     Tag(label = label, tone = tone, small = true)
-}
-
-@Composable
-private fun PeerPickerDialog(
-    peers: List<InviteUserSummary>,
-    selectedPeerId: Int?,
-    onSelect: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val coverUrls = LocalCoverUrls.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.invites_select_peer)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                peers.forEach { peer ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelect(peer.id) }
-                            .padding(vertical = Spacing.sm),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-                    ) {
-                        RadioButton(selected = peer.id == selectedPeerId, onClick = { onSelect(peer.id) })
-                        UserAvatar(
-                            avatarUrl = coverUrls.userAvatar(peer.id, peer.hasAvatar, peer.avatarVersion),
-                            initial = peer.initial,
-                            contentDescription = peer.displayLabel,
-                            size = 36.dp,
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(peer.displayLabel, style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "@${peer.username}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
-    )
 }
 
 private suspend fun readPickedImage(context: Context, uri: Uri): Pair<ByteArray, String>? =

@@ -64,6 +64,13 @@ class RoomLibraryStore @Inject constructor(
         db.offline().deleteAllCollections()
     }
 
+    /** User-scoped playlists, likes, and recents when switching profiles on the same server. */
+    suspend fun clearUserData() = db.withTransaction {
+        db.playlists().deleteAll()
+        db.likes().deleteAll()
+        db.recents().deleteAll()
+    }
+
     private companion object {
         /** SQLite's variable limit is 999 on older Androids. */
         const val CHUNK = 500

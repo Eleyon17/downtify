@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
 import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
 import com.henriquesebastiao.downtify.core.data.library.SyncStatus
+import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
+import com.henriquesebastiao.downtify.core.data.session.ServerRepository
 import com.henriquesebastiao.downtify.core.data.settings.LibraryLayout
 import com.henriquesebastiao.downtify.core.data.settings.LibrarySort
 import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
@@ -58,6 +60,7 @@ data class LibraryUiState(
     val currentTrackId: String? = null,
     val isPlaying: Boolean = false,
     val likedIds: Set<String> = emptySet(),
+    val isOffline: Boolean = false,
 ) {
     /** Whether the tab has anything for Shuffle to play. */
     val canShuffle: Boolean get() = shuffleCandidates(this).isNotEmpty()
@@ -99,24 +102,48 @@ class LibraryViewModel @Inject constructor(
     private val sync: SyncCoordinator,
     private val player: PlayerController,
     private val savedState: SavedStateHandle,
+    private val offline: OfflineRepository,
+    private val server: ServerRepository,
 ) : ViewModel() {
 
     private val tab = savedState.getStateFlow(KEY_TAB, LibraryTab.Playlists.name)
     private val showHidden = MutableStateFlow(false)
     private val hiddenList = MutableStateFlow<List<Playlist>>(emptyList())
 
-    /** Only the catalog and sort order can change these sorted lists. */
-    private val sorted = combine(
+    private val downloadedIdsFlow = offline.state
+        .map { it?.files?.keys.orEmpty() }
+        .distinctUntilChanged()
+
+    private val effectiveLibrary = combine(
         library.library,
+        server.isOffline,
+        downloadedIdsFlow,
+    ) { snapshot, isOffline, downloadedIds ->
+        val filtered = if (snapshot != null && isOffline) {
+            LibrarySnapshot(snapshot.tracks.filter { it.id in downloadedIds })
+        } else {
+            snapshot
+        }
+        filtered to isOffline
+    }
+
+    /** Only the catalog, offline state, and sort order can change these sorted lists. */
+    private val sorted = combine(
+        effectiveLibrary,
         settings.settings.map { it.librarySort to it.librarySortDescending }.distinctUntilChanged(),
-    ) { snapshot, (sort, descending) ->
-        snapshot to LibraryUiState(
-            loading = snapshot == null,
-            sort = sort,
-            sortDescending = descending,
-            albums = snapshot?.albums.orEmpty().sortedWith(albumOrder(sort, descending)),
-            artists = snapshot?.artists.orEmpty().sortedWith(artistOrder(sort, descending)),
-            songs = snapshot?.tracks.orEmpty().sortedWith(songOrder(sort, descending)),
+    ) { (snapshot, isOffline), (sort, descending) ->
+        Triple(
+            snapshot,
+            isOffline,
+            LibraryUiState(
+                loading = snapshot == null,
+                sort = sort,
+                sortDescending = descending,
+                albums = snapshot?.albums.orEmpty().sortedWith(albumOrder(sort, descending)),
+                artists = snapshot?.artists.orEmpty().sortedWith(artistOrder(sort, descending)),
+                songs = snapshot?.tracks.orEmpty().sortedWith(songOrder(sort, descending)),
+                isOffline = isOffline,
+            ),
         )
     }.flowOn(Dispatchers.Default)
 
@@ -126,12 +153,12 @@ class LibraryViewModel @Inject constructor(
         library.likedIds,
         settings.settings.map { it.libraryLayout }.distinctUntilChanged(),
         combine(showHidden, hiddenList, ::Pair),
-    ) { (snapshot, lists), playlists, liked, layout, (showingHidden, hidden) ->
+    ) { (snapshot, isOffline, lists), playlists, liked, layout, (showingHidden, hidden) ->
         lists.copy(
             layout = layout,
-            playlists = playlistItems(snapshot, playlists, liked),
-            hiddenPlaylists = hidden,
-            showHiddenPlaylists = showingHidden,
+            playlists = playlistItems(snapshot, playlists, liked, isOffline),
+            hiddenPlaylists = if (isOffline) emptyList() else hidden,
+            showHiddenPlaylists = !isOffline && showingHidden,
             likedIds = liked.toSet(),
         )
     }.flowOn(Dispatchers.Default)
@@ -256,17 +283,31 @@ class LibraryViewModel @Inject constructor(
         snapshot: LibrarySnapshot?,
         playlists: List<Playlist>,
         liked: List<String>,
+        isOffline: Boolean = false,
     ): List<PlaylistItem> {
         val likedTracks = snapshot?.tracks(liked).orEmpty()
-        val likedItem =
-            PlaylistItem(null, "", likedTracks.size, likedTracks.firstOrNull { it.hasCover }?.id, likedTracks)
+        val likedItem = PlaylistItem(
+            null,
+            "",
+            likedTracks.size,
+            likedTracks.firstOrNull { it.hasCover }?.id,
+            likedTracks,
+        )
         // The server lists its liked-songs playlist too; the app shows likes from /api/v1/likes instead.
-        val others = playlists.filterNot { it.liked }.map { p ->
+        val others = playlists.filterNot { it.liked }.mapNotNull { p ->
             val tracks = snapshot?.tracks(p.trackIds).orEmpty()
-            val songCount = if (p.trackIds.isNotEmpty()) p.trackIds.size else tracks.size
+            if (isOffline && tracks.isEmpty()) return@mapNotNull null
+            val songCount = if (isOffline) {
+                tracks.size
+            } else if (p.trackIds.isNotEmpty()) {
+                p.trackIds.size
+            } else {
+                tracks.size
+            }
             PlaylistItem(p, p.title, songCount, tracks.firstOrNull { it.hasCover }?.id, tracks)
         }
-        return (listOf(likedItem) + others).sortedByDescending { it.playlist?.favorite == true }
+        val head = if (isOffline && likedTracks.isEmpty()) emptyList() else listOf(likedItem)
+        return (head + others).sortedByDescending { it.playlist?.favorite == true }
     }
 
     private companion object {

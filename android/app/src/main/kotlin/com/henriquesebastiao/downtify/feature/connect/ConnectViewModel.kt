@@ -13,6 +13,7 @@ import com.henriquesebastiao.downtify.core.network.PairingClient
 import com.henriquesebastiao.downtify.core.network.ServerProbe
 import com.henriquesebastiao.downtify.core.network.discovery.DiscoveredServer
 import com.henriquesebastiao.downtify.core.network.discovery.ServerDiscovery
+import com.henriquesebastiao.downtify.core.network.session.Session
 import com.henriquesebastiao.downtify.core.network.session.SignOutReason
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -70,6 +71,7 @@ data class ConnectUiState(
     /** Plain http to an address beyond the home network: the token would travel unencrypted. */
     val cleartextWarning: Boolean = false,
     val revoked: Boolean = false,
+    val savedSessions: List<Session> = emptyList(),
 ) {
     val canConnect: Boolean get() = address.isNotBlank() && !busy
     val canPair: Boolean get() = code.count { it.isLetterOrDigit() } >= PAIR_CODE_LENGTH && !busy &&
@@ -112,11 +114,13 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
             if (allowed) discovery.servers().onStart { emit(emptyList()) } else flowOf(emptyList())
         },
         server.signOutReason,
-    ) { state, found, reason ->
+        server.savedSessions,
+    ) { state, found, reason, saved ->
         state.copy(
             discovered = found.filter { it.apiVersion <= ServerInfo.SUPPORTED_API_VERSION },
             searching = found.isEmpty(),
             revoked = reason == SignOutReason.Revoked,
+            savedSessions = saved,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ConnectUiState())
 
@@ -134,6 +138,18 @@ class ConnectViewModel @Inject constructor(private val server: ServerRepository,
 
     fun startDiscovery() {
         discoveryAllowed.value = true
+    }
+
+    fun switchProfile(profileKey: String) {
+        form.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            server.switchProfile(profileKey)
+            form.update { it.copy(busy = false) }
+        }
+    }
+
+    fun removeProfile(profileKey: String) {
+        viewModelScope.launch { server.removeProfile(profileKey) }
     }
 
     fun onAddressChange(value: String) = form.update {

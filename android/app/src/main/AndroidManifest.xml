@@ -38,11 +38,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- The QR code on the web page's Settings › Apps: downtify://pair?url=&sid=&code= -->
+            <!-- The QR code on the web page's Settings › Apps: kord://pair or downtify://pair -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="pair"
+                    android:scheme="kord" />
                 <data
                     android:host="pair"
                     android:scheme="downtify" />

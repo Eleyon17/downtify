@@ -4,7 +4,7 @@ icon: lucide/users
 
 # Users & Sign-in
 
-Everyone who uses Downtify signs in with a **username and password**, and each person can have an account of their own. An admin manages the accounts in **Settings → Users** and sees what everyone does in **Settings → Activity**.
+Everyone who uses Kord signs in with a **username and password**, and each person can have an account of their own. An admin manages the accounts in **Settings → Users** and sees what everyone does in **Settings → Activity**.
 
 ## Signing in for the first time
 
@@ -14,10 +14,10 @@ A new server has one account:
 |----------|----------|
 | `admin` | `downtify` |
 
-Sign in with it and **change the password** in **Settings → General → Account**: anyone who knows Downtify knows the default one. Until you do, Downtify reminds you after signing in and shows a warning in Settings.
+Sign in with it and **change the password** in **Settings → General → Account**: anyone who knows Kord knows the default one. Until you do, Kord reminds you after signing in and shows a warning in Settings.
 
 ::: warning Change the default password before exposing the server
-The default password protects nothing. Change it before you make Downtify reachable from outside your home network — and use HTTPS there (see [Behind a reverse proxy](mobile-apps.md#behind-a-reverse-proxy)).
+The default password protects nothing. Change it before you make Kord reachable from outside your home network — and use HTTPS there (see [Behind a reverse proxy](mobile-apps.md#behind-a-reverse-proxy)).
 :::
 
 ### Upgrading from an older version
@@ -60,7 +60,7 @@ Deleting a track takes it out of your library. When nobody else has it, the file
 
 **Settings → General** starts with your **Account**: upload or remove your **profile photo** (PNG, JPEG, WebP or GIF up to 5 MB), change your display name, email, username or password, or sign out. When signing in with Google OAuth without a custom photo set, your Google profile picture is imported automatically. You can also sign out from the sidebar (or **More** on a phone).
 
-Your profile photo and display name appear in the top-left header/sidebar where the Downtify badge normally sits (both in the web app and in Downtify for Android), along with an unread notification badge when new invites arrive. Clicking or tapping your profile photo opens **Settings → Invites & Blend**, where you can:
+Your profile photo and display name appear in the top-left header/sidebar where the Kord badge normally sits (both in the web app and in Kord for Android), along with an unread notification badge when new invites arrive. Clicking or tapping your profile photo opens **Settings → Invites & Blend**, where you can:
 
 - Upload, change or remove your profile photo.
 - Review incoming Blend invitations (accept or decline) and send Blend invites to other users on the server (including adding up to 10 participants to an active Group Blend).
@@ -102,7 +102,7 @@ environment:
 
 Then:
 
-- There's no sign-in page: whoever opens Downtify uses it as the first admin (`admin` on a new server).
+- There's no sign-in page: whoever opens Kord uses it as the first admin (`admin` on a new server).
 - The sign-out buttons, **Settings → Users**, the **Account** part of **Settings → General** and **Sign out everywhere** in **Settings → Apps** are gone.
 - Phones can still be paired (to that admin), and **Settings → Activity** still shows what plays where.
 - Theme, language and the other **General** preferences are kept as that admin's.
@@ -121,7 +121,7 @@ Run this on the server — `admin` gets the password `downtify` back (and is rec
 docker exec downtify python main.py auth-reset
 ```
 
-Outside Docker, run `python main.py auth-reset` (or `uv run python main.py auth-reset`) in Downtify's folder. Then sign in and change the password.
+Outside Docker, run `python main.py auth-reset` (or `uv run python main.py auth-reset`) in Kord's folder. Then sign in and change the password.
 
 ## Scripts and the API
 

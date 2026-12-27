@@ -2,9 +2,11 @@ package com.henriquesebastiao.downtify
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.henriquesebastiao.downtify.core.data.session.ConnectionState
 import com.henriquesebastiao.downtify.core.data.session.ServerRepository
 import com.henriquesebastiao.downtify.core.data.settings.SettingsRepository
 import com.henriquesebastiao.downtify.core.data.settings.UserSettings
+import com.henriquesebastiao.downtify.core.data.sync.SyncCoordinator
 import com.henriquesebastiao.downtify.core.model.PairingPayload
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -25,13 +27,18 @@ sealed interface AppState {
 }
 
 @HiltViewModel
-class MainViewModel @Inject constructor(private val server: ServerRepository, settings: SettingsRepository) :
-    ViewModel() {
+class MainViewModel @Inject constructor(
+    private val server: ServerRepository,
+    settings: SettingsRepository,
+    private val sync: SyncCoordinator,
+) : ViewModel() {
     private val loaded = MutableStateFlow(false)
     private val pendingPairing = MutableStateFlow<PairingPayload?>(null)
 
     val settings: StateFlow<UserSettings?> = settings.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val isOffline: StateFlow<Boolean> = server.isOffline
 
     val appState: StateFlow<AppState> = combine(loaded, serverSession()) { isLoaded, session ->
         when {
@@ -60,6 +67,14 @@ class MainViewModel @Inject constructor(private val server: ServerRepository, se
 
     fun consumePairingRequest() {
         pendingPairing.value = null
+    }
+
+    fun retryConnection() {
+        viewModelScope.launch {
+            if (server.refresh() == ConnectionState.Connected) {
+                sync.requestSync()
+            }
+        }
     }
 
     private fun serverSession() = flow {

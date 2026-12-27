@@ -13,6 +13,7 @@ import { useUi } from '/src/model/ui'
 const incoming = ref([])
 const outgoing = ref([])
 const peers = ref([])
+const searchingPeers = ref(false)
 const unreadCount = ref(0)
 const pendingCount = ref(0)
 const loading = ref(false)
@@ -36,14 +37,31 @@ async function load() {
   }
 }
 
-async function loadPeers() {
+async function searchPeers(query = '') {
+  const clean = String(query || '')
+    .trim()
+    .replace(/^@+/, '')
+    .trim()
+  if (clean.length < 2) {
+    peers.value = []
+    searchingPeers.value = false
+    return []
+  }
+  searchingPeers.value = true
   try {
-    const { data } = await API.getInvitePeers()
+    const { data } = await API.getInvitePeers(clean)
     peers.value = Array.isArray(data?.peers) ? data.peers : []
   } catch {
     peers.value = []
+  } finally {
+    searchingPeers.value = false
   }
   return peers.value
+}
+
+function clearPeers() {
+  peers.value = []
+  searchingPeers.value = false
 }
 
 async function markAllRead() {
@@ -64,9 +82,13 @@ async function send({
   message = '',
   blendId = '',
 }) {
+  const cleanUsername = String(username || '')
+    .trim()
+    .replace(/^@+/, '')
+    .trim()
   const { data } = await API.sendInvite({
     recipient_id: recipientId || undefined,
-    username: username || undefined,
+    username: cleanUsername || undefined,
     kind: 'blend',
     title,
     message,
@@ -141,17 +163,20 @@ export function useInvites() {
     incoming,
     outgoing,
     peers,
+    searchingPeers,
     unreadCount,
     pendingCount,
     badgeCount,
     loading,
     loaded,
-    start,
     load,
-    loadPeers,
+    loadPeers: searchPeers,
+    searchPeers,
+    clearPeers,
     markAllRead,
     send,
     respond,
     remove,
+    start,
   }
 }

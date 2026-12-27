@@ -14,6 +14,8 @@ import com.henriquesebastiao.downtify.core.model.InviteUserSummary
 import com.henriquesebastiao.downtify.core.model.UserProfile
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,7 +31,7 @@ data class InvitesUiState(
     val outgoing: List<BlendInvite> = emptyList(),
     val peers: List<InviteUserSummary> = emptyList(),
     val unreadCount: Int = 0,
-    val selectedPeerId: Int? = null,
+    val selectedPeer: InviteUserSummary? = null,
     val uploadingPhoto: Boolean = false,
     val sendingInvite: Boolean = false,
     val busyInviteId: Int = 0,
@@ -46,6 +48,9 @@ class InvitesViewModel @Inject constructor(
     private val library: LibraryRepository,
 ) : ViewModel() {
 
+    var recipientQuery by mutableStateOf("")
+        private set
+
     var blendTitle by mutableStateOf("")
         private set
 
@@ -55,7 +60,8 @@ class InvitesViewModel @Inject constructor(
     var joinLinkText by mutableStateOf("")
         private set
 
-    private val selectedPeerId = MutableStateFlow<Int?>(null)
+    private var peerSearchJob: Job? = null
+    private val selectedPeer = MutableStateFlow<InviteUserSummary?>(null)
     private val uploadingPhoto = MutableStateFlow(false)
     private val sendingInvite = MutableStateFlow(false)
     private val busyInviteId = MutableStateFlow(0)
@@ -67,13 +73,13 @@ class InvitesViewModel @Inject constructor(
         combine(invites.profile, invites.preferences, invites.unreadCount, ::Triple),
         combine(invites.incoming, invites.outgoing, invites.peers, ::Triple),
         combine(invites.blends, invites.blendDetails, storyBlendId, ::Triple),
-        combine(selectedPeerId, uploadingPhoto, sendingInvite, ::Triple),
+        combine(selectedPeer, uploadingPhoto, sendingInvite, ::Triple),
         combine(busyInviteId, invitingToBlend, errorMessage, ::Triple),
     ) { profileGroup, inviteGroup, blendGroup, formGroup, statusGroup ->
         val (profile, prefs, unread) = profileGroup
         val (incoming, outgoing, peers) = inviteGroup
         val (blends, details, storyId) = blendGroup
-        val (peerId, uploading, sending) = formGroup
+        val (chosenPeer, uploading, sending) = formGroup
         val (busyId, inviteBlend, error) = statusGroup
         val resolvedStory = storyId?.let { id ->
             details[id] ?: blends.firstOrNull { it.id == id }
@@ -86,7 +92,7 @@ class InvitesViewModel @Inject constructor(
             outgoing = outgoing,
             peers = peers,
             unreadCount = unread,
-            selectedPeerId = peerId,
+            selectedPeer = chosenPeer,
             uploadingPhoto = uploading,
             sendingInvite = sending,
             busyInviteId = busyId,
@@ -102,12 +108,51 @@ class InvitesViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch {
+            invites.clearPeers()
             invites.refresh()
-            invites.loadPeers()
             if (invites.unreadCount.value > 0) {
                 invites.markAllRead()
             }
         }
+    }
+
+    fun onRecipientQueryChange(value: String) {
+        recipientQuery = value
+        errorMessage.value = null
+        val clean = value.trim().trimStart('@').trim()
+        val current = selectedPeer.value
+        if (current != null && !clean.equals(current.username, ignoreCase = true)) {
+            selectedPeer.value = null
+        }
+        peerSearchJob?.cancel()
+        if (clean.length < 2 || clean.count { it.isLetterOrDigit() } < 2) {
+            invites.clearPeers()
+            return
+        }
+        peerSearchJob = viewModelScope.launch {
+            delay(SEARCH_DEBOUNCE_MS)
+            invites.searchPeers(clean)
+        }
+    }
+
+    fun searchPeers(query: String) {
+        peerSearchJob?.cancel()
+        val clean = query.trim().trimStart('@').trim()
+        if (clean.length < 2 || clean.count { it.isLetterOrDigit() } < 2) {
+            invites.clearPeers()
+            return
+        }
+        peerSearchJob = viewModelScope.launch {
+            invites.searchPeers(clean)
+        }
+    }
+
+    fun selectPeer(peer: InviteUserSummary?) {
+        selectedPeer.value = peer
+        recipientQuery = if (peer != null) "@${peer.username}" else ""
+        errorMessage.value = null
+        peerSearchJob?.cancel()
+        invites.clearPeers()
     }
 
     fun onBlendTitleChange(value: String) {
@@ -120,11 +165,6 @@ class InvitesViewModel @Inject constructor(
 
     fun onJoinLinkChange(value: String) {
         joinLinkText = value
-    }
-
-    fun selectPeer(peerId: Int?) {
-        selectedPeerId.value = peerId
-        errorMessage.value = null
     }
 
     fun markAllRead() {
@@ -159,21 +199,28 @@ class InvitesViewModel @Inject constructor(
     }
 
     fun sendInvite() {
-        val peerId = selectedPeerId.value ?: return
+        val chosen = selectedPeer.value
+        val cleanUsername = recipientQuery.trim().trimStart('@').trim()
+        if (chosen == null && cleanUsername.length < 2) return
         if (sendingInvite.value) return
         sendingInvite.value = true
         errorMessage.value = null
         viewModelScope.launch {
             try {
-                invites.sendInvite(peerId, blendTitle, inviteMessage)
-                    .onSuccess {
-                        blendTitle = ""
-                        inviteMessage = ""
-                        selectedPeerId.value = null
-                    }
-                    .onFailure { err ->
-                        errorMessage.value = err.message
-                    }
+                invites.sendInvite(
+                    recipientId = chosen?.id,
+                    username = cleanUsername,
+                    title = blendTitle,
+                    message = inviteMessage,
+                ).onSuccess {
+                    blendTitle = ""
+                    inviteMessage = ""
+                    recipientQuery = ""
+                    selectedPeer.value = null
+                    invites.clearPeers()
+                }.onFailure { err ->
+                    errorMessage.value = err.message
+                }
             } finally {
                 sendingInvite.value = false
             }
@@ -208,12 +255,10 @@ class InvitesViewModel @Inject constructor(
     fun setInviteToBlend(blend: BlendPlaylist?) {
         errorMessage.value = null
         invitingToBlend.value = blend
-        if (blend != null) {
-            viewModelScope.launch { invites.loadPeers() }
-        }
+        invites.clearPeers()
     }
 
-    fun sendInviteToBlend(peerId: Int, message: String) {
+    fun sendInviteToBlend(peerId: Int?, username: String, message: String) {
         val target = invitingToBlend.value ?: return
         if (sendingInvite.value) return
         sendingInvite.value = true
@@ -222,11 +267,13 @@ class InvitesViewModel @Inject constructor(
             try {
                 invites.sendInvite(
                     recipientId = peerId,
+                    username = username,
                     title = target.name,
                     message = message,
                     blendId = target.id,
                 ).onSuccess {
                     invitingToBlend.value = null
+                    invites.clearPeers()
                 }.onFailure { err ->
                     errorMessage.value = err.message
                 }
@@ -311,5 +358,6 @@ class InvitesViewModel @Inject constructor(
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L
+        const val SEARCH_DEBOUNCE_MS = 220L
     }
 }

@@ -4,7 +4,7 @@ icon: lucide/sparkles
 
 # Features
 
-Downtify covers everything you need to build and maintain a local music library from Spotify.
+Kord covers everything you need to build and maintain a local music library from Spotify.
 
 ## Overview
 
@@ -22,12 +22,12 @@ Downtify covers everything you need to build and maintain a local music library 
 | [Podcasts](podcasts.md) | Subscribe to a show by RSS feed, Spotify link or name; new episodes download and tag on their own |
 | [Users & Sign-in](users.md) | Username and password sign-in (`admin` / `downtify` on a new server), admin and normal user accounts, per-user preferences, and an activity log of sign-ins and what everyone plays |
 | [Replace Audio](replace-audio.md) | Wrong song or version? Pick the right one on YouTube Music or YouTube; the file keeps its name, tags and playlists |
-| [Server Settings](server.md) | The port Downtify listens on, changed from Settings (admins), with a restart right away if you like |
+| [Server Settings](server.md) | The port Kord listens on, changed from Settings (admins), with a restart right away if you like |
 | [Mobile Apps](mobile-apps.md) | Pair phone apps by QR code and stream the library to them (original or transcoded) |
 | [Discover](discover.md) | Artists, albums and playlists you don't have yet, suggested from your library, likes and listening; hide the ones you don't want |
 | [slskd & Navidrome](slskd-navidrome.md) | Download from Soulseek through slskd, mirror playlists into Navidrome, and track playlist downloads |
-| [Library catalog & path sync](library-catalog.md) | How Downtify tracks library files and playlists, playlists you create in the Library, and fixing paths after moving files |
-| [Existing music folders](external-library.md) | Point Downtify at folders of audio you already have; Sync reads tags, matches artists and skips songs already in the library |
+| [Library catalog & path sync](library-catalog.md) | How Kord tracks library files and playlists, playlists you create in the Library, and fixing paths after moving files |
+| [Existing music folders](external-library.md) | Point Kord at folders of audio you already have; Sync reads tags, matches artists and skips songs already in the library |
 | [Upgrade library](library-upgrade.md) | Scan music you already downloaded and repair small covers, missing lyrics and incomplete tags |
 | [M3U Export](m3u-export.md) | Auto-generated playlist files for Jellyfin, Navidrome, Plex and any media app |
 | [Playlist cover art](playlist-cover-art.md) | Save the playlist's own cover image alongside its M3U file |
@@ -40,7 +40,7 @@ Downtify covers everything you need to build and maintain a local music library 
 
 ## Input types
 
-Downtify accepts several input types in the search bar:
+Kord accepts several input types in the search bar:
 
 | Input | Example |
 |-------|---------|

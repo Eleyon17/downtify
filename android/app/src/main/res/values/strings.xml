@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Downtify</string>
+    <string name="app_name" translatable="false">Kord</string>
 
     <!-- Navigation -->
     <string name="nav_home">Home</string>
@@ -18,11 +18,11 @@
     <string name="connect_title_line1">Your music,</string>
     <string name="connect_title_line2">from your server.</string>
     <string name="connect_address_label">Server address</string>
-    <string name="connect_address_hint">The same address you open Downtify at in a browser.</string>
+    <string name="connect_address_hint">The same address you open Kord at in a browser.</string>
     <string name="connect_found">Found on this network</string>
     <string name="connect_searching">Looking for servers…</string>
     <string name="connect_none_found">No server found on this network yet.</string>
-    <string name="connect_server_subtitle">%1$s · Downtify\u00A0%2$s</string>
+    <string name="connect_server_subtitle">%1$s · Kord\u00A0%2$s</string>
     <string name="connect_action">Connect</string>
     <string name="connect_step">Step %1$d of %2$d</string>
     <string name="connect_scan">Scan a pairing QR code</string>
@@ -30,8 +30,8 @@
     <string name="connect_revoked">This phone was signed out of the server. Sign in again to keep listening.</string>
     <string name="connect_error_invalid">That doesn\'t look like an address. Try http://192.168.1.20:8000.</string>
     <string name="connect_error_unreachable">Can\'t reach a server at that address. Check it, and that the phone is on the same network.</string>
-    <string name="connect_error_not_downtify">Something answered, but it isn\'t Downtify.</string>
-    <string name="connect_error_too_new">This server (Downtify %1$s) is newer than this app understands. Update the app.</string>
+    <string name="connect_error_not_downtify">Something answered, but it isn\'t Kord.</string>
+    <string name="connect_error_too_new">This server (Kord %1$s) is newer than this app understands. Update the app.</string>
 
     <string name="sign_in_title">Sign in to %1$s</string>
     <string name="sign_in_body">Use your account from the web page.</string>
@@ -65,7 +65,7 @@
     <string name="scan_close">Close the scanner</string>
     <string name="connect_local_network_denied">Local network access is off. To type an address, allow it in the app\'s settings.</string>
     <string name="scan_permission_denied">Camera access is off. Type the code instead, or allow the camera in the phone\'s settings.</string>
-    <string name="scan_not_downtify">That QR code isn\'t a Downtify pairing code.</string>
+    <string name="scan_not_downtify">That QR code isn\'t a Kord pairing code.</string>
 
     <!-- Home -->
     <string name="home_streaming_from">Streaming from %1$s</string>
@@ -227,7 +227,7 @@
     <string name="home_shortcut_podcasts_body">The shows your server follows, with your place in each</string>
     <string name="podcasts_title">Podcasts</string>
     <string name="podcasts_empty_title">No podcasts yet</string>
-    <string name="podcasts_empty_body">Podcasts are added on the Downtify web page, under Podcasts. They show up here, and play from your server.</string>
+    <string name="podcasts_empty_body">Podcasts are added on the Kord web page, under Podcasts. They show up here, and play from your server.</string>
     <string name="podcasts_pull_to_retry">Pull down to try again.</string>
     <plurals name="podcasts_episodes">
         <item quantity="one">%1$d episode</item>
@@ -295,7 +295,7 @@
     <string name="collection_remove_message">%1$s stays in your library and streams from the server.</string>
     <string name="collection_remove_confirm">Remove</string>
     <string name="settings_downloads">Downloads</string>
-    <string name="settings_server_version" translatable="false">Downtify %1$s</string>
+    <string name="settings_server_version" translatable="false">Kord %1$s</string>
     <string name="settings_signed_in_as">Signed in as %1$s</string>
     <string name="settings_download_wifi_only">Download on Wi-Fi only</string>
     <string name="settings_download_wifi_only_body">Offline copies wait for Wi-Fi</string>
@@ -327,9 +327,9 @@
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_body">System follows your device’s light or dark mode.</string>
     <string name="settings_dynamic_color">Use wallpaper colors</string>
-    <string name="settings_dynamic_color_body">Material You instead of Downtify green</string>
+    <string name="settings_dynamic_color_body">Material You instead of Kord green</string>
     <string name="settings_about">About</string>
-    <string name="settings_app_version">Downtify for Android %1$s</string>
+    <string name="settings_app_version">Kord for Android %1$s</string>
     <string name="settings_server_api">Server API version %1$d</string>
     <string name="settings_unpair">Sign out</string>
     <string name="settings_unpair_body">Forget this server\'s key on the phone</string>
@@ -391,7 +391,7 @@
     <string name="player_lyrics_offset">%1$s\u00A0s</string>
     <string name="player_error_network">Can\'t reach the server to play this song.</string>
     <string name="player_error_not_found">This song isn\'t on the server anymore.</string>
-    <string name="player_error_old_server">The server is too old for streaming — update Downtify on the server.</string>
+    <string name="player_error_old_server">The server is too old for streaming — update Kord on the server.</string>
     <string name="player_error_other">This song couldn\'t be played.</string>
     <string name="player_notifications_rationale">Allow notifications to control playback from the lock screen and the notification shade.</string>
 
@@ -405,14 +405,14 @@
     <string name="settings_floating_nav_bar">Floating navigation bar</string>
     <string name="settings_floating_nav_bar_body">On phones, the bar is a rounded pill instead of spanning the screen</string>
     <string name="settings_font">Font</string>
-    <string name="settings_font_downtify">Downtify classic</string>
+    <string name="settings_font_downtify">Kord classic</string>
     <string name="settings_font_system">System font</string>
     <string name="settings_font_google_sans_flex" translatable="false">Google Sans Flex</string>
-    <string name="settings_about_entry">About Downtify</string>
+    <string name="settings_about_entry">About Kord</string>
 
     <!-- About -->
     <string name="about_title">About</string>
-    <string name="about_tagline">The official Android client for your self-hosted Downtify server.</string>
+    <string name="about_tagline">The official Android client for your self-hosted Kord server.</string>
     <string name="about_report_bug">Report a bug</string>
     <string name="about_report_bug_body">Open an issue on GitHub</string>
     <string name="about_version">Version</string>
@@ -427,8 +427,8 @@
     <string name="about_donate_body">Buy the developer a coffee or sponsor on GitHub</string>
 
     <!-- Support sheet -->
-    <string name="donate_title">Support Downtify</string>
-    <string name="donate_body">Downtify for Android is free and open source, built in spare time. If it\'s useful to you, you can help keep it going. It\'s never required, and always appreciated.</string>
+    <string name="donate_title">Support Kord</string>
+    <string name="donate_body">Kord for Android is free and open source, built in spare time. If it\'s useful to you, you can help keep it going. It\'s never required, and always appreciated.</string>
     <string name="donate_buy_me_a_coffee" translatable="false">Buy Me a Coffee</string>
     <string name="donate_buy_me_a_coffee_body">A one-time coffee for the developer</string>
     <string name="donate_github_sponsors" translatable="false">GitHub Sponsors</string>
@@ -437,11 +437,11 @@
     <!-- Terms and disclaimer sheet -->
     <string name="terms_title">Terms and disclaimer</string>
     <string name="terms_use_title">What this app is</string>
-    <string name="terms_use_body">Downtify for Android is a free, open-source client for Downtify, a music server you run yourself. It plays and manages the music on your own server. It is not a music service and it doesn\'t host any music.</string>
+    <string name="terms_use_body">Kord for Android is a free, open-source client for Kord, a music server you run yourself. It plays and manages the music on your own server. It is not a music service and it doesn\'t host any music.</string>
     <string name="terms_responsibility_title">Your responsibility</string>
-    <string name="terms_responsibility_body">You are responsible for the music you search for, download, store and play with Downtify, and for following the copyright laws and the terms of the services involved where you live. Downtify does not support the unauthorized downloading of copyrighted material. Use it only with music you have the right to use.</string>
+    <string name="terms_responsibility_body">You are responsible for the music you search for, download, store and play with Kord, and for following the copyright laws and the terms of the services involved where you live. Kord does not support the unauthorized downloading of copyrighted material. Use it only with music you have the right to use.</string>
     <string name="terms_affiliation_title">No affiliation</string>
-    <string name="terms_affiliation_body">Downtify is not affiliated with, endorsed by or sponsored by Spotify, YouTube, YouTube Music, Deezer, Soulseek or any other service it can find music, previews or artwork through. Their names and logos belong to their owners.</string>
+    <string name="terms_affiliation_body">Kord is not affiliated with, endorsed by or sponsored by Spotify, YouTube, YouTube Music, Deezer, Soulseek or any other service it can find music, previews or artwork through. Their names and logos belong to their owners.</string>
     <string name="terms_warranty_title">No warranty, no liability</string>
     <string name="terms_warranty_body">The app is provided \"as is\", without warranty of any kind, express or implied, including fitness for a particular purpose. The developers are not liable for any claim, damage, loss of data or legal consequence arising from using it, or from what you do with it. See the license for the full terms.</string>
     <string name="terms_privacy_title">Your data</string>
@@ -451,7 +451,7 @@
     <string name="license_title">License</string>
     <string name="license_name" translatable="false">GNU General Public License v3.0</string>
     <string name="license_spdx" translatable="false">GPL-3.0</string>
-    <string name="license_intro">Downtify for Android is free software. You can use, study, share and change it under the terms of the GNU General Public License, version 3, as published by the Free Software Foundation. In short:</string>
+    <string name="license_intro">Kord for Android is free software. You can use, study, share and change it under the terms of the GNU General Public License, version 3, as published by the Free Software Foundation. In short:</string>
     <string name="license_permissions">Permissions</string>
     <string name="license_conditions">Conditions</string>
     <string name="license_limitations">Limitations</string>
@@ -632,4 +632,25 @@
     <string name="blend_made_for_two_badge">Made for Two</string>
     <string name="blend_group_badge">Group Blend · %1$d</string>
     <string name="blend_play_now">Play</string>
+    <string name="profile_switch_action">Switch profile</string>
+    <string name="profile_switch_title">Switch Profile</string>
+    <string name="profile_switch_hint">Tap a signed-in profile to switch immediately, or add another account.</string>
+    <string name="profile_active_badge">Active</string>
+    <string name="profile_add_account">Add another account</string>
+    <string name="profile_remove_account">Remove %1$s</string>
+    <string name="profile_saved_title">Signed-in profiles</string>
+    <string name="profile_server_address_label">Server address</string>
+    <string name="profile_username_label">Username</string>
+    <string name="profile_password_label">Password</string>
+    <string name="profile_sign_in_button">Sign in</string>
+    <string name="invites_search_username_label">Search by @username</string>
+    <string name="invites_search_username_hint">Type at least 2 characters to find a username, or enter @username directly.</string>
+    <string name="invites_no_username_matches">No matching usernames found</string>
+    <string name="invites_blocked_tag">Invites off</string>
+    <string name="offline_banner_title">Offline mode — Downloaded songs only</string>
+    <string name="offline_banner_subtitle">Server unreachable. Showing only music saved on this device.</string>
+    <string name="offline_banner_retry">Retry</string>
+    <string name="offline_banner_downloads">Downloads</string>
+    <string name="offline_empty_title">You\'re offline</string>
+    <string name="offline_empty_body">No downloaded songs match right now. Download songs, albums, or playlists while online to play them offline.</string>
 </resources>

@@ -4,6 +4,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.henriquesebastiao.downtify.core.data.library.LibraryRepository
+import com.henriquesebastiao.downtify.core.data.library.LibrarySnapshot
+import com.henriquesebastiao.downtify.core.data.offline.OfflineRepository
+import com.henriquesebastiao.downtify.core.data.session.ServerRepository
 import com.henriquesebastiao.downtify.core.model.Artist
 import com.henriquesebastiao.downtify.core.model.PlaybackContext
 import com.henriquesebastiao.downtify.core.model.PlaybackContextType
@@ -26,6 +29,7 @@ data class ArtistUiState(
     val isPlaying: Boolean = false,
     val isCurrentContext: Boolean = false,
     val likedIds: Set<String> = emptySet(),
+    val isOffline: Boolean = false,
 )
 
 @HiltViewModel
@@ -33,19 +37,29 @@ class ArtistViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val library: LibraryRepository,
     private val player: PlayerController,
+    private val offline: OfflineRepository,
+    private val server: ServerRepository,
 ) : ViewModel() {
     private val artistId: String = savedState["artistId"] ?: ""
 
-    val uiState: StateFlow<ArtistUiState> = combine(library.library, library.likedIds, player.nowPlaying) {
-            snapshot,
-            liked,
-            playing,
-        ->
+    val uiState: StateFlow<ArtistUiState> = combine(
+        library.library,
+        library.likedIds,
+        player.nowPlaying,
+        offline.state,
+        server.isOffline,
+    ) { rawSnapshot, liked, playing, offlineState, isOffline ->
+        val downloadedIds = offlineState?.files?.keys.orEmpty()
+        val snapshot = if (rawSnapshot != null && isOffline) {
+            LibrarySnapshot(rawSnapshot.tracks.filter { it.id in downloadedIds })
+        } else {
+            rawSnapshot
+        }
         val artist = snapshot?.artistsById?.get(artistId)
         val inAlbums = artist?.albums.orEmpty().flatMap { it.tracks }
         val loose = artist?.tracks.orEmpty().filter { it.albumId.isEmpty() }
         ArtistUiState(
-            loading = snapshot == null,
+            loading = rawSnapshot == null,
             artist = artist,
             songs = inAlbums + loose,
             currentTrackId = playing.trackId,
@@ -53,6 +67,7 @@ class ArtistViewModel @Inject constructor(
             isCurrentContext =
                 playing.context?.let { it.type == PlaybackContextType.Artist && it.refId == artistId } == true,
             likedIds = liked.toSet(),
+            isOffline = isOffline,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ArtistUiState())
 

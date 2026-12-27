@@ -386,10 +386,11 @@ async def list_my_invites(request: Request) -> dict[str, Any]:
 
 @router.get('/api/me/invites/peers')
 async def list_invite_peers(request: Request) -> dict[str, Any]:
-    """Other users on this server and whether they accept Blend invites."""
+    """Search users by username query (``?q=...``) for Blend invitations."""
 
     me = _me(request)
-    peers = await asyncio.to_thread(_invites().list_peers, me.user_id)
+    query = str(request.query_params.get('q') or '')
+    peers = await asyncio.to_thread(_invites().search_peers, me.user_id, query)
     return {'peers': peers}
 
 

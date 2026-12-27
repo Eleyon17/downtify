@@ -629,7 +629,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
         'scan_wait_seconds': 120,
         'scan_poll_seconds': 5,
         'scan_retry_seconds': 15,
-        'client_name': 'Downtify',
+        'client_name': 'Kord',
         'api_version': '1.16.1',
     },
     # Folders of already-tagged audio to include in the library (in

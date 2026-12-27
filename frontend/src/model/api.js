@@ -590,8 +590,16 @@ function login(username, password) {
   return API.post('/api/auth/login', { username, password })
 }
 
-function logout() {
-  return API.post('/api/auth/logout')
+function logout(all = false) {
+  return API.post('/api/auth/logout', all ? { all: true } : {})
+}
+
+function switchAuthAccount(userId) {
+  return API.post('/api/auth/switch', { user_id: userId })
+}
+
+function removeAuthAccount(userId) {
+  return API.post('/api/auth/accounts/remove', { user_id: userId })
 }
 
 // ── Your account ──────────────────────────────────────────────────────
@@ -681,8 +689,8 @@ function getMyInvites() {
   return API.get('/api/me/invites')
 }
 
-function getInvitePeers() {
-  return API.get('/api/me/invites/peers')
+function getInvitePeers(q = '') {
+  return API.get('/api/me/invites/peers', { params: { q } })
 }
 
 function sendInvite(payload) {
@@ -1101,6 +1109,8 @@ export default {
   getAuthStatus,
   login,
   logout,
+  switchAuthAccount,
+  removeAuthAccount,
   signup,
   googleAuth,
   getGoogleOAuthConfig,

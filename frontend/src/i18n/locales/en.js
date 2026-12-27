@@ -99,7 +99,7 @@ export default {
       'Search YouTube Music, or paste a Spotify or YouTube Music link to a song, album or playlist.',
     step2Title: 'Download it',
     step2Body:
-      'Downtify fetches the audio and tags every file with title, artist, album, cover art and lyrics.',
+      'Kord fetches the audio and tags every file with title, artist, album, cover art and lyrics.',
     step3Title: 'Listen anywhere',
     step3Body:
       'Play it here, keep playlists in sync with Playlist Monitor, or point Jellyfin, Plex or Navidrome at your library.',
@@ -130,7 +130,7 @@ export default {
     typeSingle: 'Single',
     typeEp: 'EP',
     unsupportedLink:
-      "Downtify can't download that link. Paste a Spotify track, album or playlist, or a YouTube Music link.",
+      "Kord can't download that link. Paste a Spotify track, album or playlist, or a YouTube Music link.",
     tipSearchTitle: 'Search by name',
     tipSearchBody:
       'Type an artist, album or song — results come from YouTube Music.',
@@ -310,7 +310,7 @@ export default {
     noMatchesHint: 'Try another filter.',
     clearFilters: 'Clear filters',
     loadFailed: "Couldn't load the library",
-    loadFailedHint: 'Check that Downtify is running, then try again.',
+    loadFailedHint: 'Check that Kord is running, then try again.',
     maybeDeleted: 'It may have been deleted or renamed.',
     backToLibrary: 'Back to library',
     selectAll: 'Select all',
@@ -342,7 +342,7 @@ export default {
     subtitle:
       'Improve music you already downloaded, instead of downloading it again.',
     intro:
-      'Downtify looks at every track in your library and repairs the ones an older version left behind — small covers, missing lyrics, incomplete tags.',
+      'Kord looks at every track in your library and repairs the ones an older version left behind — small covers, missing lyrics, incomplete tags.',
     audioNote:
       'Audio files are never replaced: this updates artwork, lyrics and tags only. A track downloaded from the wrong source stays as it is — delete it and download it again.',
     safeNote:
@@ -374,7 +374,7 @@ export default {
       'Look up tracks with no lyrics through your provider list, and embed what is found.',
     metadata: 'Refresh tags',
     metadataHint:
-      'Fill in album, album artist, release date and track number from Spotify. Only for tracks Downtify still knows the Spotify track of.',
+      'Fill in album, album artist, release date and track number from Spotify. Only for tracks Kord still knows the Spotify track of.',
     format: 'Redownload in target format & quality',
     formatHint:
       'Re-downloads audio files that do not match the format or bitrate selected in Settings.',
@@ -390,7 +390,7 @@ export default {
     preferYoutube: 'Prefer YouTube Music',
     recheck: "Don't check a track again for",
     recheckHint:
-      'A track that was just looked at is skipped on the next scan. A newer Downtify always checks everything again.',
+      'A track that was just looked at is skipped on the next scan. A newer Kord always checks everything again.',
     recheckDays: { one: '{count} day', other: '{count} days' },
     recheckNever: 'Always check every track',
     start: 'Start upgrade',
@@ -804,7 +804,7 @@ export default {
   settings: {
     apps: 'Apps',
     title: 'Settings',
-    subtitle: 'How Downtify finds, downloads and tags your music.',
+    subtitle: 'How Kord finds, downloads and tags your music.',
     sections: 'Sections',
     general: 'General',
     sources: 'Audio sources',
@@ -874,7 +874,7 @@ export default {
     slskdUrl: 'Server URL',
     slskdKey: 'API key',
     slskdFolder: 'slskd download folder',
-    slskdFolderHint: 'The path inside the Downtify container, not on the host.',
+    slskdFolderHint: 'The path inside the Kord container, not on the host.',
     slskdTimeout: 'Total timeout',
     slskdQueuedTimeout: 'Queued timeout',
     slskdInPlace: 'Leave files in the slskd folder',
@@ -984,7 +984,7 @@ export default {
     lyricsNeteaseHint: 'Large catalogue, usually time-synced',
     navidromeTitle: 'Navidrome',
     navidromeHint:
-      'Mirror downloaded playlists into Navidrome. Its music folder must include Downtify’s downloads.',
+      'Mirror downloaded playlists into Navidrome. Its music folder must include Kord’s downloads.',
     navidromeEnabled: 'Use Navidrome',
     navidromeEnabledHint: 'Needs the server URL, a username and a password.',
     navidromeUrl: 'Server URL',
@@ -993,17 +993,17 @@ export default {
     navidromeAdminUser: 'Admin username',
     navidromeAdminPassword: 'Admin password',
     navidromeAdminHint:
-      'Optional — lets Downtify start a library scan so new songs show up sooner.',
+      'Optional — lets Kord start a library scan so new songs show up sooner.',
     test: {
       button: 'Test connection',
       testing: 'Testing…',
       needFields: 'Fill in the fields above first.',
-      requestFailed: "The test couldn't run. Is Downtify still reachable?",
+      requestFailed: "The test couldn't run. Is Kord still reachable?",
       connected: 'Connected to {server}.',
       unknown: 'Unexpected answer from the test ({code}).',
       config_missing: 'Fill in the required fields first.',
       connection_unreachable:
-        "Can't reach {url}. Check the address, and that the server is running and reachable from Downtify.",
+        "Can't reach {url}. Check the address, and that the server is running and reachable from Kord.",
       connection_timeout: "{url} didn't answer in time.",
       connection_bad_url:
         'That address is not valid. Start it with http:// or https://.',
@@ -1020,9 +1020,9 @@ export default {
       soulseek_ok: 'slskd is logged in to Soulseek.',
       soulseek_offline:
         "slskd isn't logged in to Soulseek. It will find nothing until it is.",
-      folder_ok: 'Downtify can read {detail}.',
+      folder_ok: 'Kord can read {detail}.',
       folder_missing:
-        "Downtify can't read {detail}. That must be the folder slskd downloads into, mounted in this container.",
+        "Kord can't read {detail}. That must be the folder slskd downloads into, mounted in this container.",
       scan_ok: 'This account can start library scans.',
       scan_not_admin:
         "This account can't start library scans — Navidrome only lets admins. Fill in the admin username and password so new songs show up sooner.",
@@ -1040,7 +1040,7 @@ export default {
       'Keep extracted artwork on disk so the library loads faster. Uses extra space.',
     reconcile: 'Fix library paths',
     reconcileHint:
-      'Moved or renamed files outside Downtify? This updates the paths it stored, and rewrites M3U and Navidrome playlists when those are on.',
+      'Moved or renamed files outside Kord? This updates the paths it stored, and rewrites M3U and Navidrome playlists when those are on.',
     reconcileButton: 'Fix paths',
     reconcilePaths: {
       one: 'Updated {count} path.',
@@ -1062,7 +1062,7 @@ export default {
       'Folders of audio you already have. Files stay where they are. Sync reads tags, fetches lyrics and a cover when missing — the same extras a download would — and files them under matching artists. In Docker, use the path inside the container and mount the host folder.',
     externalLibraryFolder: 'Folder',
     externalLibraryFolderHint:
-      'The path inside the Downtify container, not on the host.',
+      'The path inside the Kord container, not on the host.',
     externalLibraryPlaceholder: '/music/collection',
     externalLibraryAdd: 'Add folder',
     externalLibraryRemove: 'Remove folder',
@@ -1109,7 +1109,7 @@ export default {
     version: 'Version {version}',
     upToDate: 'Up to date',
     source: 'Source code',
-    sourceHint: 'Downtify is open source.',
+    sourceHint: 'Kord is open source.',
     docs: 'Documentation',
     docsHint: 'Setup, settings and the API reference.',
     openDocs: 'Open docs',
@@ -1122,7 +1122,7 @@ export default {
     networkHint: 'How this server can be reached. Only admins see this.',
     experimental: 'Experimental',
     experimentalHint:
-      'Mobile apps are still being built. The Android app has no release yet, and how pairing and streaming work may still change between Downtify versions.',
+      'Mobile apps are still being built. The Android app has no release yet, and how pairing and streaming work may still change between Kord versions.',
   },
   shortcuts: {
     title: 'Keyboard shortcuts',
@@ -1144,7 +1144,7 @@ export default {
     help: 'Show shortcuts',
   },
   auth: {
-    signInTitle: 'Sign in to Downtify',
+    signInTitle: 'Sign in to Kord',
     signInBody: 'Sign in with your username and password.',
     signUpTitle: 'Create an account',
     signUpBody: 'Sign up to start your personal music library.',
@@ -1164,16 +1164,24 @@ export default {
     tooMany: 'Too many attempts. Wait a few minutes and try again.',
     forgotHint:
       'Forgot the admin password? Run “python main.py auth-reset” on the server.',
-    noticeTitle: 'Downtify now has user accounts',
+    noticeTitle: 'Kord now has user accounts',
     noticeBody:
       'Everyone signs in with a username and password now, and an admin can add accounts for other people in Settings → Users. Sign in with:',
     noticeKeptPassword: 'the password you set before',
     noticeChange: 'Then change the password in Settings → General.',
     noticeOk: 'Got it',
+    switchAccount: 'Switch profile',
+    switchTitle: 'Switch Profile',
+    switchHint:
+      'Tap an account you signed into on this device, or add another.',
+    activeBadge: 'Active',
+    addAnotherAccount: 'Add another account',
+    removeSavedAccount: 'Remove {name} from this device',
+    savedAccountsTitle: 'Signed-in profiles',
   },
   apps: {
     serverGroup: 'This server',
-    serverGroupHint: 'How the Downtify apps see this server.',
+    serverGroupHint: 'How the Kord apps see this server.',
     serverName: 'Server name',
     serverNameHint:
       'Shown in the apps and when they look for servers on your network.',
@@ -1193,7 +1201,7 @@ export default {
     signOutEverywhereTitle: 'Sign out everywhere?',
     pairTitle: 'Pair a phone',
     pairBody:
-      'In the Downtify app, choose “Scan the code” and point the camera here.',
+      'In the Kord app, choose “Scan the code” and point the camera here.',
     qrLabel: 'QR code for pairing',
     orTypeCode: 'or type this code',
     expiresIn: 'Expires in {time}',
@@ -1208,7 +1216,7 @@ export default {
       'Unpairs every app of yours and signs out every browser you’re signed in to, this one too.',
     signOutEverywhereBody:
       'Your paired apps have to be paired again, and you’ll have to sign in again in every browser.',
-    androidGroup: 'Downtify for Android',
+    androidGroup: 'Kord for Android',
     androidHint:
       'An app that browses and plays your library straight from this server.',
     androidBody:
@@ -1240,7 +1248,7 @@ export default {
   },
   port: {
     label: 'Port',
-    hint: 'The port Downtify listens on. It applies when the server starts, or right away with “Save and restart”.',
+    hint: 'The port Kord listens on. It applies when the server starts, or right away with “Save and restart”.',
     locked: 'Set by {source} on the server. Remove it to choose the port here.',
     save: 'Save',
     saveRestart: 'Save and restart',
@@ -1249,18 +1257,18 @@ export default {
     saved: 'Port {port} saved for the next start',
     invalid: 'Use a port from {min} to {max}',
     dockerWarning:
-      'Downtify runs in Docker: change the port mapping to the same port (ports: NEW:NEW) and recreate the container, or use network_mode: host - otherwise Downtify becomes unreachable. Setting DOWNTIFY_PORT puts the old port back.',
+      'Kord runs in Docker: change the port mapping to the same port (ports: NEW:NEW) and recreate the container, or use network_mode: host - otherwise Kord becomes unreachable. Setting DOWNTIFY_PORT puts the old port back.',
     proxyWarning:
-      'You reach Downtify through another address (a reverse proxy or a port mapping): point it at the new port too.',
+      'You reach Kord through another address (a reverse proxy or a port mapping): point it at the new port too.',
     confirmTitle: 'Restart on port {port}?',
     confirmBody:
       'Downloads in progress are stopped, and every page and app reconnects on the new port.',
     restartingTitle: 'Restarting on port {port}',
     restartingBody:
-      'Waiting for Downtify to come back… This page opens the new address by itself.',
+      'Waiting for Kord to come back… This page opens the new address by itself.',
     unreachable:
-      'Downtify didn’t answer on the new port yet. Try the new address, or check the server’s logs.',
-    openNew: 'Downtify is restarting. Open it at its new address:',
+      'Kord didn’t answer on the new port yet. Try the new address, or check the server’s logs.',
+    openNew: 'Kord is restarting. Open it at its new address:',
   },
   account: {
     title: 'Account',
@@ -1284,7 +1292,7 @@ export default {
     needsAdmin: 'Only an admin can do that',
     defaultPasswordTitle: 'Change the default password',
     defaultPasswordBody:
-      '{name} is signed in with the default password, which anyone who knows Downtify knows. Change it in Settings → General.',
+      '{name} is signed in with the default password, which anyone who knows Kord knows. Change it in Settings → General.',
     later: 'Later',
     changePassword: 'Change password',
   },
@@ -1467,7 +1475,7 @@ export default {
     kicker: 'Podcast',
     notFound: 'This show is no longer subscribed to',
     noEpisodesTitle: 'No episodes yet',
-    noEpisodesBody: 'Downtify checks this feed on its own schedule.',
+    noEpisodesBody: 'Kord checks this feed on its own schedule.',
     download: 'Download episode',
     downloadFailed: 'The episode could not be downloaded',
     played: 'Played',
@@ -1553,7 +1561,7 @@ export default {
     copyLink: 'Copy link',
     linkCopied: 'Copied!',
     notFound: 'Share not found or no longer available',
-    playingShared: 'Shared with Downtify',
+    playingShared: 'Shared with Kord',
     queue: 'Queue',
     removeFromQueue: 'Remove from queue',
     export: 'Export CSV',
@@ -1573,7 +1581,7 @@ export default {
     photoRemoved: 'Profile photo removed',
     incomingTitle: 'Incoming Invites',
     incomingHint:
-      'Blend invitations from other users on this Downtify server.',
+      'Blend invitations from other users on this Kord server.',
     unreadBanner: {
       one: '1 new invite',
       other: '{count} new invites',
@@ -1595,6 +1603,11 @@ export default {
     recipientLabel: 'Listener',
     selectRecipient: 'Choose a user…',
     noPeersAvailable: 'No other users accepting invites yet',
+    searchUsernamePlaceholder: 'Search by @username…',
+    searchUsernameHint:
+      'Type at least 2 characters to find a username, or enter @username directly.',
+    noUsernameMatches: 'No matching usernames found',
+    invitesBlockedTag: 'Invites off',
     blendNameLabel: 'Blend name (optional)',
     blendNamePlaceholder: 'e.g. Late Night Mix',
     noteLabel: 'Message (optional)',

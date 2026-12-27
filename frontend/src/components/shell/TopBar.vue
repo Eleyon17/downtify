@@ -24,21 +24,38 @@
       class="mx-auto flex h-16 max-w-[1680px] items-center gap-2 px-4 sm:gap-3 sm:px-6 md:h-[72px] lg:px-10 transition-transform duration-300"
       :class="isRevealed ? 'translate-y-0' : '-translate-y-2'"
     >
-      <RouterLink
-        :to="{ name: 'Settings', params: { section: 'invites' } }"
-        class="flex shrink-0 items-center gap-2 md:hidden"
-        :title="t('invites.openSettings')"
-      >
-        <UserAvatar
-          :user="auth.user.value"
-          :size="30"
-          :badge="invites.badgeCount.value"
-        />
-        <span
-          class="max-w-[96px] truncate text-sm font-bold text-fg sm:max-w-[140px]"
-          >{{ userDisplayLabel(auth.user.value) }}</span
+      <div class="flex shrink-0 items-center gap-1.5 md:hidden">
+        <RouterLink
+          :to="{ name: 'Settings', params: { section: 'invites' } }"
+          class="flex shrink-0 items-center gap-2"
+          :title="t('invites.openSettings')"
         >
-      </RouterLink>
+          <UserAvatar
+            :user="auth.user.value"
+            :size="30"
+            :badge="invites.badgeCount.value"
+          />
+          <span
+            class="max-w-[84px] truncate text-sm font-bold text-fg sm:max-w-[132px]"
+            >{{ userDisplayLabel(auth.user.value) }}</span
+          >
+        </RouterLink>
+        <button
+          v-if="!auth.authDisabled.value"
+          type="button"
+          class="relative flex h-7 min-w-7 items-center justify-center rounded-full border border-line-2 bg-surface-2/80 px-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-fg"
+          :title="t('auth.switchAccount')"
+          :aria-label="t('auth.switchAccount')"
+          @click="auth.openSwitcher()"
+        >
+          <AppIcon name="repeat" :size="13" />
+          <span
+            v-if="auth.accounts.value.length > 1"
+            class="tabular ml-1 text-[10px] font-bold text-accent"
+            >{{ auth.accounts.value.length }}</span
+          >
+        </button>
+      </div>
       <div class="hidden items-center gap-1 md:flex">
         <UiIconButton
           icon="chevron-left"
@@ -85,6 +102,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AppIcon from '../ui/AppIcon.vue'
 import UiIconButton from '../ui/UiIconButton.vue'
 import UserAvatar from '../ui/UserAvatar.vue'
 import GlobalSearch from './GlobalSearch.vue'

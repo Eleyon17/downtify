@@ -48,6 +48,14 @@
         >
           {{ t('invites.removePhoto') }}
         </UiButton>
+        <UiButton
+          v-if="!auth.authDisabled.value"
+          variant="secondary"
+          icon="repeat"
+          @click="auth.openSwitcher()"
+        >
+          {{ t('auth.switchAccount') }}
+        </UiButton>
         <UiButton variant="ghost" icon="log-out" @click="auth.signOut">
           {{ t('account.signOut') }}
         </UiButton>

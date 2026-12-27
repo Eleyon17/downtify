@@ -851,3 +851,29 @@ def test_session_cookie_parsed_with_google_gstate_cookie(client):
     assert status['signed_in'] is True
     assert status['via'] == 'session'
     assert status['user']['username'] == 'admin'
+
+
+def test_multi_profile_quick_switch_and_remove(client):
+    """Signing into multiple accounts in one browser remembers them for 1-tap swap."""
+    assert api.state.auth is not None
+    maria = api.state.auth.users.create('maria', PASSWORD)
+    _sign_in(client)
+    admin_id = client.get('/api/auth/status').json()['user']['id']
+
+    # Sign into a second account in the same browser session jar.
+    assert _sign_in(client, 'maria', PASSWORD).status_code == 200
+    st = client.get('/api/auth/status').json()
+    assert st['user']['username'] == 'maria'
+    assert [a['username'] for a in st['accounts']] == ['maria', 'admin']
+
+    # 1-tap swap back to admin without re-entering admin's password.
+    sw = client.post('/api/auth/switch', json={'user_id': admin_id})
+    assert sw.status_code == 200
+    assert client.get('/api/auth/status').json()['user']['username'] == 'admin'
+
+    # Remove maria from remembered profiles while staying signed in as admin.
+    rm = client.post('/api/auth/accounts/remove', json={'user_id': maria['id']})
+    assert rm.status_code == 200
+    assert rm.json()['switched'] is False
+    st_after = client.get('/api/auth/status').json()
+    assert [a['username'] for a in st_after['accounts']] == ['admin']

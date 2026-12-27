@@ -4,7 +4,7 @@ icon: material/api
 
 # API Reference
 
-Downtify exposes a JSON REST API used by the web UI and the mobile apps. All endpoints are served on the same port as the web UI (default: **8000**).
+Kord exposes a JSON REST API used by the web UI and the mobile apps. All endpoints are served on the same port as the web UI (default: **8000**).
 
 Every endpoint needs a signed-in user except a few public ones — see [Server and sign-in](#server-and-sign-in) for which credentials each needs (admins can do everything, normal users less), [Accounts and activity](#accounts-and-activity) for users and the activity log, and [Mobile API (v1)](#mobile-api-v1) for the apps' own routes.
 
@@ -12,7 +12,7 @@ Every endpoint needs a signed-in user except a few public ones — see [Server a
 
 ### `GET /api/version`
 
-Returns the current Downtify version as a plain string.
+Returns the current Kord version as a plain string.
 
 **Response:** `"2.6.0"`
 
@@ -73,7 +73,7 @@ Deezer's own global chart (no genre filter, no auth) — top tracks, albums, art
 }
 ```
 
-Track rows download the same way a search result does — Downtify has no Deezer discography resolver, so `POST /api/download/url` takes a `"source": "deezer"` row's body as-is instead of trying to parse its `url` as a Spotify/YouTube link (the same escape hatch a `text_search` row above uses), and matches it on YouTube Music/YouTube by title, artist and length. A track's `preview_url`, when present, is a 30-second MP3 clip Deezer streams directly (`https://` only) — the web UI plays it with the same preview player an artist's Spotify top songs use; it's `""` when Deezer has no clip for that track. Album, artist and playlist rows are read-only summaries — their `url` only opens the item on `deezer.com`. `502` when Deezer can't be reached or refuses the request.
+Track rows download the same way a search result does — Kord has no Deezer discography resolver, so `POST /api/download/url` takes a `"source": "deezer"` row's body as-is instead of trying to parse its `url` as a Spotify/YouTube link (the same escape hatch a `text_search` row above uses), and matches it on YouTube Music/YouTube by title, artist and length. A track's `preview_url`, when present, is a 30-second MP3 clip Deezer streams directly (`https://` only) — the web UI plays it with the same preview player an artist's Spotify top songs use; it's `""` when Deezer has no clip for that track. Album, artist and playlist rows are read-only summaries — their `url` only opens the item on `deezer.com`. `502` when Deezer can't be reached or refuses the request.
 
 ---
 
@@ -132,7 +132,7 @@ A Deezer artist's songs, shaped like a Finder search — Discover's **Find songs
 |-----------|------|----------|-------------|
 | `artist_id` | string | yes | Deezer artist id (digits) |
 
-**Response:** The artist's whole discography, most recent first, as album rows like the search's, plus `release_date`, `year` and `fans`. Deezer's discography listing carries no track count, so `track_count` is `null` until Downtify has looked it up (see below).
+**Response:** The artist's whole discography, most recent first, as album rows like the search's, plus `release_date`, `year` and `fans`. Deezer's discography listing carries no track count, so `track_count` is `null` until Kord has looked it up (see below).
 
 ---
 
@@ -248,7 +248,7 @@ The first five Spotify top songs of an artist in your Library, for the [Top song
 }
 ```
 
-Each song object also has `preview_url`: the 30-second clip Spotify's own player offers for the song (`https://p.scdn.co/mp3-preview/…`, MP3), or `""` when there is none. Downtify only passes on an `https` link on `p.scdn.co`. `schema` is the file's layout; a file of an older one is treated as stale.
+Each song object also has `preview_url`: the 30-second clip Spotify's own player offers for the song (`https://p.scdn.co/mp3-preview/…`, MP3), or `""` when there is none. Kord only passes on an `https` link on `p.scdn.co`. `schema` is the file's layout; a file of an older one is treated as stale.
 
 | Status | When |
 |--------|------|
@@ -747,7 +747,7 @@ Return the current settings.
 | `cover_resolution` | integer | Target pixel size (width & height) for YouTube Music-sourced cover art. Clamped to `300–1200`. Only used when `download_cover_art` is true. See [Cover art resolution](features/download-settings.md#cover-art-resolution). |
 | `overwrite_existing_files` | boolean | When `false`, a song already in the library (matched by output filename, or by Spotify track ID through the [library track index](features/library-catalog.md)) isn't downloaded again; the download returns the existing file's path instead. See [Overwrite existing files](features/download-settings.md#overwrite-existing-files). |
 | `download_cover_art_playlists` | boolean | Save the playlist's own cover art alongside its M3U file, as `<playlist-name>.jpg`. Only applies while `generate_m3u` is true. Default: `true`. See [Playlist cover art](features/playlist-cover-art.md). |
-| `download_cover_art_artist` | boolean | Let Downtify save an artist's photo on its own - when an artist's page is opened for the first time and when one of their tracks finishes downloading (see [`POST /api/artists/profile/ensure`](#post-apiartistsprofileensure)). The manual picker on an artist's Library page is always available regardless of this setting. Default: `true`. See [Artist photo, banner & bio](features/artist-images.md). |
+| `download_cover_art_artist` | boolean | Let Kord save an artist's photo on its own - when an artist's page is opened for the first time and when one of their tracks finishes downloading (see [`POST /api/artists/profile/ensure`](#post-apiartistsprofileensure)). The manual picker on an artist's Library page is always available regardless of this setting. Default: `true`. See [Artist photo, banner & bio](features/artist-images.md). |
 | `download_cover_art_artist_banner` | boolean | Same as above, for the artist's banner image - independent of the photo setting. Default: `false`. See [Artist photo, banner & bio](features/artist-images.md). |
 | `lyrics_providers` | array | Ordered fallback list of lyrics providers: `lrclib`, `netease`. Each track tries them in order until one has lyrics. Unknown names are dropped; a list left with only the legacy `genius`/`musixmatch`/`azlyrics` names falls back to the defaults. An empty list means no lyrics, as does `download_lyrics: false`. See [Lyrics](features/lyrics.md). |
 | `download_lyrics` | boolean | Whether to look lyrics up at all. |
@@ -785,7 +785,7 @@ Admin. Directory names that complete a path as typed in Settings (extra music fo
 
 Try a slskd connection without saving anything. See [Testing the connection](features/slskd-navidrome.md#testing-the-connection).
 
-**Request body:** the `slskd` settings object as it stands in the form — at least `base_url` and `api_key`; `source_dir` is the folder Downtify checks it can read. The body wins over the saved settings, so a field that was cleared stays cleared. An empty body tests the saved settings instead.
+**Request body:** the `slskd` settings object as it stands in the form — at least `base_url` and `api_key`; `source_dir` is the folder Kord checks it can read. The body wins over the saved settings, so a field that was cleared stays cleared. An empty body tests the saved settings instead.
 
 **Response:** always `200`, whether or not the test passed:
 
@@ -919,7 +919,7 @@ List downloaded playlists, derived from the `.m3u` files already on disk (see [M
 ]
 ```
 
-Sorted by name, except that the [liked songs](features/liked-songs.md) playlist (`"liked": true`, named `Downtify Liked Songs`) comes first. `"manual": true` is a playlist created in the Library (editable); imported Spotify/YouTube playlists are `"manual": false`. A single track or an album downloaded without an M3U doesn't appear here. `added` is the M3U file's modification time (Unix seconds).
+Sorted by name, except that the [liked songs](features/liked-songs.md) playlist (`"liked": true`, named `Kord Liked Songs`) comes first. `"manual": true` is a playlist created in the Library (editable); imported Spotify/YouTube playlists are `"manual": false`. A single track or an album downloaded without an M3U doesn't appear here. `added` is the M3U file's modification time (Unix seconds).
 
 `cover` is the library path of the playlist's own artwork when one was saved beside its M3U (see [Playlist cover art](features/playlist-cover-art.md)), and `""` otherwise. Fetch it from [`GET /playlist-cover`](#get-playlist-cover).
 
@@ -1110,7 +1110,7 @@ Delete a downloaded playlist: every track registered to it (including tracks oth
 | `playlist_name` | string | yes | Playlist name |
 
 ::: warning The liked songs playlist is never deleted this way
-`Downtify Liked Songs` isn't a downloaded playlist, so no song is removed. Asking to delete it clears the likes instead (like [`POST /api/likes/clear`](#post-apilikesclear)) and answers with `deleted_count: 0`.
+`Kord Liked Songs` isn't a downloaded playlist, so no song is removed. Asking to delete it clears the likes instead (like [`POST /api/likes/clear`](#post-apilikesclear)) and answers with `deleted_count: 0`.
 :::
 
 **Response:**
@@ -1172,7 +1172,7 @@ Search / link / top-songs pages send the songs on screen (`{ "songs": [{ "artist
 
 ### `POST /api/library/playlists`
 
-Create an empty playlist the user can edit in **Library → Playlists**. Writes `Playlists/<name>.m3u` with `#EXTDOWNTIFY:manual`. `409` if the name is taken or reserved (`Downtify Liked Songs`).
+Create an empty playlist the user can edit in **Library → Playlists**. Writes `Playlists/<name>.m3u` with `#EXTDOWNTIFY:manual`. `409` if the name is taken or reserved (`Kord Liked Songs`).
 
 **Request body:** `{ "name": "Late night" }`
 
@@ -1210,7 +1210,7 @@ Rename a **manual** playlist. Imported playlists return `403`. The M3U and sidec
 
 ### `POST /api/library/reconcile`
 
-Fix library paths after files were moved or deleted outside Downtify, then rewrite the affected M3U files / Navidrome playlists when those are enabled. See [Fix library paths](features/library-catalog.md#fix-library-paths).
+Fix library paths after files were moved or deleted outside Kord, then rewrite the affected M3U files / Navidrome playlists when those are enabled. See [Fix library paths](features/library-catalog.md#fix-library-paths).
 
 **Response:**
 
@@ -1475,7 +1475,7 @@ The liked files, most recently liked first.
 {
   "files": ["Artist - Song.mp3", "My Playlist/Other - Song.flac"],
   "count": 2,
-  "playlist": "Downtify Liked Songs"
+  "playlist": "Kord Liked Songs"
 }
 ```
 
@@ -2186,7 +2186,7 @@ Who this server is, signing in, and pairing apps — see [Users & Sign-in](featu
 | User | a web session of any user (the `downtify_session` cookie) | Client, plus your own account (`/api/me…`), your paired devices and pairing (`/api/auth/devices…`, `/api/auth/pairing…`) |
 | Admin | a web session of an **admin** | Everything else: settings, cookies, deleting files and playlists, library upgrade/reconcile/archive, queue changes, monitor and podcast subscription changes, artist photo/bio edits, CSV import, renaming the server, users, the activity log, signing everyone out |
 
-Without credentials: `401` (`WWW-Authenticate: Bearer`). A normal user's browser calling an admin route: `403` `{"detail": "This needs an admin"}`; a device calling a route that needs a browser: `403` `{"detail": "This needs a signed-in browser"}`. A cookie-authenticated change (`POST`/`PUT`/`PATCH`/`DELETE`, or the WebSocket) whose `Origin`/`Referer` is another site: `403`. CORS allows any origin **without** credentials, so a web session only works from Downtify's own page.
+Without credentials: `401` (`WWW-Authenticate: Bearer`). A normal user's browser calling an admin route: `403` `{"detail": "This needs an admin"}`; a device calling a route that needs a browser: `403` `{"detail": "This needs a signed-in browser"}`. A cookie-authenticated change (`POST`/`PUT`/`PATCH`/`DELETE`, or the WebSocket) whose `Origin`/`Referer` is another site: `403`. CORS allows any origin **without** credentials, so a web session only works from Kord's own page.
 
 ### `GET /api/server/info`
 
@@ -2196,7 +2196,7 @@ Public. What an app checks before it has credentials.
 {
   "server_id": "cf12b3c4f530731551690cc62b1365a1",
   "name": "nas",
-  "product": "Downtify",
+  "product": "Kord",
   "version": "3.2.0",
   "api_version": 1,
   "require_sign_in": true,
@@ -2612,7 +2612,7 @@ The track's audio. Also `HEAD`.
 
 **Response:** the audio with HTTP Range support (`206 Partial Content`, `Content-Range`, `Accept-Ranges: bytes`), exact `Content-Length`, and `Content-Type` `audio/flac`, `audio/mpeg`, `audio/mp4` or `audio/ogg`. `Cache-Control: private, max-age=604800`.
 
-A transcoded copy is made with ffmpeg on the first request (the request waits), cached in `/data/transcode_cache` and served like a file from then on; `X-Downtify-Transcoded: opus/160`. When the original is lossy and already at or below the requested bitrate it's served instead: `X-Downtify-Transcoded: no`. `400` for an unknown format, `501` without ffmpeg, `500` when ffmpeg fails. A client that disconnects while its copy is being made stops the run (unless another request is waiting for the same copy).
+A transcoded copy is made with ffmpeg on the first request (the request waits), cached in `/data/transcode_cache` and served like a file from then on; `X-Kord-Transcoded: opus/160`. When the original is lossy and already at or below the requested bitrate it's served instead: `X-Kord-Transcoded: no`. `400` for an unknown format, `501` without ffmpeg, `500` when ffmpeg fails. A client that disconnects while its copy is being made stops the run (unless another request is waiting for the same copy).
 
 ---
 
@@ -2638,7 +2638,7 @@ The track's cover. Also `HEAD`.
 
 ```json
 [
-  { "name": "Downtify Liked Songs", "liked": true, "count": 12, "cover": "", "track_ids": ["t7b2…", "…"] }
+  { "name": "Kord Liked Songs", "liked": true, "count": 12, "cover": "", "track_ids": ["t7b2…", "…"] }
 ]
 ```
 
@@ -2698,7 +2698,7 @@ Real-time download progress events.
 | `client_id` | yes | Unique client identifier (UUID recommended) |
 | `ticket` | no | A [WebSocket ticket](#post-apiauthws-ticket), for a client that can't send `Authorization` |
 
-The handshake needs a device token (`Authorization: Bearer …`), a web session cookie (from Downtify's own page) or a ticket; otherwise it's refused. A socket is closed with code `4401` when its device is unpaired or its user is signed out everywhere or deleted.
+The handshake needs a device token (`Authorization: Bearer …`), a web session cookie (from Kord's own page) or a ticket; otherwise it's refused. A socket is closed with code `4401` when its device is unpaired or its user is signed out everywhere or deleted.
 
 **Events received from the server:**
 

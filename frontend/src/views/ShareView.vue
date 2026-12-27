@@ -4,7 +4,7 @@
     <header class="flex h-16 items-center border-b border-line-2 px-4 sm:px-8">
       <div class="flex items-center gap-2.5">
         <AppLogo :size="30" />
-        <span class="font-bold tracking-tight text-lg">Downtify</span>
+        <span class="font-bold tracking-tight text-lg">Kord</span>
       </div>
     </header>
 

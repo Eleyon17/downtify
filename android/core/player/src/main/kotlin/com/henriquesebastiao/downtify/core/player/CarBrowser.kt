@@ -48,13 +48,11 @@ internal open class CarBrowser(
     private val indexed = MutableStateFlow<Pair<String?, CarLibrary?>>(null to null)
     private val warmups = mutableMapOf<String, Job>()
     private val subscriptions = mutableMapOf<MediaSession.ControllerInfo, MutableSet<String>>()
-    private var initialOwner: String? = null
     private val compactRoots = mutableSetOf<MediaSession.ControllerInfo>()
 
     fun observe(session: MediaLibrarySession) {
         scope.launch {
             withContext(Dispatchers.IO) { sessions.ensureLoaded() }
-            initialOwner = sessions.current?.artworkOwner
             combine(library.library, library.playlists, library.likedIds, offline.state, sessions.session) {
                     snapshot,
                     playlists,
@@ -67,7 +65,6 @@ internal open class CarBrowser(
                 }
                 association?.artworkOwner to next
             }.debounce(250).collect { (association, next) ->
-                if (initialOwner == null && association != null) initialOwner = association
                 val (previousOwner, previous) = indexed.value
                 warmups.values.forEach(Job::cancel)
                 warmups.clear()
@@ -87,8 +84,7 @@ internal open class CarBrowser(
 
     private fun current(): CarLibrary? = indexed.value.let { (owner, index) ->
         val active = sessions.current?.artworkOwner ?: return@let null
-        if (initialOwner == null) initialOwner = active
-        index.takeIf { owner != null && owner == initialOwner && owner == active }
+        index.takeIf { owner != null && owner == active }
     }
 
     private fun childCount(parent: String, browser: MediaSession.ControllerInfo? = null): Int = when (parent) {
@@ -433,9 +429,10 @@ internal open class CarBrowser(
             entry.track?.let { MediaItems.from(it, base).buildUpon().setMediaId(entry.id).build() }
                 ?: MediaItem.Builder().setMediaId(entry.id).build()
             ).let { media ->
+            val effectiveGroupTitle = groupTitle ?: entry.groupTitle
             val metaExtras = Bundle(media.mediaMetadata.extras ?: Bundle.EMPTY).apply {
-                if (!groupTitle.isNullOrBlank()) {
-                    putString(EXTRA_CONTENT_STYLE_GROUP_TITLE, groupTitle)
+                if (!effectiveGroupTitle.isNullOrBlank()) {
+                    putString(EXTRA_CONTENT_STYLE_GROUP_TITLE, effectiveGroupTitle)
                 }
             }
             media.buildUpon().setMediaMetadata(

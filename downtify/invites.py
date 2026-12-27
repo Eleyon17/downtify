@@ -201,18 +201,34 @@ class InviteStore:
             'pending_count': pending_count,
         }
 
-    def list_peers(self, user_id: int) -> list[dict[str, Any]]:
-        """Other users on this server that *user_id* can see when inviting."""
+    def search_peers(
+        self, user_id: int, query: str = '', limit: int = 8
+    ) -> list[dict[str, Any]]:
+        """Search other users by username without exposing the full user directory."""
 
         uid = int(user_id)
+        clean = str(query or '').strip().lstrip('@').strip().lower()
+        alnum_count = sum(1 for ch in clean if ch.isalnum())
+        if len(clean) < 2 or alnum_count < 2:
+            return []
+        escaped = (
+            clean.replace('\\', '\\\\')
+            .replace('%', '\\%')
+            .replace('_', '\\_')
+        )
+        max_rows = max(1, min(int(limit or 8), 15))
         with self._connect() as conn:
             rows = conn.execute(
                 'SELECT id, username, display_name, prefs_json, '
                 'avatar_ext, avatar_url, avatar_updated_at '
-                'FROM users WHERE id != ? '
-                'ORDER BY COALESCE(NULLIF(display_name, ""), username) '
-                'COLLATE NOCASE',
-                (uid,),
+                'FROM users '
+                "WHERE id != ? AND LOWER(username) LIKE ? ESCAPE '\\' "
+                'ORDER BY CASE '
+                'WHEN LOWER(username) = ? THEN 0 '
+                "WHEN LOWER(username) LIKE ? ESCAPE '\\' THEN 1 "
+                'ELSE 2 END, username COLLATE NOCASE '
+                'LIMIT ?',
+                (uid, f'%{escaped}%', clean, f'{escaped}%', max_rows),
             ).fetchall()
         peers: list[dict[str, Any]] = []
         for row in rows:
@@ -229,6 +245,13 @@ class InviteStore:
             )
             peers.append(summary)
         return peers
+
+    def list_peers(
+        self, user_id: int, query: str = ''
+    ) -> list[dict[str, Any]]:
+        """Search invite peers by username query (never enumerates all users)."""
+
+        return self.search_peers(user_id, query)
 
     def create_invite(
         self,

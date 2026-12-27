@@ -17,11 +17,11 @@
     <string name="connect_title_line1">A zenéd,</string>
     <string name="connect_title_line2">a saját szervereden.</string>
     <string name="connect_address_label">Szerver címe</string>
-    <string name="connect_address_hint">Ugyanaz a cím, amelyen böngészőben megnyitod a Downtifyt.</string>
+    <string name="connect_address_hint">Ugyanaz a cím, amelyen böngészőben megnyitod a Kordt.</string>
     <string name="connect_found">Ezen a hálózaton találhatók</string>
     <string name="connect_searching">Szerverek keresése…</string>
     <string name="connect_none_found">Ezen a hálózaton még nem található szerver.</string>
-    <string name="connect_server_subtitle">%1$s · Downtify\u00A0%2$s</string>
+    <string name="connect_server_subtitle">%1$s · Kord\u00A0%2$s</string>
     <string name="connect_action">Csatlakozás</string>
     <string name="connect_step">%1$d/%2$d. lépés</string>
     <string name="connect_scan">Párosító QR-kód beolvasása</string>
@@ -29,8 +29,8 @@
     <string name="connect_revoked">Ezt a telefont kijelentkeztették a szerverről. Jelentkezz be újra, hogy tovább hallgathass zenét.</string>
     <string name="connect_error_invalid">Ez nem úgy néz ki, mint egy cím. Próbáld így: http://192.168.1.20:8000.</string>
     <string name="connect_error_unreachable">Ezen a címen nem érhető el szerver. Ellenőrizd a címet, és hogy a telefon ugyanazon a hálózaton van-e.</string>
-    <string name="connect_error_not_downtify">Valami válaszolt, de nem Downtify.</string>
-    <string name="connect_error_too_new">Ez a szerver (Downtify %1$s) újabb, mint amit az alkalmazás ismer. Frissítsd az alkalmazást.</string>
+    <string name="connect_error_not_downtify">Valami válaszolt, de nem Kord.</string>
+    <string name="connect_error_too_new">Ez a szerver (Kord %1$s) újabb, mint amit az alkalmazás ismer. Frissítsd az alkalmazást.</string>
 
     <string name="sign_in_title">Bejelentkezés ide: %1$s</string>
     <string name="sign_in_body">Használd a weboldalon használt fiókodat.</string>
@@ -64,7 +64,7 @@
     <string name="scan_close">Olvasó bezárása</string>
     <string name="connect_local_network_denied">A helyi hálózati hozzáférés ki van kapcsolva. Cím beírásához engedélyezd az alkalmazás beállításaiban.</string>
     <string name="scan_permission_denied">A kamerahozzáférés ki van kapcsolva. Írd be a kódot, vagy engedélyezd a kamerát a telefon beállításaiban.</string>
-    <string name="scan_not_downtify">Ez a QR-kód nem Downtify párosítókód.</string>
+    <string name="scan_not_downtify">Ez a QR-kód nem Kord párosítókód.</string>
 
     <!-- Home -->
     <string name="home_streaming_from">Streamelés innen: %1$s</string>
@@ -226,7 +226,7 @@
     <string name="home_shortcut_podcasts_body">A szervered által követett műsorok, mindegyikben a megállási pontoddal</string>
     <string name="podcasts_title">Podcastok</string>
     <string name="podcasts_empty_title">Még nincs podcast</string>
-    <string name="podcasts_empty_body">A podcastokat a Downtify weboldalán, a Podcastok résznél lehet hozzáadni. Itt jelennek meg, és a szerveredről játszódnak le.</string>
+    <string name="podcasts_empty_body">A podcastokat a Kord weboldalán, a Podcastok résznél lehet hozzáadni. Itt jelennek meg, és a szerveredről játszódnak le.</string>
     <string name="podcasts_pull_to_retry">Húzd lefelé az újrapróbáláshoz.</string>
     <plurals name="podcasts_episodes">
         <item quantity="one">%1$d epizód</item>
@@ -325,9 +325,9 @@
     <string name="settings_theme_light">Világos</string>
     <string name="settings_theme_body">A Rendszer az eszköz világos vagy sötét módját követi.</string>
     <string name="settings_dynamic_color">Háttérkép színeinek használata</string>
-    <string name="settings_dynamic_color_body">Material You a Downtify-zöld helyett</string>
+    <string name="settings_dynamic_color_body">Material You a Kord-zöld helyett</string>
     <string name="settings_about">Névjegy</string>
-    <string name="settings_app_version">Downtify Androidra %1$s</string>
+    <string name="settings_app_version">Kord Androidra %1$s</string>
     <string name="settings_server_api">Szerver API-verziója: %1$d</string>
     <string name="settings_unpair">Kijelentkezés</string>
     <string name="settings_unpair_body">A szerver kulcsának elfelejtése a telefonon</string>
@@ -388,7 +388,7 @@
     <string name="player_lyrics_offset">%1$s\u00A0mp</string>
     <string name="player_error_network">A szerver nem érhető el a dal lejátszásához.</string>
     <string name="player_error_not_found">Ez a dal már nincs a szerveren.</string>
-    <string name="player_error_old_server">A szerver túl régi a streameléshez — frissítsd a Downtifyt a szerveren.</string>
+    <string name="player_error_old_server">A szerver túl régi a streameléshez — frissítsd a Kordt a szerveren.</string>
     <string name="player_error_other">Ezt a dalt nem lehetett lejátszani.</string>
     <string name="player_notifications_rationale">Engedélyezd az értesítéseket, hogy a lejátszást a zárolási képernyőről és az értesítési sávból is vezérelhesd.</string>
 
@@ -402,13 +402,13 @@
     <string name="settings_floating_nav_bar">Lebegő navigációs sáv</string>
     <string name="settings_floating_nav_bar_body">Telefonon a sáv lekerekített kapszula a képernyő teljes szélessége helyett</string>
     <string name="settings_font">Betűtípus</string>
-    <string name="settings_font_downtify">Klasszikus Downtify</string>
+    <string name="settings_font_downtify">Klasszikus Kord</string>
     <string name="settings_font_system">Rendszer betűtípusa</string>
-    <string name="settings_about_entry">A Downtifyról</string>
+    <string name="settings_about_entry">A Kordról</string>
 
     <!-- About -->
     <string name="about_title">Névjegy</string>
-    <string name="about_tagline">A saját üzemeltetésű Downtify szerveredhez készült hivatalos Android-kliens.</string>
+    <string name="about_tagline">A saját üzemeltetésű Kord szerveredhez készült hivatalos Android-kliens.</string>
     <string name="about_report_bug">Hiba jelentése</string>
     <string name="about_report_bug_body">Hibajegy nyitása a GitHubon</string>
     <string name="about_version">Verzió</string>
@@ -423,19 +423,19 @@
     <string name="about_donate_body">Hívd meg a fejlesztőt egy kávéra, vagy támogasd GitHubon</string>
 
     <!-- Support sheet -->
-    <string name="donate_title">A Downtify támogatása</string>
-    <string name="donate_body">A Downtify Androidra ingyenes és nyílt forráskódú, szabadidőben készül. Ha hasznos számodra, segíthetsz életben tartani. Soha nem kötelező, és mindig hálásak vagyunk érte.</string>
+    <string name="donate_title">A Kord támogatása</string>
+    <string name="donate_body">A Kord Androidra ingyenes és nyílt forráskódú, szabadidőben készül. Ha hasznos számodra, segíthetsz életben tartani. Soha nem kötelező, és mindig hálásak vagyunk érte.</string>
     <string name="donate_buy_me_a_coffee_body">Egyszeri kávé a fejlesztőnek</string>
     <string name="donate_github_sponsors_body">A munka támogatása GitHubon</string>
 
     <!-- Terms and disclaimer sheet -->
     <string name="terms_title">Feltételek és felelősségkizárás</string>
     <string name="terms_use_title">Mi ez az alkalmazás</string>
-    <string name="terms_use_body">A Downtify Androidra a Downtify ingyenes, nyílt forráskódú klienseként egy saját üzemeltetésű zeneszerverhez készült. A saját szervered zenéit játssza le és kezeli. Nem zenei szolgáltatás, és nem tárol zenét.</string>
+    <string name="terms_use_body">A Kord Androidra a Kord ingyenes, nyílt forráskódú klienseként egy saját üzemeltetésű zeneszerverhez készült. A saját szervered zenéit játssza le és kezeli. Nem zenei szolgáltatás, és nem tárol zenét.</string>
     <string name="terms_responsibility_title">A te felelősséged</string>
-    <string name="terms_responsibility_body">Te felelsz azért a zenéért, amelyet a Downtifyjal keresel, töltesz le, tárolsz és játszol le, valamint a szerzői jogi törvények és az érintett szolgáltatások feltételeinek betartásáért ott, ahol élsz. A Downtify nem támogatja a szerzői jogvédelem alatt álló anyagok jogosulatlan letöltését, és a fejlesztők nem vállalnak felelősséget a felhasználók tetteiért és azok jogi következményeiért.</string>
+    <string name="terms_responsibility_body">Te felelsz azért a zenéért, amelyet a Kordjal keresel, töltesz le, tárolsz és játszol le, valamint a szerzői jogi törvények és az érintett szolgáltatások feltételeinek betartásáért ott, ahol élsz. A Kord nem támogatja a szerzői jogvédelem alatt álló anyagok jogosulatlan letöltését, és a fejlesztők nem vállalnak felelősséget a felhasználók tetteiért és azok jogi következményeiért.</string>
     <string name="terms_affiliation_title">Nincs kapcsolat</string>
-    <string name="terms_affiliation_body">A Downtify nincs kapcsolatban a Spotifyjal, a YouTube-bal, a YouTube Music-kal, a Deezerrel, a Soulseek-kel vagy bármely más szolgáltatással, amelyen keresztül zenét, előnézetet vagy borítót talál, és azok nem támogatják, nem hagyták jóvá. Nevük és logójuk a tulajdonosaiké.</string>
+    <string name="terms_affiliation_body">A Kord nincs kapcsolatban a Spotifyjal, a YouTube-bal, a YouTube Music-kal, a Deezerrel, a Soulseek-kel vagy bármely más szolgáltatással, amelyen keresztül zenét, előnézetet vagy borítót talál, és azok nem támogatják, nem hagyták jóvá. Nevük és logójuk a tulajdonosaiké.</string>
     <string name="terms_warranty_title">Nincs garancia, nincs felelősség</string>
     <string name="terms_warranty_body">Az alkalmazást „adott állapotban” kapod, bármilyen kifejezett vagy hallgatólagos garancia nélkül, beleértve az adott célra való alkalmasságot is. A fejlesztők nem felelnek az alkalmazás használatából eredő követelésekért, károkért, adatvesztésért vagy jogi következményekért.</string>
     <string name="terms_privacy_title">Az adataid</string>
@@ -443,7 +443,7 @@
 
     <!-- License screen -->
     <string name="license_title">Licenc</string>
-    <string name="license_intro">A Downtify Androidra szabad szoftver. A Free Software Foundation által kiadott GNU Általános Nyilvános Licenc 3. verziójának feltételei szerint használhatod, tanulmányozhatod, megoszthatod és módosíthatod. Röviden:</string>
+    <string name="license_intro">A Kord Androidra szabad szoftver. A Free Software Foundation által kiadott GNU Általános Nyilvános Licenc 3. verziójának feltételei szerint használhatod, tanulmányozhatod, megoszthatod és módosíthatod. Röviden:</string>
     <string name="license_permissions">Engedélyek</string>
     <string name="license_conditions">Feltételek</string>
     <string name="license_limitations">Korlátozások</string>
@@ -624,4 +624,25 @@
     <string name="blend_made_for_two_badge">Kettőnknek készült</string>
     <string name="blend_group_badge">Csoportos Blend · %1$d</string>
     <string name="blend_play_now">Lejátszás</string>
+    <string name="profile_switch_action">Profilváltás</string>
+    <string name="profile_switch_title">Profil váltása</string>
+    <string name="profile_switch_hint">Koppints egy bejelentkezett profilra az azonnali váltáshoz, vagy adj hozzá másik fiókot.</string>
+    <string name="profile_active_badge">Aktív</string>
+    <string name="profile_add_account">Másik fiók hozzáadása</string>
+    <string name="profile_remove_account">%1$s eltávolítása</string>
+    <string name="profile_saved_title">Bejelentkezett profilok</string>
+    <string name="profile_server_address_label">Kiszolgáló címe</string>
+    <string name="profile_username_label">Felhasználónév</string>
+    <string name="profile_password_label">Jelszó</string>
+    <string name="profile_sign_in_button">Bejelentkezés</string>
+    <string name="invites_search_username_label">Keresés @felhasználónév alapján</string>
+    <string name="invites_search_username_hint">Írj be legalább 2 karaktert a felhasználónév kereséséhez, vagy add meg közvetlenül a @felhasználónevet.</string>
+    <string name="invites_no_username_matches">Nincs egyező felhasználónév</string>
+    <string name="invites_blocked_tag">Meghívók kikapcsolva</string>
+    <string name="offline_banner_title">Offline mód — Csak letöltött dalok</string>
+    <string name="offline_banner_subtitle">A kiszolgáló nem érhető el. Csak az ezen az eszközön mentett zene jelenik meg.</string>
+    <string name="offline_banner_retry">Újra</string>
+    <string name="offline_banner_downloads">Letöltések</string>
+    <string name="offline_empty_title">Offline vagy</string>
+    <string name="offline_empty_body">Jelenleg nincs megfelelő letöltött dal. Tölts le dalokat, albumokat vagy lejátszási listákat online állapotban az offline lejátszáshoz.</string>
 </resources>

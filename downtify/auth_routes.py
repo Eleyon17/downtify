@@ -23,6 +23,8 @@ from loguru import logger
 
 from . import api
 from .auth import (
+    MAX_SAVED_SESSIONS,
+    SAVED_SESSIONS_COOKIE,
     SESSION_COOKIE,
     SESSION_TTL,
     AuthStore,
@@ -30,6 +32,8 @@ from .auth import (
     client_ip,
     identify,
     open_principal,
+    same_origin,
+    saved_session_tokens,
     session_cookie,
     trusted_proxies_from_env,
 )
@@ -129,8 +133,10 @@ def _get_request_host(request: Request) -> str:
 
 
 def _get_base_url(request: Request) -> str:
-    env_base = os.environ.get('DOWNTIFY_BASE_URL') or os.environ.get(
-        'BASE_URL'
+    env_base = (
+        os.environ.get('KORD_BASE_URL')
+        or os.environ.get('DOWNTIFY_BASE_URL')
+        or os.environ.get('BASE_URL')
     )
     if env_base and env_base.strip():
         return env_base.strip().rstrip('/')
@@ -147,7 +153,9 @@ def _get_google_redirect_uri(
     request: Request, client_redirect_uri: Optional[str] = None
 ) -> str:
     store = _store()
-    env_redirect = os.environ.get('DOWNTIFY_GOOGLE_REDIRECT_URI')
+    env_redirect = os.environ.get('KORD_GOOGLE_REDIRECT_URI') or os.environ.get(
+        'DOWNTIFY_GOOGLE_REDIRECT_URI'
+    )
     if env_redirect and env_redirect.strip():
         return env_redirect.strip()
     cfg_redirect = store.users.get_config('google_redirect_uri')
@@ -171,6 +179,78 @@ def _in(address: str, network: Any) -> bool:
         return False
 
 
+def _account_summary(user: dict[str, Any], active: bool) -> dict[str, Any]:
+    return {
+        'id': int(user['id']),
+        'username': str(user.get('username') or ''),
+        'display_name': str(user.get('display_name') or ''),
+        'role': str(user.get('role') or ''),
+        'has_avatar': bool(user.get('has_avatar')),
+        'avatar_version': str(user.get('avatar_version') or ''),
+        'avatar_url': str(user.get('avatar_url') or ''),
+        'active': bool(active),
+    }
+
+
+def _resolve_saved_sessions(
+    request: Request,
+    store: AuthStore,
+    *,
+    active_token: Optional[str] = None,
+) -> tuple[list[tuple[str, dict[str, Any]]], Optional[int]]:
+    """Return ``([(token, user), ...], active_user_id)`` deduplicated by user."""
+
+    current_tok = (
+        active_token
+        if active_token is not None
+        else session_cookie(request.scope)
+    )
+    candidates: list[str] = []
+    if current_tok:
+        candidates.append(current_tok)
+    for tok in saved_session_tokens(request.scope):
+        if tok not in candidates:
+            candidates.append(tok)
+
+    entries: list[tuple[str, dict[str, Any]]] = []
+    seen_users: set[int] = set()
+    active_uid: Optional[int] = None
+    for tok in candidates:
+        u = store.session_user(tok)
+        if u is None:
+            continue
+        uid = int(u['id'])
+        if tok == current_tok:
+            active_uid = uid
+        if uid in seen_users:
+            # Prune redundant older session token for the same user on this browser.
+            store.end_session(tok)
+            continue
+        seen_users.add(uid)
+        entries.append((tok, u))
+        if len(entries) >= MAX_SAVED_SESSIONS:
+            break
+    return entries, active_uid
+
+
+def _write_saved_sessions_cookie(
+    response: Response, request: Request, tokens: list[str]
+) -> None:
+    clean = [t for t in tokens if t][:MAX_SAVED_SESSIONS]
+    if not clean:
+        response.delete_cookie(SAVED_SESSIONS_COOKIE, path='/')
+        return
+    response.set_cookie(
+        SAVED_SESSIONS_COOKIE,
+        '|'.join(clean),
+        max_age=int(SESSION_TTL.total_seconds()),
+        httponly=True,
+        samesite='lax',
+        secure=_is_https(request),
+        path='/',
+    )
+
+
 def _set_session(response: Response, request: Request, token: str) -> None:
     response.set_cookie(
         SESSION_COOKIE,
@@ -181,6 +261,14 @@ def _set_session(response: Response, request: Request, token: str) -> None:
         secure=_is_https(request),
         path='/',
     )
+    store = api.state.auth
+    if store is not None:
+        entries, _ = _resolve_saved_sessions(
+            request, store, active_token=token
+        )
+        _write_saved_sessions_cookie(
+            response, request, [tok for tok, _ in entries]
+        )
 
 
 def _too_many(retry_after: int) -> HTTPException:
@@ -343,6 +431,18 @@ def auth_status(request: Request) -> dict[str, Any]:
                 'id': principal.device_id,
                 'name': (found or {}).get('name'),
             }
+    accounts: list[dict[str, Any]] = []
+    if not store.auth_disabled and (
+        principal is None or principal.kind == 'session'
+    ):
+        entries, active_uid = _resolve_saved_sessions(request, store)
+        effective_uid = (
+            int(user['id']) if user is not None else active_uid
+        )
+        accounts = [
+            _account_summary(u, effective_uid is not None and int(u['id']) == effective_uid)
+            for _, u in entries
+        ]
     google_client_id = store.users.get_google_client_id()
     return {
         'require_sign_in': not store.auth_disabled,
@@ -351,6 +451,7 @@ def auth_status(request: Request) -> dict[str, Any]:
         'signed_in': principal is not None,
         'via': principal.kind if principal else None,
         'user': user,
+        'accounts': accounts,
         'device': device,
         'notice': None
         if principal or store.auth_disabled
@@ -564,7 +665,15 @@ async def create_device_token(request: Request) -> dict[str, Any]:
             'server_id': identity.server_id if identity else '',
             'name': identity.name if identity else '',
         },
-        'user': {'username': user['username'], 'role': user['role']},
+        'user': {
+            'id': user['id'],
+            'username': user['username'],
+            'display_name': user.get('display_name') or '',
+            'role': user['role'],
+            'has_avatar': bool(user.get('has_avatar')),
+            'avatar_version': user.get('avatar_version') or '',
+            'avatar_url': user.get('avatar_url') or '',
+        },
     }
 
 
@@ -896,25 +1005,147 @@ async def set_google_config(request: Request) -> dict[str, Any]:
 
 @router.post('/api/auth/logout')
 async def logout(request: Request, response: Response) -> dict[str, Any]:
-    """End this browser's session (a no-op for one that has none)."""
+    """End this browser's active session (a no-op for one that has none)."""
 
+    if not same_origin(request.scope, _TRUSTED):
+        raise HTTPException(status_code=403, detail='Cross-origin request denied')
     token = session_cookie(request.scope)
     store = api.state.auth
-    if token and store is not None:
-        user = await asyncio.to_thread(store.session_user, token)
-        await asyncio.to_thread(store.end_session, token)
-        log = api.state.activity
-        if user is not None and log is not None:
-            await asyncio.to_thread(
-                log.record,
-                'logout',
-                user_id=user['id'],
-                username=user['username'],
-                client=api.client_label(request, None),
-                ip=_ip(request),
-            )
+    payload = await _json(request)
+    sign_out_all = bool(payload.get('all'))
+    if store is not None:
+        if sign_out_all:
+            for tok in {token, *saved_session_tokens(request.scope)}:
+                if tok:
+                    await asyncio.to_thread(store.end_session, tok)
+            response.delete_cookie(SAVED_SESSIONS_COOKIE, path='/')
+        elif token:
+            user = await asyncio.to_thread(store.session_user, token)
+            await asyncio.to_thread(store.end_session, token)
+            remaining = [
+                t for t in saved_session_tokens(request.scope) if t != token
+            ]
+            _write_saved_sessions_cookie(response, request, remaining)
+            log = api.state.activity
+            if user is not None and log is not None:
+                await asyncio.to_thread(
+                    log.record,
+                    'logout',
+                    user_id=user['id'],
+                    username=user['username'],
+                    client=api.client_label(request, None),
+                    ip=_ip(request),
+                )
     response.delete_cookie(SESSION_COOKIE, path='/')
     return {'signed_in': False}
+
+
+@router.post('/api/auth/switch')
+async def switch_browser_account(
+    request: Request, response: Response
+) -> dict[str, Any]:
+    """Swap this browser's active session to another signed-in profile."""
+
+    if not same_origin(request.scope, _TRUSTED):
+        raise HTTPException(status_code=403, detail='Cross-origin request denied')
+    store = _store()
+    if store.auth_disabled:
+        raise HTTPException(status_code=409, detail='Sign-in is turned off')
+    payload = await _json(request)
+    try:
+        target_id = int(payload.get('user_id'))
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail='user_id is required') from exc
+
+    entries, _ = await asyncio.to_thread(_resolve_saved_sessions, request, store)
+    matched: Optional[tuple[str, dict[str, Any]]] = None
+    for tok, u in entries:
+        if int(u['id']) == target_id:
+            matched = (tok, u)
+            break
+    if matched is None:
+        raise HTTPException(
+            status_code=404,
+            detail='Saved profile session expired or not found. Please sign in again.',
+        )
+
+    chosen_tok, chosen_user = matched
+    ordered_tokens = [chosen_tok, *[t for t, _ in entries if t != chosen_tok]]
+    response.set_cookie(
+        SESSION_COOKIE,
+        chosen_tok,
+        max_age=int(SESSION_TTL.total_seconds()),
+        httponly=True,
+        samesite='lax',
+        secure=_is_https(request),
+        path='/',
+    )
+    _write_saved_sessions_cookie(response, request, ordered_tokens)
+    accounts = [
+        _account_summary(u, int(u['id']) == target_id) for _, u in entries
+    ]
+    return {'signed_in': True, 'user': chosen_user, 'accounts': accounts}
+
+
+@router.post('/api/auth/accounts/remove')
+async def remove_saved_browser_account(
+    request: Request, response: Response
+) -> dict[str, Any]:
+    """Forget one remembered profile from this browser's quick switcher."""
+
+    if not same_origin(request.scope, _TRUSTED):
+        raise HTTPException(status_code=403, detail='Cross-origin request denied')
+    store = _store()
+    payload = await _json(request)
+    try:
+        target_id = int(payload.get('user_id'))
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail='user_id is required') from exc
+
+    active_tok = session_cookie(request.scope)
+    entries, active_uid = await asyncio.to_thread(
+        _resolve_saved_sessions, request, store
+    )
+    kept: list[tuple[str, dict[str, Any]]] = []
+    for tok, u in entries:
+        if int(u['id']) == target_id:
+            await asyncio.to_thread(store.end_session, tok)
+        else:
+            kept.append((tok, u))
+
+    _write_saved_sessions_cookie(response, request, [t for t, _ in kept])
+    if active_uid == target_id or not active_tok:
+        if kept:
+            next_tok, next_user = kept[0]
+            response.set_cookie(
+                SESSION_COOKIE,
+                next_tok,
+                max_age=int(SESSION_TTL.total_seconds()),
+                httponly=True,
+                samesite='lax',
+                secure=_is_https(request),
+                path='/',
+            )
+            return {
+                'signed_in': True,
+                'switched': True,
+                'user': next_user,
+                'accounts': [
+                    _account_summary(u, int(u['id']) == int(next_user['id']))
+                    for _, u in kept
+                ],
+            }
+        response.delete_cookie(SESSION_COOKIE, path='/')
+        return {'signed_in': False, 'switched': True, 'user': None, 'accounts': []}
+
+    return {
+        'signed_in': True,
+        'switched': False,
+        'accounts': [
+            _account_summary(u, active_uid is not None and int(u['id']) == active_uid)
+            for _, u in kept
+        ],
+    }
 
 
 # ── Paired devices ──────────────────────────────────────────────────────
@@ -971,6 +1202,7 @@ async def revoke_all(response: Response) -> dict[str, Any]:
     for user in await asyncio.to_thread(_store().users.list):
         await api.state.connections.close_user(user['id'])
     response.delete_cookie(SESSION_COOKIE, path='/')
+    response.delete_cookie(SAVED_SESSIONS_COOKIE, path='/')
     logger.warning('Signed out every device and browser')
     return {'revoked': True}
 
@@ -1070,7 +1302,15 @@ async def pair(request: Request) -> dict[str, Any]:
             'server_id': identity.server_id if identity else '',
             'name': identity.name if identity else '',
         },
-        'user': {'username': user['username'], 'role': user['role']},
+        'user': {
+            'id': user['id'],
+            'username': user['username'],
+            'display_name': user.get('display_name') or '',
+            'role': user['role'],
+            'has_avatar': bool(user.get('has_avatar')),
+            'avatar_version': user.get('avatar_version') or '',
+            'avatar_url': user.get('avatar_url') or '',
+        },
     }
 
 
