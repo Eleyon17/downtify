@@ -12,8 +12,8 @@
         :cover="heroPhoto.cover"
         :cover-fallback="heroPhoto.fallback"
         :banner="artBannerUrl"
-        photo-editable
-        banner-editable
+        :photo-editable="auth.isAdmin.value"
+        :banner-editable="auth.isAdmin.value"
         :name="artist.name"
         icon="user"
         round
@@ -219,6 +219,7 @@ import PlayButton from '/src/components/library/PlayButton.vue'
 import TopSongsShelf from '/src/components/library/TopSongsShelf.vue'
 import TrackList from '/src/components/library/TrackList.vue'
 import API from '/src/model/api'
+import { useAuth } from '/src/model/auth'
 import { useLibrary } from '/src/model/library'
 import { usePlayer } from '/src/model/player'
 import { usePlaylistActions } from '/src/model/playlistActions'
@@ -233,6 +234,7 @@ import { artistPlatformLinks, artistSocialLinks } from '/src/lib/artistLinks'
 import { useI18n } from '/src/i18n'
 
 const { t, locale } = useI18n()
+const auth = useAuth()
 const route = useRoute()
 const library = useLibrary()
 const player = usePlayer()

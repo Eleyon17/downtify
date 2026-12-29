@@ -143,23 +143,47 @@ fun CollectionRoute(
     val addedSuggestionIds by viewModel.addedSuggestionIds.collectAsStateWithLifecycle()
     val users by viewModel.users.collectAsStateWithLifecycle()
     val blendDetails by viewModel.blendDetails.collectAsStateWithLifecycle()
+    val blends by viewModel.blends.collectAsStateWithLifecycle()
     val invitePeers by viewModel.invitePeers.collectAsStateWithLifecycle()
     val refreshingBlend by viewModel.refreshingBlend.collectAsStateWithLifecycle()
     val sendingBlendInvite by viewModel.sendingBlendInvite.collectAsStateWithLifecycle()
     val blendInviteError by viewModel.blendInviteError.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val isAdmin by viewModel.isAdmin.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var playlistTargetTrack by remember { mutableStateOf<Track?>(null) }
 
-    val blendId = state.playlist?.blendId.orEmpty()
+    val plName = state.playlist?.name ?: state.title
+    val matchedSummary = if (state.kind == CollectionKind.Playlist) {
+        val explicitId = state.playlist?.blendId?.takeIf { it.isNotBlank() }
+        blends.firstOrNull { b ->
+            (explicitId != null && b.id == explicitId) ||
+                b.playlistName.equals(plName, ignoreCase = true) ||
+                b.name.equals(state.title, ignoreCase = true)
+        }
+    } else {
+        null
+    }
+    val blendId = state.playlist?.blendId?.ifBlank { matchedSummary?.id.orEmpty() }
+        ?: matchedSummary?.id.orEmpty()
     LaunchedEffect(blendId) {
         if (blendId.isNotBlank()) viewModel.ensureBlendLoaded(blendId)
     }
     val activeBlend = if (blendId.isNotBlank()) {
-        blendDetails[blendId] ?: BlendPlaylist(
+        blendDetails[blendId] ?: matchedSummary ?: BlendPlaylist(
             id = blendId,
             name = state.title,
-            playlistName = state.playlist?.name ?: state.title,
+            playlistName = plName,
+            tasteMatch = state.playlist?.tasteMatch ?: 0,
+            members = state.playlist?.members.orEmpty(),
+            canInviteMore = (state.playlist?.members?.size ?: 0) < BlendPlaylist.MAX_MEMBERS,
+            trackCount = state.tracks.size,
+        )
+    } else if (state.playlist?.blend == true) {
+        BlendPlaylist(
+            id = "",
+            name = state.title,
+            playlistName = plName,
             tasteMatch = state.playlist?.tasteMatch ?: 0,
             members = state.playlist?.members.orEmpty(),
             canInviteMore = (state.playlist?.members?.size ?: 0) < BlendPlaylist.MAX_MEMBERS,
@@ -168,8 +192,10 @@ fun CollectionRoute(
     } else {
         null
     }
+    val hideSuggestions = state.isOffline || activeBlend != null || state.playlist?.blend == true
 
     val canEditPlaylist = state.kind == CollectionKind.Playlist &&
+        activeBlend == null &&
         state.playlist?.blend != true &&
         (state.playlist?.isOwner == true || state.playlist?.canEdit == true)
 
@@ -177,8 +203,8 @@ fun CollectionRoute(
         state = state.copy(
             favoriteBusy = favoriteBusy,
             favoriteError = favoriteError,
-            suggestions = if (state.isOffline) emptyList() else suggestions,
-            loadingSuggestions = if (state.isOffline) false else loadingSuggestions,
+            suggestions = if (hideSuggestions) emptyList() else suggestions,
+            loadingSuggestions = if (hideSuggestions) false else loadingSuggestions,
             addingSuggestionIds = addingSuggestionIds,
             addedSuggestionIds = addedSuggestionIds,
             users = users,
@@ -187,6 +213,7 @@ fun CollectionRoute(
             refreshingBlend = refreshingBlend,
             sendingBlendInvite = sendingBlendInvite,
             blendInviteError = blendInviteError,
+            isAdmin = isAdmin,
         ),
         onBack = onBack,
         onArtist = onArtist,
@@ -261,7 +288,7 @@ fun CollectionRoute(
     )
 
     playlistTargetTrack?.let { track ->
-        val editable = playlists.filter { it.canEdit || it.isOwner }
+        val editable = playlists.filter { !it.blend && !it.liked && (it.canEdit || it.isOwner) }
         AlertDialog(
             onDismissRequest = { playlistTargetTrack = null },
             title = { Text("Add to playlist") },
@@ -396,14 +423,16 @@ fun CollectionScreen(
                                                     },
                                                 )
                                             }
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.blend_refresh_mix)) },
-                                                enabled = !state.refreshingBlend,
-                                                onClick = {
-                                                    menuExpanded = false
-                                                    playlistActions.onRefreshBlend()
-                                                },
-                                            )
+                                            if (state.isAdmin) {
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.blend_refresh_mix)) },
+                                                    enabled = !state.refreshingBlend,
+                                                    onClick = {
+                                                        menuExpanded = false
+                                                        playlistActions.onRefreshBlend()
+                                                    },
+                                                )
+                                            }
                                             DropdownMenuItem(
                                                 text = { Text(stringResource(R.string.blend_rename)) },
                                                 onClick = {
@@ -587,6 +616,15 @@ fun CollectionScreen(
                     }
                     itemsIndexed(state.tracks, key = { i, t -> "$i:${t.id}" }) { index, track ->
                         val trackAttr = state.blendDetail?.trackAttributions?.get(track.id)
+                        val fallbackUsers = if (isBlendPlaylist && trackAttr == null) {
+                            (
+                                state.blendDetail?.members?.ifEmpty { state.playlist?.members.orEmpty() }
+                                    ?: state.playlist?.members.orEmpty()
+                                ).take(2)
+                        } else {
+                            emptyList()
+                        }
+                        val attrUsers = trackAttr?.users?.ifEmpty { fallbackUsers } ?: fallbackUsers
                         TrackItem(
                             track = track,
                             onClick = { onPlay(index) },
@@ -602,31 +640,36 @@ fun CollectionScreen(
                             downloaded = track.id in state.offline.downloadedIds,
                             actions = trackActions,
                             showDuration = false,
-                            trailingMeta = if (trackAttr != null && trackAttr.users.isNotEmpty()) {
+                            trailingMeta = if (attrUsers.isNotEmpty()) {
                                 {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         modifier = Modifier.padding(end = 4.dp),
                                     ) {
-                                        Tag(
-                                            label = when (trackAttr.category) {
-                                                BlendTrackAttribution.CATEGORY_OVERLAP ->
-                                                    stringResource(R.string.blend_badge_overlap)
-                                                BlendTrackAttribution.CATEGORY_DISCOVERY ->
-                                                    stringResource(R.string.blend_badge_discovery)
-                                                else -> stringResource(R.string.blend_badge_bridge)
-                                            },
-                                            tone = if (trackAttr.category == BlendTrackAttribution.CATEGORY_OVERLAP) {
-                                                TagTone.Primary
-                                            } else {
-                                                TagTone.Surface
-                                            },
-                                            small = true,
-                                        )
+                                        if (trackAttr != null) {
+                                            Tag(
+                                                label = when (trackAttr.category) {
+                                                    BlendTrackAttribution.CATEGORY_OVERLAP ->
+                                                        stringResource(R.string.blend_badge_overlap)
+                                                    BlendTrackAttribution.CATEGORY_DISCOVERY ->
+                                                        stringResource(R.string.blend_badge_discovery)
+                                                    else -> stringResource(R.string.blend_badge_bridge)
+                                                },
+                                                tone = if (
+                                                    trackAttr.category ==
+                                                    BlendTrackAttribution.CATEGORY_OVERLAP
+                                                ) {
+                                                    TagTone.Primary
+                                                } else {
+                                                    TagTone.Surface
+                                                },
+                                                small = true,
+                                            )
+                                        }
                                         UserAvatarStack(
-                                            users = trackAttr.users,
-                                            size = 22.dp,
+                                            users = attrUsers,
+                                            size = 24.dp,
                                             maxShown = 3,
                                         )
                                     }

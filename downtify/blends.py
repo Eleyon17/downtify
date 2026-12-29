@@ -1112,6 +1112,18 @@ class BlendStore:
                 out.append(self._strip_internal(hydrated))
             return out
 
+    def is_blend_name(self, playlist_name: str) -> bool:
+        wanted = str(playlist_name or '').strip()
+        if not wanted:
+            return False
+        wanted_safe = m3u.sanitize_playlist_name(wanted).strip()
+        with self._connect() as conn:
+            row = conn.execute(
+                'SELECT 1 FROM blends WHERE lower(name) IN (lower(?), lower(?)) LIMIT 1',
+                (wanted, wanted_safe or wanted),
+            ).fetchone()
+            return row is not None
+
     def find_by_playlist_name(
         self, playlist_name: str, user_id: int
     ) -> Optional[dict[str, Any]]:
@@ -1250,6 +1262,145 @@ class BlendStore:
             ).fetchone()
             assert created_row is not None
             return self._strip_internal(self._hydrate_conn(conn, created_row))
+
+    def append_tracks(
+        self, blend_id: str, tracks: list[dict[str, Any]]
+    ) -> Optional[dict[str, Any]]:
+        """Append freshly downloaded external tracks to a Blend and sync story counts."""
+
+        clean = str(blend_id or '').strip()
+        if not clean or not tracks:
+            return self.get(clean) if clean else None
+        with self._lock, self._connect() as conn:
+            row = conn.execute(
+                'SELECT * FROM blends WHERE id = ?', (clean,)
+            ).fetchone()
+            if row is None:
+                return None
+            existing = {
+                str(r['filename'])
+                for r in conn.execute(
+                    'SELECT filename FROM blend_tracks WHERE blend_id = ?',
+                    (clean,),
+                ).fetchall()
+            }
+            top = conn.execute(
+                'SELECT COALESCE(MAX(position), -1) AS p '
+                'FROM blend_tracks WHERE blend_id = ?',
+                (clean,),
+            ).fetchone()
+            pos = int(top['p']) + 1
+            added_rows: list[dict[str, Any]] = []
+            for tr in tracks:
+                fname = _norm_path(tr.get('filename'))
+                if not fname or fname in existing:
+                    continue
+                existing.add(fname)
+                uids = [int(u) for u in (tr.get('user_ids') or [])]
+                cat = str(tr.get('category') or CATEGORY_DISCOVERY)
+                title = str(tr.get('title') or '')
+                artist = str(tr.get('artist') or '')
+                album = str(tr.get('album') or '')
+                genre = str(tr.get('genre') or '')
+                duration = float(tr.get('duration') or 0.0)
+                conn.execute(
+                    """INSERT INTO blend_tracks
+                       (blend_id, position, filename, title, artist, album,
+                        genre, duration, category, user_ids_json)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        clean,
+                        pos,
+                        fname,
+                        title,
+                        artist,
+                        album,
+                        genre,
+                        duration,
+                        cat,
+                        json.dumps(uids),
+                    ),
+                )
+                added_rows.append({
+                    'file': fname,
+                    'title': title,
+                    'artist': artist,
+                    'album': album,
+                    'category': cat,
+                    'user_ids': uids,
+                })
+                pos += 1
+
+            if added_rows:
+                try:
+                    story = json.loads(str(row['story_json'] or '{}'))
+                    if not isinstance(story, dict):
+                        story = {}
+                except ValueError:
+                    story = {}
+                counts = dict(story.get('category_counts') or {})
+                contrib_delta: dict[int, int] = {}
+                for item in added_rows:
+                    c = str(item['category'])
+                    counts[c] = int(counts.get(c) or 0) + 1
+                    for u in item['user_ids']:
+                        contrib_delta[int(u)] = contrib_delta.get(int(u), 0) + 1
+                story['category_counts'] = counts
+                if isinstance(story.get('member_flavors'), list):
+                    updated_flavors = []
+                    for fl in story['member_flavors']:
+                        if isinstance(fl, dict) and isinstance(fl.get('user'), dict):
+                            f_uid = int(fl['user'].get('id') or 0)
+                            extra = contrib_delta.get(f_uid, 0)
+                            updated_flavors.append({
+                                **fl,
+                                'tracks_contributed': int(
+                                    fl.get('tracks_contributed') or 0
+                                ) + extra,
+                            })
+                        else:
+                            updated_flavors.append(fl)
+                    story['member_flavors'] = updated_flavors
+                if not story.get('uniting_track') and added_rows:
+                    first = added_rows[0]
+                    members = self._load_blend_members_conn(conn, clean)
+                    by_uid = {
+                        int(m['id']): {
+                            k: v
+                            for k, v in m.items()
+                            if k not in {'auto_add_library', 'share_listening'}
+                        }
+                        for m in members
+                    }
+                    story['uniting_track'] = {
+                        'file': first['file'],
+                        'title': first['title'],
+                        'artist': first['artist'],
+                        'album': first['album'],
+                        'category': first['category'],
+                        'users': [
+                            by_uid[u]
+                            for u in first['user_ids']
+                            if u in by_uid
+                        ],
+                    }
+                conn.execute(
+                    'UPDATE blends SET story_json = ?, updated_at = ? WHERE id = ?',
+                    (json.dumps(story), _now_iso(), clean),
+                )
+            else:
+                conn.execute(
+                    'UPDATE blends SET updated_at = ? WHERE id = ?',
+                    (_now_iso(), clean),
+                )
+            updated = conn.execute(
+                'SELECT * FROM blends WHERE id = ?', (clean,)
+            ).fetchone()
+            return (
+                self._strip_internal(self._hydrate_conn(conn, updated))
+                if updated is not None
+                else None
+            )
 
     def save_curation(
         self,

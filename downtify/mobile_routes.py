@@ -226,6 +226,10 @@ async def mobile_playlist_suggestions(
     """Songs matching the tone and vibe of the playlist for mobile apps."""
 
     api.require_playlist_visible(name, request)
+    if await asyncio.to_thread(
+        api.is_blend_playlist_name, name, api.request_user_id(request)
+    ):
+        return {'playlist': name, 'suggestions': []}
     dismissed_list: list[str] = []
     if dismissed:
         for item in dismissed:
@@ -281,9 +285,14 @@ async def mobile_add_playlist_track(
     except Exception:
         payload = {}
     track_id = str((payload or {}).get('track_id') or '').strip()
+    user_id = api.request_user_id(request)
+    if await asyncio.to_thread(api.is_blend_playlist_name, name, user_id):
+        raise HTTPException(
+            status_code=403,
+            detail='Blend playlists update automatically and cannot be edited manually',
+        )
     if not api.is_liked_playlist(name):
         api.require_playlist_owner(name, request)
-    user_id = api.request_user_id(request)
 
     if track_id.startswith('episode:'):
         raise HTTPException(
@@ -399,9 +408,15 @@ async def mobile_remove_playlist_track(
     row = await asyncio.to_thread(_sync().row_for, track_id)
     if row is None:
         raise HTTPException(status_code=404, detail='Track not found')
+    user_id = api.request_user_id(request)
+    if await asyncio.to_thread(api.is_blend_playlist_name, name, user_id):
+        raise HTTPException(
+            status_code=403,
+            detail='Blend playlists update automatically and cannot be edited manually',
+        )
     if api.is_liked_playlist(name):
         await api.apply_like(
-            row['file'], False, user_id=api.request_user_id(request)
+            row['file'], False, user_id=user_id
         )
         return {'status': 'ok', 'playlist': name, 'track_id': track_id}
     match = api.require_playlist_owner(name, request)
@@ -971,7 +986,11 @@ async def _mobile_enrich_blend(blend: dict[str, Any]) -> dict[str, Any]:
         if isinstance(blend.get('uniting_track'), dict)
         else None
     )
+    raw_attr = blend.get('attributions') or {}
     lookup_paths = list(files)
+    for attr_path in raw_attr:
+        if attr_path not in lookup_paths:
+            lookup_paths.append(str(attr_path))
     if uniting and uniting.get('file'):
         lookup_paths.append(str(uniting['file']))
     ids = (
@@ -990,7 +1009,6 @@ async def _mobile_enrich_blend(blend: dict[str, Any]) -> dict[str, Any]:
         )
 
     track_ids = [_tid(f) for f in files if _tid(f)]
-    raw_attr = blend.get('attributions') or {}
     track_attributions: dict[str, dict[str, Any]] = {}
     for fpath, attr in raw_attr.items():
         tid = _tid(fpath)

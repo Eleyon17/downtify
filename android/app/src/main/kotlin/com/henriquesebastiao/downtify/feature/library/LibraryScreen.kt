@@ -109,6 +109,7 @@ import com.henriquesebastiao.downtify.ui.common.LocalCoverUrls
 import com.henriquesebastiao.downtify.ui.common.PreviewData
 import com.henriquesebastiao.downtify.ui.common.TrackActions
 import com.henriquesebastiao.downtify.ui.common.TrackItem
+import com.henriquesebastiao.downtify.ui.common.UserAvatarStack
 import com.henriquesebastiao.downtify.ui.common.albumSubtitle
 import com.henriquesebastiao.downtify.ui.common.artistSubtitle
 import com.henriquesebastiao.downtify.ui.common.plusBottomBars
@@ -135,26 +136,33 @@ fun LibraryRoute(
     var trackForPlaylist by remember { mutableStateOf<Track?>(null) }
     if (trackForPlaylist != null) {
         val target = trackForPlaylist!!
+        val editablePlaylists = state.playlists
+            .mapNotNull { it.playlist }
+            .filter { !it.blend && !it.liked && (it.canEdit || it.isOwner) }
         AlertDialog(
             onDismissRequest = { trackForPlaylist = null },
             title = { Text("Add to playlist") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    state.playlists.mapNotNull { it.playlist }.forEach { pl ->
-                        Surface(
-                            onClick = {
-                                viewModel.addTrackToPlaylist(pl.name, target)
-                                trackForPlaylist = null
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                pl.title,
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
-                            )
+                    if (editablePlaylists.isEmpty()) {
+                        Text("No editable playlists found.")
+                    } else {
+                        editablePlaylists.forEach { pl ->
+                            Surface(
+                                onClick = {
+                                    viewModel.addTrackToPlaylist(pl.name, target)
+                                    trackForPlaylist = null
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    pl.title,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                                )
+                            }
                         }
                     }
                 }
@@ -230,8 +238,14 @@ fun LibraryScreen(
     var searchOpen by rememberSaveable { mutableStateOf(false) }
 
     val filteredAlbums = remember(state.albums, searchQuery) {
-        if (searchQuery.isBlank()) state.albums
-        else state.albums.filter { it.title.contains(searchQuery, ignoreCase = true) || it.artist.contains(searchQuery, ignoreCase = true) }
+        if (searchQuery.isBlank()) {
+            state.albums
+        } else {
+            state.albums.filter {
+                it.title.contains(searchQuery, ignoreCase = true) ||
+                    it.artist.contains(searchQuery, ignoreCase = true)
+            }
+        }
     }
     val filteredArtists = remember(state.artists, searchQuery) {
         if (searchQuery.isBlank()) state.artists
@@ -242,8 +256,15 @@ fun LibraryScreen(
         else state.playlists.filter { (it.playlist?.title ?: "Liked songs").contains(searchQuery, ignoreCase = true) }
     }
     val filteredSongs = remember(state.songs, searchQuery) {
-        if (searchQuery.isBlank()) state.songs
-        else state.songs.filter { it.displayTitle.contains(searchQuery, ignoreCase = true) || it.displayArtist.contains(searchQuery, ignoreCase = true) || it.album.contains(searchQuery, ignoreCase = true) }
+        if (searchQuery.isBlank()) {
+            state.songs
+        } else {
+            state.songs.filter {
+                it.displayTitle.contains(searchQuery, ignoreCase = true) ||
+                    it.displayArtist.contains(searchQuery, ignoreCase = true) ||
+                    it.album.contains(searchQuery, ignoreCase = true)
+            }
+        }
     }
     val displayState = state.copy(
         albums = filteredAlbums,
@@ -567,8 +588,16 @@ private fun Toolbar(
                     Surface(
                         onClick = onToggleHiddenPlaylists,
                         shape = CircleShape,
-                        color = if (state.showHiddenPlaylists) scheme.secondaryContainer else scheme.surfaceContainerHigh,
-                        contentColor = if (state.showHiddenPlaylists) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+                        color = if (state.showHiddenPlaylists) {
+                            scheme.secondaryContainer
+                        } else {
+                            scheme.surfaceContainerHigh
+                        },
+                        contentColor = if (state.showHiddenPlaylists) {
+                            scheme.onSecondaryContainer
+                        } else {
+                            scheme.onSurfaceVariant
+                        },
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = Spacing.md, vertical = 7.dp),
@@ -969,26 +998,94 @@ private fun Playlists(
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         items(state.playlists, key = { it.playlist?.name ?: "__liked__" }) { item ->
+                            val pl = item.playlist
                             CoverCard(
-                                title = item.playlist?.title ?: liked,
+                                title = pl?.title ?: liked,
                                 subtitle = subtitleOf(item),
                                 coverUrl = cover(item, 300),
                                 onClick = { open(item) },
                                 placeholderIcon = placeholder(item),
+                                overlay = if (pl?.blend == true && pl.members.isNotEmpty()) {
+                                    {
+                                        Row(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomStart)
+                                                .fillMaxWidth()
+                                                .padding(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            UserAvatarStack(
+                                                users = pl.members,
+                                                size = 24.dp,
+                                                maxShown = 4,
+                                            )
+                                            if (pl.tasteMatch > 0) {
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = Color.Black.copy(alpha = 0.72f),
+                                                ) {
+                                                    Text(
+                                                        text = "${pl.tasteMatch}%",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = Color.White,
+                                                        modifier = Modifier.padding(
+                                                            horizontal = 8.dp,
+                                                            vertical = 3.dp,
+                                                        ),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
                             )
                         }
                     }
                     Scrollbar(grid)
                 } else {
                     val list = rememberLazyListState()
-                    LazyColumn(Modifier.fillMaxSize(), list, contentPadding = listPadding, verticalArrangement = listGap) {
+                    LazyColumn(
+                        Modifier.fillMaxSize(),
+                        list,
+                        contentPadding = listPadding,
+                        verticalArrangement = listGap,
+                    ) {
                         items(state.playlists, key = { it.playlist?.name ?: "__liked__" }) { item ->
+                            val pl = item.playlist
                             CoverItem(
-                                title = item.playlist?.title ?: liked,
+                                title = pl?.title ?: liked,
                                 subtitle = subtitleOf(item),
                                 coverUrl = cover(item, 150),
                                 onClick = { open(item) },
                                 placeholderIcon = placeholder(item),
+                                trailing = if (pl?.blend == true && pl.members.isNotEmpty()) {
+                                    {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            if (pl.tasteMatch > 0) {
+                                                Text(
+                                                    text = "${pl.tasteMatch}%",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                )
+                                            }
+                                            UserAvatarStack(
+                                                users = pl.members,
+                                                size = 26.dp,
+                                                maxShown = 4,
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
                             )
                         }
                     }
@@ -1034,7 +1131,10 @@ private fun LibrarySearchResults(
     val covers = LocalCoverUrls.current
     val scheme = MaterialTheme.colorScheme
     val liked = stringResource(R.string.liked_songs)
-    val hasResults = state.playlists.isNotEmpty() || state.songs.isNotEmpty() || state.albums.isNotEmpty() || state.artists.isNotEmpty()
+    val hasResults = state.playlists.isNotEmpty() ||
+        state.songs.isNotEmpty() ||
+        state.albums.isNotEmpty() ||
+        state.artists.isNotEmpty()
 
     if (!hasResults) {
         Box(Modifier.fillMaxSize().padding(Spacing.xl), contentAlignment = Alignment.Center) {
@@ -1068,20 +1168,41 @@ private fun LibrarySearchResults(
                                 )
                             }
                             items(state.playlists, key = { "pl-${it.playlist?.name ?: "__liked__"}" }) { pl ->
+                                val itemPl = pl.playlist
                                 CoverItem(
-                                    title = pl.playlist?.title ?: liked,
-                                    subtitle = if (pl.playlist == null) songsCount(pl.count) else buildString {
-                                        append(songsCount(pl.count))
-                                        if (pl.playlist.owner.isNotBlank()) append(" · ${pl.playlist.owner}")
-                                        if (pl.playlist.isPublic) append(" · Public")
+                                    title = itemPl?.title ?: liked,
+                                    subtitle = if (itemPl == null) {
+                                        songsCount(pl.count)
+                                    } else {
+                                        buildString {
+                                            append(songsCount(pl.count))
+                                            if (itemPl.owner.isNotBlank()) append(" · ${itemPl.owner}")
+                                            if (itemPl.isPublic) append(" · Public")
+                                        }
                                     },
-                                    coverUrl = pl.playlist?.let { covers.playlist(it, pl.coverTrackId, ServerUrls.COVER_SMALL) }
-                                        ?: covers.track(pl.coverTrackId, ServerUrls.COVER_SMALL),
+                                    coverUrl = itemPl?.let {
+                                        covers.playlist(it, pl.coverTrackId, ServerUrls.COVER_SMALL)
+                                    } ?: covers.track(pl.coverTrackId, ServerUrls.COVER_SMALL),
                                     onClick = {
-                                        if (pl.playlist != null) navigation.onPlaylist(pl.playlist.name)
+                                        if (itemPl != null) navigation.onPlaylist(itemPl.name)
                                         else navigation.onLiked()
                                     },
-                                    placeholderIcon = if (pl.playlist == null) DowntifyIcons.FavoriteFilled else DowntifyIcons.Playlist,
+                                    placeholderIcon = if (itemPl == null) {
+                                        DowntifyIcons.FavoriteFilled
+                                    } else {
+                                        DowntifyIcons.Playlist
+                                    },
+                                    trailing = if (itemPl?.blend == true && itemPl.members.isNotEmpty()) {
+                                        {
+                                            UserAvatarStack(
+                                                users = itemPl.members,
+                                                size = 24.dp,
+                                                maxShown = 4,
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
                                 )
                             }
                         }

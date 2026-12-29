@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -65,6 +66,7 @@ data class CollectionUiState(
     val sendingBlendInvite: Boolean = false,
     val blendInviteError: String? = null,
     val isOffline: Boolean = false,
+    val isAdmin: Boolean = false,
 ) {
     val durationSeconds: Double get() = tracks.sumOf { it.duration }
 }
@@ -129,19 +131,50 @@ class CollectionViewModel @Inject constructor(
     private val mutableBlendInviteError = MutableStateFlow<String?>(null)
     val blendInviteError = mutableBlendInviteError.asStateFlow()
     val blendDetails: StateFlow<Map<String, BlendPlaylist>> = invites.blendDetails
+    val blends: StateFlow<List<BlendPlaylist>> = invites.blends
     val invitePeers: StateFlow<List<InviteUserSummary>> = invites.peers
     val playlists: StateFlow<List<Playlist>> = library.playlists
+    val isAdmin: StateFlow<Boolean> = invites.profile
+        .map { it?.role?.equals("admin", ignoreCase = true) == true }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
+            invites.profile.value?.role?.equals("admin", ignoreCase = true) == true,
+        )
+
+    private fun findMatchingBlend(playlistName: String?): BlendPlaylist? {
+        val clean = playlistName?.trim().orEmpty()
+        if (clean.isEmpty()) return null
+        val pl = library.playlists.value.firstOrNull { it.name == clean }
+        val explicitId = pl?.blendId?.takeIf { it.isNotBlank() }
+        return invites.blends.value.firstOrNull { b ->
+            (explicitId != null && b.id == explicitId) ||
+                b.playlistName.equals(clean, ignoreCase = true) ||
+                b.name.equals(clean, ignoreCase = true)
+        }
+    }
+
+    private fun isCurrentPlaylistBlend(): Boolean {
+        val clean = activePlaylistName.value?.trim().orEmpty()
+        if (clean.isEmpty()) return false
+        val pl = library.playlists.value.firstOrNull { it.name == clean }
+        return pl?.blend == true || !pl?.blendId.isNullOrBlank() || findMatchingBlend(clean) != null
+    }
 
     init {
         if (kind == CollectionKind.Playlist) {
-            loadSuggestions()
+            if (!isCurrentPlaylistBlend()) {
+                loadSuggestions()
+            }
             viewModelScope.launch {
                 invites.refreshBlends()
                 val currentName = activePlaylistName.value
                 val match = library.playlists.value.firstOrNull { it.name == currentName }
-                val bid = match?.blendId?.takeIf { it.isNotBlank() }
-                    ?: invites.blends.value.firstOrNull { it.playlistName == currentName }?.id
+                val matchedBlend = findMatchingBlend(currentName)
+                val bid = match?.blendId?.takeIf { it.isNotBlank() } ?: matchedBlend?.id
                 if (!bid.isNullOrBlank()) {
+                    mutableSuggestions.value = emptyList()
+                    mutableLoadingSuggestions.value = false
                     invites.loadBlendDetail(bid)
                 }
             }
@@ -252,11 +285,20 @@ class CollectionViewModel @Inject constructor(
 
     fun loadSuggestions() {
         val name = activePlaylistName.value ?: return
+        if (isCurrentPlaylistBlend()) {
+            mutableSuggestions.value = emptyList()
+            mutableLoadingSuggestions.value = false
+            return
+        }
         if (mutableLoadingSuggestions.value) return
         mutableLoadingSuggestions.value = true
         viewModelScope.launch {
             try {
-                mutableSuggestions.value = library.playlistSuggestions(name)
+                if (isCurrentPlaylistBlend()) {
+                    mutableSuggestions.value = emptyList()
+                } else {
+                    mutableSuggestions.value = library.playlistSuggestions(name)
+                }
             } finally {
                 mutableLoadingSuggestions.value = false
             }
@@ -324,6 +366,7 @@ class CollectionViewModel @Inject constructor(
 
     fun addSuggestedSong(item: PlaylistSuggestionItemDto) {
         val name = activePlaylistName.value ?: return
+        if (isCurrentPlaylistBlend()) return
         val id = item.displayId.ifBlank { item.displayTitle }
         if (mutableAddingSuggestionIds.value.contains(id) || mutableAddedSuggestionIds.value.contains(id)) return
         mutableAddingSuggestionIds.update { it + id }

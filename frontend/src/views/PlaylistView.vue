@@ -125,6 +125,7 @@
               {{ t('blend.inviteMore') }}
             </UiButton>
             <UiButton
+              v-if="auth.isAdmin.value"
               variant="ghost"
               icon="refresh"
               :loading="refreshingBlend"
@@ -159,7 +160,7 @@
               }}
             </UiButton>
             <UiButton
-              v-if="playlist.canEdit"
+              v-if="playlist.canEdit && !playlist.blend"
               variant="secondary"
               icon="plus"
               @click="playlistActions.openAddSongs(playlist)"
@@ -290,7 +291,7 @@
         </UiPanel>
 
         <PlaylistSuggestions
-          v-if="playlist && playlist.canEdit"
+          v-if="playlist && playlist.canEdit && !playlist.blend"
           :playlist="playlist"
         />
       </div>

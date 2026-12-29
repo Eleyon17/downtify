@@ -28,12 +28,12 @@ RUN npm run build
 # Final minimal runtime image
 FROM python:3.15-alpine
 
-ARG VERSION=v16
+ARG VERSION=v17
 ENV DOWNTIFY_VERSION=${VERSION}
 ENV KORD_VERSION=${VERSION}
 
 LABEL maintainer="Eleyon17 <https://github.com/Eleyon17>"
-LABEL version="v16"
+LABEL version="v17"
 LABEL description="Self-hosted Spotify downloader"
 
 LABEL org.opencontainers.image.title="Kord" \

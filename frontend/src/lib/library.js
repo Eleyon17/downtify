@@ -263,9 +263,11 @@ export function buildPlaylists(playlists, tracksByFile, batches = []) {
       ownerId: Number(playlist.owner_id || 0),
       isOwner,
       canEdit:
-        playlist.can_edit != null
-          ? Boolean(playlist.can_edit)
-          : isOwner && !liked && !blend,
+        blend || liked
+          ? false
+          : playlist.can_edit != null
+            ? Boolean(playlist.can_edit)
+            : isOwner,
       hidden: Boolean(playlist.hidden),
       fileCount: Math.max(
         playlist.count != null ? Number(playlist.count) : files.length,

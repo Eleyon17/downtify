@@ -29,7 +29,7 @@ _SEED_CACHE: OrderedDict[tuple[str, str], tuple[float, list[dict[str, Any]]]] = 
 )
 
 
-def _normalize(text: str) -> str:
+def normalize_suggestion_text(text: str) -> str:
     if not text:
         return ''
     t = str(text).lower()
@@ -53,6 +53,9 @@ def _normalize(text: str) -> str:
     )
     t = re.sub(r'[^\w\s]', '', t)
     return re.sub(r'\s+', ' ', t).strip()
+
+
+_normalize = normalize_suggestion_text
 
 
 def _resolve_paths_artist_title(
@@ -217,7 +220,7 @@ def _sample_seed_tracks(
     return seeds
 
 
-def _fetch_seed_similar(
+def fetch_seed_similar(
     artist: str,
     title: str,
     *,
@@ -255,6 +258,9 @@ def _fetch_seed_similar(
             while len(_SEED_CACHE) > _SEED_CACHE_MAX_ENTRIES:
                 _SEED_CACHE.popitem(last=False)
     return items
+
+
+_fetch_seed_similar = fetch_seed_similar
 
 
 def get_playlist_suggestions(

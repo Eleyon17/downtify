@@ -1335,17 +1335,26 @@ private fun YourPlaylistsSection(
                                 modifier = Modifier.size(60.dp),
                             )
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = when {
-                                        playlist.liked -> "LIKED"
-                                        playlist.blend -> "BLEND"
-                                        playlist.monitored -> "MONITORED"
-                                        else -> "PLAYLIST"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (playlist.liked) scheme.tertiary else scheme.primary,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = when {
+                                            playlist.liked -> "LIKED"
+                                            playlist.blend -> if (playlist.tasteMatch > 0) {
+                                                "BLEND · ${playlist.tasteMatch}% MATCH"
+                                            } else {
+                                                "BLEND"
+                                            }
+                                            playlist.monitored -> "MONITORED"
+                                            else -> "PLAYLIST"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (playlist.liked) scheme.tertiary else scheme.primary,
+                                    )
+                                }
                                 Text(
                                     text = if (playlist.liked) stringResource(R.string.liked_songs) else playlist.title,
                                     style = MaterialTheme.typography.titleMedium,
@@ -1353,11 +1362,23 @@ private fun YourPlaylistsSection(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                Text(
-                                    text = "${playlist.trackIds.size} tracks",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = scheme.onSurfaceVariant,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    if (playlist.blend && playlist.members.isNotEmpty()) {
+                                        UserAvatarStack(
+                                            users = playlist.members,
+                                            size = 22.dp,
+                                            maxShown = 4,
+                                        )
+                                    }
+                                    Text(
+                                        text = "${playlist.trackIds.size} tracks",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = scheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                             CircleButton(
                                 icon = DowntifyIcons.Play,

@@ -7,6 +7,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -86,20 +87,24 @@ fun CoverCard(
     titleColor: Color = Color.Unspecified,
     centered: Boolean = false,
     fallbackUrl: String? = null,
+    overlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.clickable(onClickLabel = title, role = Role.Button, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        Artwork(
-            url = coverUrl,
-            fallbackUrl = fallbackUrl,
-            contentDescription = null,
-            shape = shape,
-            placeholderIcon = placeholderIcon,
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-        )
+        Box(modifier = Modifier.fillMaxWidth().aspectRatio(1f)) {
+            Artwork(
+                url = coverUrl,
+                fallbackUrl = fallbackUrl,
+                contentDescription = null,
+                shape = shape,
+                placeholderIcon = placeholderIcon,
+                modifier = Modifier.matchParentSize(),
+            )
+            overlay?.invoke(this)
+        }
         Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
             Text(
                 title,

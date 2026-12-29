@@ -6,6 +6,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.henriquesebastiao.downtify.core.designsystem.theme.DowntifyTheme
+import com.henriquesebastiao.downtify.core.model.BlendPlaylist
+import com.henriquesebastiao.downtify.core.model.BlendTrackAttribution
+import com.henriquesebastiao.downtify.core.model.InviteUserSummary
 import com.henriquesebastiao.downtify.core.model.Playlist
 import com.henriquesebastiao.downtify.ui.common.PreviewData
 import org.junit.Assert.assertEquals
@@ -105,5 +108,62 @@ class CollectionScreenTest {
         compose.onNodeWithContentDescription("More options").performClick()
         compose.onNodeWithText("Share").performClick()
         assertEquals(1, shared)
+    }
+
+    @Test
+    fun blendPlaylistShowsAvatarsHidesSuggestionsAndGatesRefreshOnAdmin() {
+        val alex = InviteUserSummary(id = 1, username = "alex", displayName = "Alex")
+        val sam = InviteUserSummary(id = 2, username = "sam", displayName = "Sam")
+        val firstTrack = album.tracks.first()
+        val blendPl = Playlist(
+            name = "Alex + Sam",
+            liked = false,
+            cover = "",
+            trackIds = album.tracks.map { it.id },
+            blend = true,
+            blendId = "blend_1",
+            tasteMatch = 88,
+            members = listOf(alex, sam),
+        )
+        val detail = BlendPlaylist(
+            id = "blend_1",
+            name = "Alex + Sam",
+            playlistName = "Alex + Sam",
+            tasteMatch = 88,
+            members = listOf(alex, sam),
+            trackCount = album.tracks.size,
+            trackAttributions = mapOf(
+                firstTrack.id to BlendTrackAttribution(
+                    category = BlendTrackAttribution.CATEGORY_OVERLAP,
+                    userIds = listOf(1, 2),
+                    users = listOf(alex, sam),
+                ),
+            ),
+        )
+        compose.setContent {
+            DowntifyTheme {
+                CollectionScreen(
+                    state = state.copy(
+                        kind = CollectionKind.Playlist,
+                        title = "Alex + Sam",
+                        playlist = blendPl,
+                        blendDetail = detail,
+                        isAdmin = false,
+                    ),
+                    onBack = {},
+                    onArtist = {},
+                    onPlay = {},
+                    onPlayOrPause = {},
+                    onShuffle = {},
+                    playlistActions = PlaylistManageActions(),
+                )
+            }
+        }
+        compose.onNodeWithText("88% Taste Match").assertExists()
+        compose.onNodeWithText("Shared").assertExists()
+        compose.onNodeWithText("Suggested Songs").assertDoesNotExist()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Suggestions").assertDoesNotExist()
+        compose.onNodeWithText("Refresh mix").assertDoesNotExist()
     }
 }

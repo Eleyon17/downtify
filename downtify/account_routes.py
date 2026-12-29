@@ -495,6 +495,7 @@ async def respond_to_my_invite(
                 invite,
                 taken_playlist_names=taken,
             )
+            api.remember_main_loop()
             blend = (
                 await asyncio.to_thread(
                     api.refresh_blend_curation_sync,
@@ -636,6 +637,7 @@ async def join_blend_via_invite_link(request: Request) -> dict[str, Any]:
         raise HTTPException(
             status_code=exc.status_code, detail=str(exc)
         ) from exc
+    api.remember_main_loop()
     curated = (
         await asyncio.to_thread(
             api.refresh_blend_curation_sync, str(joined['id'])
@@ -663,14 +665,22 @@ async def get_my_blend(blend_id: str, request: Request) -> dict[str, Any]:
 
 @router.post('/api/blends/{blend_id}/refresh')
 async def refresh_my_blend(blend_id: str, request: Request) -> dict[str, Any]:
-    """Re-curate a Blend immediately from latest listening activity & likes."""
+    """Re-curate a Blend immediately from latest listening activity & likes (admin only)."""
 
     me = _me(request)
+    if not me.is_admin:
+        raise HTTPException(
+            status_code=403,
+            detail='Only an admin can manually refresh a Blend',
+        )
     existing = await asyncio.to_thread(
         _blends().get_for_user, blend_id, me.user_id
     )
     if existing is None:
+        existing = await asyncio.to_thread(_blends().get, blend_id)
+    if existing is None:
         raise HTTPException(status_code=404, detail='Blend not found')
+    api.remember_main_loop()
     seed = f'{blend_id}:{time.time_ns()}'
     refreshed = await asyncio.to_thread(
         api.refresh_blend_curation_sync, blend_id, seed_override=seed

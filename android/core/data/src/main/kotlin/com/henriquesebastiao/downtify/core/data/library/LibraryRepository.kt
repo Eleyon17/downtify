@@ -12,6 +12,7 @@ import com.henriquesebastiao.downtify.core.data.sync.LibraryLocalStore
 import com.henriquesebastiao.downtify.core.data.sync.LibraryRemote
 import com.henriquesebastiao.downtify.core.data.sync.LibrarySyncer
 import com.henriquesebastiao.downtify.core.data.sync.SyncOutcome
+import com.henriquesebastiao.downtify.core.model.InviteUserSummary
 import com.henriquesebastiao.downtify.core.model.Lyrics
 import com.henriquesebastiao.downtify.core.model.LyricsTiming
 import com.henriquesebastiao.downtify.core.model.Playlist
@@ -74,6 +75,10 @@ private data class PlaylistExtraMeta(
     val canEdit: Boolean = false,
     val canChangeOwner: Boolean = false,
     val hidden: Boolean = false,
+    val blend: Boolean = false,
+    val blendId: String = "",
+    val tasteMatch: Int = 0,
+    val members: List<InviteUserSummary> = emptyList(),
 )
 
 sealed interface SyncStatus {
@@ -116,9 +121,13 @@ class LibraryRepository @Inject constructor(
                 owner = extra.owner,
                 ownerId = extra.ownerId,
                 isOwner = extra.isOwner,
-                canEdit = extra.canEdit,
+                canEdit = extra.canEdit && !extra.blend && !model.liked,
                 canChangeOwner = extra.canChangeOwner,
                 hidden = extra.hidden,
+                blend = extra.blend,
+                blendId = extra.blendId,
+                tasteMatch = extra.tasteMatch,
+                members = extra.members,
             )
         }
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
@@ -658,9 +667,13 @@ class LibraryRepository @Inject constructor(
                 owner = p.owner,
                 ownerId = p.ownerId,
                 isOwner = p.isOwner,
-                canEdit = p.canEdit,
+                canEdit = p.canEdit && !p.blend && !p.liked,
                 canChangeOwner = p.canChangeOwner,
                 hidden = p.hidden,
+                blend = p.blend,
+                blendId = p.blendId,
+                tasteMatch = p.tasteMatch,
+                members = p.members.map { it.toModel() },
             )
         }
         db.withTransaction {

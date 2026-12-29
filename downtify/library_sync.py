@@ -526,6 +526,7 @@ class LibrarySync:
             if missing:
                 by_parent_base: dict[tuple[str, str], str] = {}
                 by_base: dict[str, str] = {}
+                by_stem: dict[str, str] = {}
                 for row in conn.execute(
                     'SELECT track_id, path FROM sync_tracks '
                     'WHERE deleted_at IS NULL'
@@ -539,6 +540,10 @@ class LibrarySync:
                         parent_tail = parent.rpartition('/')[2].casefold()
                         by_parent_base.setdefault((parent_tail, base), tid)
                     by_base.setdefault(base, tid)
+                    by_base.setdefault(base.casefold(), tid)
+                    stem = base.rsplit('.', 1)[0].casefold()
+                    if stem:
+                        by_stem.setdefault(stem, tid)
 
                 for p in missing:
                     norm_p = p.replace('\\', '/')
@@ -550,7 +555,12 @@ class LibrarySync:
                         parent_tail_p = parent_p.rpartition('/')[2].casefold()
                         tid_match = by_parent_base.get((parent_tail_p, base_p))
                     if tid_match is None:
-                        tid_match = by_base.get(base_p)
+                        tid_match = by_base.get(base_p) or by_base.get(
+                            base_p.casefold()
+                        )
+                    if tid_match is None:
+                        stem_p = base_p.rsplit('.', 1)[0].casefold()
+                        tid_match = by_stem.get(stem_p) if stem_p else None
                     if tid_match is not None:
                         found[p] = tid_match
         return found

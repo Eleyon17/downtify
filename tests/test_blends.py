@@ -3,6 +3,7 @@ Taste Match story cards, daily refresh checks, and Web + Mobile Blend routes."""
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 import pytest
@@ -247,6 +248,7 @@ def test_group_blend_cap_daily_staleness_rename_and_leave(
 
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    monkeypatch.setenv('KORD_BLEND_EXTERNAL_DISCOVERY', '0')
     web = tmp_path / 'web'
     web.mkdir()
     (web / 'index.html').write_text('<html>Downtify</html>')
@@ -324,11 +326,50 @@ def test_http_and_mobile_blend_lifecycle(client: TestClient) -> None:
         ).json()['blend']['name']
         == 'Late Night Duo'
     )
+    # Non-admin users cannot manually trigger Blend refreshes; admins can.
     assert (
         client.post(
             f'/api/v1/blends/{blend_id}/refresh', headers=sam_headers
         ).status_code
+        == 403
+    )
+    assert (
+        client.post(f'/api/blends/{blend_id}/refresh').status_code
         == 200
+    )
+
+    # Blend playlists never return manual suggestions and reject manual track edits.
+    assert (
+        client.get(
+            '/api/playlists/suggestions',
+            params={'name': 'Late Night Duo'},
+        ).json()['suggestions']
+        == []
+    )
+    assert (
+        client.get(
+            '/api/v1/playlists/Late Night Duo/suggestions',
+            headers=sam_headers,
+        ).json()['suggestions']
+        == []
+    )
+    assert (
+        client.post(
+            '/api/playlists/tracks/add',
+            json={
+                'playlist_name': 'Late Night Duo',
+                'file': 'Daft Punk - One More Time.mp3',
+            },
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            '/api/v1/playlists/Late Night Duo/tracks',
+            json={'song_id': 'yt_demo_1', 'title': 'Demo', 'artist': 'Artist'},
+            headers=sam_headers,
+        ).status_code
+        == 403
     )
 
     assert (
@@ -338,3 +379,156 @@ def test_http_and_mobile_blend_lifecycle(client: TestClient) -> None:
         is True
     )
     assert client.get('/api/blends').json()['blends'] == []
+
+
+def test_blend_external_discovery_downloads_outside_library_songs(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert api.state.auth is not None
+    sam = api.state.auth.users.create('sam', PASSWORD)
+    _sign_in(client)
+
+    inv = api.state.auth.invites.create_invite(
+        1, recipient_id=sam['id'], title='Discovery Duo'
+    )
+    blend = api.state.auth.blends.create_or_join_from_invite(
+        api.state.auth.invites.respond(sam['id'], inv['id'], 'accept')
+    )
+    blend_id = str(blend['id'])
+    members = api.state.auth.blends.load_curation_members(blend_id)
+
+    curated = curate_blend(
+        blend_id,
+        blend['name'],
+        members,
+        _sample_catalog()[:2],
+        likes_by_user={
+            1: {'Daft Punk - One More Time.mp3'},
+            sam['id']: {'Daft Punk - Digital Love.mp3'},
+        },
+        playback_by_user={
+            1: [
+                {
+                    'at': '2026-12-28T10:00:00+00:00',
+                    'file': '',
+                    'artist': 'Modjo',
+                    'title': 'Lady (Hear Me Tonight)',
+                }
+            ],
+            sam['id']: [
+                {
+                    'at': '2026-12-28T11:00:00+00:00',
+                    'file': '',
+                    'artist': 'Stardust',
+                    'title': 'Music Sounds Better With You',
+                }
+            ],
+        },
+    )
+    api.state.auth.blends.save_curation(
+        blend_id, curated, refreshed_day='2026-12-29'
+    )
+
+    seed_tracks, seed_artists, member_artists, known, target_count = (
+        api._build_blend_external_plan(
+            members=members,
+            curated=curated,
+            entries=_sample_catalog()[:2],
+            likes_by_user={
+                1: {'Daft Punk - One More Time.mp3'},
+                sam['id']: {'Daft Punk - Digital Love.mp3'},
+            },
+            playback_by_user={
+                1: [{'artist': 'Modjo', 'title': 'Lady'}],
+                sam['id']: [{'artist': 'Stardust', 'title': 'Music'}],
+            },
+            discover_by_user={},
+            owned_by_user={},
+        )
+    )
+    assert len(seed_tracks) >= 2
+    assert target_count >= 6
+
+    def _fake_similar(
+        artist: str,
+        title: str,
+        *,
+        limit: int = 14,
+        use_cache: bool = True,
+    ) -> list[dict]:
+        _ = (title, limit, use_cache)
+        if artist == 'Modjo':
+            return [
+                {
+                    'song_id': 'yt_shared_1',
+                    'name': 'Music Sounds Better With You',
+                    'artists': ['Stardust'],
+                    'album_name': 'Roule',
+                    'url': 'https://music.youtube.com/watch?v=yt_shared_1',
+                },
+                {
+                    'song_id': 'yt_disc_1',
+                    'name': 'Chillin',
+                    'artists': ['Modjo'],
+                    'album_name': 'Modjo',
+                    'url': 'https://music.youtube.com/watch?v=yt_disc_1',
+                },
+            ]
+        return [
+            {
+                'song_id': 'yt_disc_2',
+                'name': 'Voyager',
+                'artists': ['Parcels'],
+                'album_name': 'Day/Night',
+                'url': 'https://music.youtube.com/watch?v=yt_disc_2',
+            }
+        ]
+
+    dl_dir = api.library_context().download_dir
+
+    async def _fake_run_download(
+        song: dict, job_id: str, user_id: int = 0
+    ) -> str:
+        _ = (job_id, user_id)
+        fname = f"{song.get('artist') or 'Artist'} - {song.get('name')}.mp3"
+        (dl_dir / fname).write_bytes(b'ID3')
+        return fname
+
+    monkeypatch.setattr(api, 'fetch_seed_similar', _fake_similar)
+    monkeypatch.setattr(
+        api,
+        '_song_from_download_request',
+        lambda url, hints: {
+            'name': hints.get('name'),
+            'artist': hints.get('artist'),
+            'artists': hints.get('artists') or [],
+            'url': url,
+        },
+    )
+    monkeypatch.setattr(api, '_register_job', lambda *a, **kw: 'job_test')
+    monkeypatch.setattr(api, '_run_download', _fake_run_download)
+
+    asyncio.run(
+        api._discover_external_blend_tracks(
+            blend_id=blend_id,
+            blend_name=blend['name'],
+            seed_tracks=seed_tracks,
+            seed_artists=seed_artists,
+            member_artists=member_artists,
+            known=known,
+            target_count=4,
+        )
+    )
+
+    updated = api.state.auth.blends.get(blend_id)
+    assert updated is not None
+    assert updated['track_count'] == 5
+    attrs = updated['attributions']
+    assert (
+        attrs['Stardust - Music Sounds Better With You.mp3']['category']
+        == CATEGORY_OVERLAP
+    )
+    assert set(
+        attrs['Stardust - Music Sounds Better With You.mp3']['user_ids']
+    ) == {1, sam['id']}
+    assert attrs['Parcels - Voyager.mp3']['category'] == CATEGORY_DISCOVERY

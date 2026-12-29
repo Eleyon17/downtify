@@ -69,7 +69,7 @@ export function usePlaylistActions() {
 
   function editables() {
     return library.playlists.value.filter(
-      (item) => item.canEdit && !item.liked
+      (item) => item.canEdit && !item.liked && !item.blend
     )
   }
 
@@ -448,7 +448,7 @@ export function usePlaylistActions() {
       {
         label: t('blend.refreshMix'),
         icon: 'refresh',
-        hidden: !isBlend || !playlist.blendId,
+        hidden: !isBlend || !playlist.blendId || !auth.isAdmin.value,
         action: async () => {
           await blends.refreshMix(playlist.blendId)
           ui.toast(t('blend.refreshedToast'), { kind: 'success' })

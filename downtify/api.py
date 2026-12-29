@@ -366,7 +366,15 @@ from .auth import (
     client_ip,
     trusted_proxies_from_env,
 )
-from .blends import BlendError, curate_blend, today_utc_day
+from .blends import (
+    CATEGORY_BRIDGE,
+    CATEGORY_DISCOVERY,
+    CATEGORY_OVERLAP,
+    DEFAULT_BLEND_TARGET_TRACKS,
+    BlendError,
+    curate_blend,
+    today_utc_day,
+)
 from .cookies import MAX_COOKIES_BYTES, CookiesStore, InvalidCookiesFile
 from .cover_art import embed_cover_art, extract_cover_art
 from .cover_cache import CoverArtCache
@@ -487,7 +495,11 @@ from .playlist_spotify_cache import (
     PlaylistSpotifyCache,
     fetch_playlist_tracks,
 )
-from .playlist_suggestions import get_playlist_suggestions
+from .playlist_suggestions import (
+    fetch_seed_similar,
+    get_playlist_suggestions,
+    normalize_suggestion_text,
+)
 from .podcasts import (
     PODCASTS_DIRNAME,
     EpisodeInfo,
@@ -2541,6 +2553,22 @@ def _upsert_track_in_playlists(
         catalog.upsert_track(pl_name, song, filename, full, track_order=order)
 
 
+def is_blend_playlist_name(name: str, user_id: int = 0) -> bool:
+    """Return True when *name* refers to an active Duo or Group Blend."""
+
+    clean = str(name or '').strip()
+    if not clean or state.auth is None:
+        return False
+    try:
+        if user_id > 0 and state.auth.blends.find_by_playlist_name(
+            clean, user_id
+        ):
+            return True
+        return state.auth.blends.is_blend_name(clean)
+    except Exception:
+        return False
+
+
 def add_track_to_playlist_internal_sync(
     name: str,
     file: str,
@@ -2554,6 +2582,11 @@ def add_track_to_playlist_internal_sync(
     clean_file = str(file or '').strip().replace('\\', '/')
     if not clean_name or not clean_file:
         raise ValueError('name and file are required')
+    if is_blend_playlist_name(clean_name, user_id):
+        raise ManualPlaylistError(
+            'Blend playlists update automatically and cannot be edited manually',
+            status_code=403,
+        )
 
     ctx = library_context()
     full = resolve_library_file(clean_file, ctx)
@@ -7552,6 +7585,13 @@ async def edit_library_playlist_tracks_endpoint(
     name = str(payload.get('name') or '').strip()
     match = require_playlist_owner(name, request)
     actual_name = str(match.get('name') or name).strip()
+    if match.get('blend') or is_blend_playlist_name(
+        actual_name, request_user_id(request)
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail='Blend playlists update automatically and cannot be edited manually',
+        )
     add = payload.get('add') if isinstance(payload.get('add'), list) else []
     remove = (
         payload.get('remove')
@@ -8239,6 +8279,8 @@ async def playlist_suggestions_endpoint(
             status_code=400, detail='Playlist name is required'
         )
     require_playlist_visible(pl_name, request)
+    if is_blend_playlist_name(pl_name, request_user_id(request)):
+        return {'playlist': pl_name, 'suggestions': []}
 
     dismissed_list: list[str] = []
     if dismissed:
@@ -8287,13 +8329,22 @@ async def add_track_to_playlist_endpoint(request: Request) -> dict[str, Any]:
         raise HTTPException(
             status_code=400, detail='playlist_name and file are required'
         )
+    user_id = request_user_id(request)
+    if is_blend_playlist_name(name, user_id):
+        raise HTTPException(
+            status_code=403,
+            detail='Blend playlists update automatically and cannot be edited manually',
+        )
     if not is_liked_playlist(name):
         require_playlist_owner(name, request)
-    user_id = request_user_id(request)
     try:
         result = await asyncio.to_thread(
             add_track_to_playlist_internal_sync, name, file, user_id
         )
+    except ManualPlaylistError as exc:
+        raise HTTPException(
+            status_code=exc.status_code, detail=str(exc)
+        ) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -11257,7 +11308,532 @@ def refresh_blend_curation_sync(
         except Exception:
             pass
     announce_library_changed()
+    _schedule_blend_external_discovery(
+        blend_id=blend_id,
+        blend_name=str(blend['name']),
+        members=members,
+        curated=curated,
+        entries=entries,
+        likes_by_user=likes_by_user,
+        playback_by_user=playback_by_user,
+        discover_by_user=discover_by_user,
+        owned_by_user=owned_by_user,
+    )
     return saved
+
+
+#: Event loop the server runs on, so worker threads can schedule downloads.
+_MAIN_LOOP: Optional[asyncio.AbstractEventLoop] = None
+#: Blends with an outside-the-library discovery pass in flight.
+_BLEND_DISCOVERY_RUNNING: set[str] = set()
+#: Minimum new external songs downloaded per Blend refresh.
+BLEND_EXTERNAL_DISCOVERIES = 6
+#: Upper bound on new external songs downloaded in a single Blend pass when
+#: expanding a Blend whose local library has fewer than target tracks.
+BLEND_MAX_EXTERNAL_DISCOVERIES = 12
+
+
+def remember_main_loop() -> None:
+    """Record the active asyncio event loop so worker threads can schedule jobs."""
+
+    global _MAIN_LOOP
+    try:
+        _MAIN_LOOP = asyncio.get_running_loop()
+    except RuntimeError:
+        pass
+
+
+_remember_main_loop = remember_main_loop
+
+
+def blend_external_discovery_enabled() -> bool:
+    raw = (
+        os.getenv('KORD_BLEND_EXTERNAL_DISCOVERY')
+        or os.getenv('DOWNTIFY_BLEND_EXTERNAL_DISCOVERY', '')
+    ).strip().lower()
+    return raw not in {'0', 'false', 'no', 'off'}
+
+
+def _build_blend_external_plan(
+    members: list[dict[str, Any]],
+    curated: dict[str, Any],
+    entries: list[dict[str, Any]],
+    likes_by_user: dict[int, set[str]],
+    playback_by_user: dict[int, list[dict[str, Any]]],
+    discover_by_user: dict[int, list[dict[str, Any]]],
+    owned_by_user: dict[int, set[str]],
+) -> tuple[
+    list[dict[str, Any]],
+    list[tuple[int, str]],
+    dict[int, set[str]],
+    set[tuple[str, str]],
+    int,
+]:
+    """Assemble round-robin multi-member seeds and affinity sets for external discovery."""
+
+    norm = normalize_suggestion_text
+    entry_by_file: dict[str, dict[str, Any]] = {}
+    known: set[tuple[str, str]] = set()
+    for e in entries:
+        fpath = str(e.get('file') or '').strip().replace('\\', '/')
+        if fpath:
+            entry_by_file[fpath] = e
+        na = norm(str(e.get('artist') or ''))
+        nt = norm(str(e.get('title') or ''))
+        if nt:
+            known.add((na, nt))
+
+    curated_tracks = list(curated.get('tracks') or [])
+    for ct in curated_tracks:
+        na = norm(str(ct.get('artist') or ''))
+        nt = norm(str(ct.get('title') or ''))
+        if nt:
+            known.add((na, nt))
+
+    member_ids = [int(m['id']) for m in members if int(m.get('id') or 0) > 0]
+    member_artists: dict[int, set[str]] = {uid: set() for uid in member_ids}
+    per_member_tracks: dict[int, list[tuple[str, str]]] = {
+        uid: [] for uid in member_ids
+    }
+    per_member_artists: dict[int, list[str]] = {uid: [] for uid in member_ids}
+
+    for ct in curated_tracks:
+        if ct.get('category') == CATEGORY_BRIDGE:
+            a = str(ct.get('artist') or '').strip()
+            t = str(ct.get('title') or '').strip()
+            for uid in ct.get('user_ids') or []:
+                u = int(uid)
+                if u in per_member_tracks and t:
+                    per_member_tracks[u].append((a, t))
+
+    for uid in member_ids:
+        seen_art: set[str] = set()
+        for row in playback_by_user.get(uid) or []:
+            if row.get('skipped'):
+                continue
+            a = str(row.get('artist') or '').strip()
+            t = str(row.get('title') or '').strip()
+            if not a and not t and row.get('file'):
+                ent = entry_by_file.get(
+                    str(row['file']).strip().replace('\\', '/')
+                )
+                if ent:
+                    a = str(ent.get('artist') or '').strip()
+                    t = str(ent.get('title') or '').strip()
+            na = norm(a)
+            if na:
+                member_artists[uid].add(na)
+                if na not in seen_art and a:
+                    seen_art.add(na)
+                    per_member_artists[uid].append(a)
+            if t:
+                per_member_tracks[uid].append((a, t))
+
+        for path_set in (
+            likes_by_user.get(uid) or set(),
+            owned_by_user.get(uid) or set(),
+        ):
+            for raw_f in sorted(path_set):
+                ent = entry_by_file.get(str(raw_f).strip().replace('\\', '/'))
+                if not ent:
+                    continue
+                a = str(ent.get('artist') or '').strip()
+                t = str(ent.get('title') or '').strip()
+                na = norm(a)
+                if na:
+                    member_artists[uid].add(na)
+                    if na not in seen_art and a:
+                        seen_art.add(na)
+                        per_member_artists[uid].append(a)
+                if t:
+                    per_member_tracks[uid].append((a, t))
+
+        for d_item in discover_by_user.get(uid) or []:
+            a = (
+                str(d_item.get('artist') or d_item.get('name') or '').strip()
+                if isinstance(d_item, dict)
+                else str(d_item or '').strip()
+            )
+            na = norm(a)
+            if na:
+                member_artists[uid].add(na)
+                if na not in seen_art and a:
+                    seen_art.add(na)
+                    per_member_artists[uid].append(a)
+
+    seed_tracks: list[dict[str, Any]] = []
+    seen_seeds: set[tuple[str, str]] = set()
+
+    def _push_seed(artist: str, title: str, uids: list[int]) -> None:
+        key = (norm(artist), norm(title))
+        if not key[1] or key in seen_seeds:
+            return
+        seen_seeds.add(key)
+        clean_uids = [int(u) for u in uids if int(u) in member_artists]
+        if not clean_uids and member_ids:
+            clean_uids = [member_ids[0]]
+        seed_tracks.append({
+            'artist': artist,
+            'title': title,
+            'user_ids': clean_uids,
+        })
+
+    for ct in curated_tracks:
+        if ct.get('category') == CATEGORY_OVERLAP and len(seed_tracks) < 2:
+            _push_seed(
+                str(ct.get('artist') or '').strip(),
+                str(ct.get('title') or '').strip(),
+                [int(u) for u in (ct.get('user_ids') or [])],
+            )
+
+    max_depth = max(
+        (len(v) for v in per_member_tracks.values()),
+        default=0,
+    )
+    for idx in range(max_depth):
+        if len(seed_tracks) >= 6:
+            break
+        for uid in member_ids:
+            items = per_member_tracks[uid]
+            if idx < len(items) and len(seed_tracks) < 6:
+                a, t = items[idx]
+                _push_seed(a, t, [uid])
+
+    if not seed_tracks:
+        for ct in curated_tracks[:4]:
+            _push_seed(
+                str(ct.get('artist') or '').strip(),
+                str(ct.get('title') or '').strip(),
+                [int(u) for u in (ct.get('user_ids') or [])],
+            )
+
+    seed_artists: list[tuple[int, str]] = []
+    seen_seed_artists: set[str] = set()
+    art_depth = max(
+        (len(v) for v in per_member_artists.values()),
+        default=0,
+    )
+    for idx in range(art_depth):
+        if len(seed_artists) >= 6:
+            break
+        for uid in member_ids:
+            alist = per_member_artists[uid]
+            if idx < len(alist) and len(seed_artists) < 6:
+                art_name = alist[idx]
+                na = norm(art_name)
+                if na and na not in seen_seed_artists:
+                    seen_seed_artists.add(na)
+                    seed_artists.append((uid, art_name))
+
+    current_count = len(curated_tracks)
+    if current_count < DEFAULT_BLEND_TARGET_TRACKS:
+        target_count = min(
+            BLEND_MAX_EXTERNAL_DISCOVERIES,
+            max(
+                BLEND_EXTERNAL_DISCOVERIES,
+                DEFAULT_BLEND_TARGET_TRACKS - current_count,
+            ),
+        )
+    else:
+        target_count = BLEND_EXTERNAL_DISCOVERIES
+
+    return seed_tracks, seed_artists, member_artists, known, target_count
+
+
+def _schedule_blend_external_discovery(
+    *,
+    blend_id: str,
+    blend_name: str,
+    members: list[dict[str, Any]],
+    curated: dict[str, Any],
+    entries: list[dict[str, Any]],
+    likes_by_user: dict[int, set[str]],
+    playback_by_user: dict[int, list[dict[str, Any]]],
+    discover_by_user: dict[int, list[dict[str, Any]]],
+    owned_by_user: dict[int, set[str]],
+) -> None:
+    """Queue a background pass that discovers & downloads outside-library songs into a Blend."""
+
+    loop = _MAIN_LOOP
+    if (
+        not blend_external_discovery_enabled()
+        or loop is None
+        or loop.is_closed()
+        or state.downloader is None
+        or blend_id in _BLEND_DISCOVERY_RUNNING
+    ):
+        return
+    seed_tracks, seed_artists, member_artists, known, target_count = (
+        _build_blend_external_plan(
+            members=members,
+            curated=curated,
+            entries=entries,
+            likes_by_user=likes_by_user,
+            playback_by_user=playback_by_user,
+            discover_by_user=discover_by_user,
+            owned_by_user=owned_by_user,
+        )
+    )
+    if not seed_tracks and not seed_artists:
+        return
+    _BLEND_DISCOVERY_RUNNING.add(blend_id)
+    try:
+        asyncio.run_coroutine_threadsafe(
+            _discover_external_blend_tracks(
+                blend_id=blend_id,
+                blend_name=blend_name,
+                seed_tracks=seed_tracks,
+                seed_artists=seed_artists,
+                member_artists=member_artists,
+                known=known,
+                target_count=target_count,
+            ),
+            loop,
+        )
+    except Exception:
+        _BLEND_DISCOVERY_RUNNING.discard(blend_id)
+
+
+async def _discover_external_blend_tracks(
+    *,
+    blend_id: str,
+    blend_name: str,
+    seed_tracks: list[dict[str, Any]],
+    seed_artists: list[tuple[int, str]],
+    member_artists: dict[int, set[str]],
+    known: set[tuple[str, str]],
+    target_count: int = BLEND_EXTERNAL_DISCOVERIES,
+) -> None:
+    """Discover songs outside the server library tailored to all Blend members,
+    download them into the library, read full tags, and append them to the Blend."""
+
+    norm = normalize_suggestion_text
+    try:
+        per_seed: list[tuple[list[int], list[dict[str, Any]]]] = []
+        for seed in seed_tracks:
+            items = await asyncio.to_thread(
+                fetch_seed_similar,
+                str(seed.get('artist') or ''),
+                str(seed.get('title') or ''),
+                limit=14,
+                use_cache=True,
+            )
+            if items:
+                uids = [int(u) for u in (seed.get('user_ids') or [])]
+                per_seed.append((uids, items))
+
+        total_raw = sum(len(items) for _, items in per_seed)
+        if total_raw < target_count * 2 and seed_artists:
+            for uid, art_name in seed_artists:
+                try:
+                    found = await asyncio.to_thread(
+                        providers.search_songs, art_name, 8
+                    )
+                except Exception:
+                    found = []
+                if found:
+                    per_seed.append(([uid], list(found)))
+
+        if not per_seed:
+            return
+
+        by_key: dict[tuple[str, str], dict[str, Any]] = {}
+        order_counter = 0
+        depth = max((len(items) for _, items in per_seed), default=0)
+        for d in range(depth):
+            for seed_uids, items in per_seed:
+                if d >= len(items):
+                    continue
+                cand = items[d]
+                title = str(
+                    cand.get('name') or cand.get('title') or ''
+                ).strip()
+                artists = cand.get('artists') or (
+                    [cand['artist']] if cand.get('artist') else []
+                )
+                artist = str(artists[0] if artists else '').strip()
+                key = (norm(artist), norm(title))
+                if not key[1] or key in known:
+                    continue
+                sid = str(
+                    cand.get('song_id') or cand.get('video_id') or ''
+                ).strip()
+                if sid and state.track_index is not None:
+                    try:
+                        if state.track_index.lookup(sid):
+                            known.add(key)
+                            continue
+                    except Exception:
+                        pass
+                rec = by_key.get(key)
+                if rec is None:
+                    matched_uids: list[int] = []
+                    for u in seed_uids:
+                        if u not in matched_uids:
+                            matched_uids.append(u)
+                    if key[0]:
+                        for m_uid, art_set in member_artists.items():
+                            if key[0] in art_set and m_uid not in matched_uids:
+                                matched_uids.append(m_uid)
+                    by_key[key] = {
+                        'cand': cand,
+                        'artist_norm': key[0],
+                        'uids': matched_uids,
+                        'order': order_counter,
+                    }
+                    order_counter += 1
+                else:
+                    for u in seed_uids:
+                        if u not in rec['uids']:
+                            rec['uids'].append(u)
+
+        ranked = sorted(
+            by_key.values(),
+            key=lambda r: (
+                0 if len(r['uids']) >= 2 else 1,
+                -len(r['uids']),
+                int(r['order']),
+            ),
+        )
+
+        picks: list[tuple[list[int], str, dict[str, Any]]] = []
+        artist_counts: dict[str, int] = {}
+        for rec in ranked:
+            if len(picks) >= target_count:
+                break
+            a_key = str(rec['artist_norm'] or '')
+            if a_key and artist_counts.get(a_key, 0) >= 2:
+                continue
+            if a_key:
+                artist_counts[a_key] = artist_counts.get(a_key, 0) + 1
+            uids = list(rec['uids'])
+            cat = CATEGORY_OVERLAP if len(uids) >= 2 else CATEGORY_DISCOVERY
+            picks.append((uids, cat, rec['cand']))
+
+        pending_batch: list[dict[str, Any]] = []
+        total_added = 0
+
+        async def _flush_batch() -> None:
+            nonlocal total_added
+            if not pending_batch or state.auth is None:
+                pending_batch.clear()
+                return
+            to_save = list(pending_batch)
+            pending_batch.clear()
+            updated = await asyncio.to_thread(
+                state.auth.blends.append_tracks, blend_id, to_save
+            )
+            if updated is None:
+                return
+            total_added += len(to_save)
+            invalidate_library_paths_cache()
+            if state.library_sync is not None:
+                try:
+                    ctx_now = library_context()
+                    entries_now = await asyncio.to_thread(
+                        listing_for_request, ctx_now
+                    )
+                    await asyncio.to_thread(
+                        state.library_sync.refresh, entries_now
+                    )
+                except Exception:
+                    await asyncio.to_thread(state.library_sync.touch_all)
+            announce_library_changed()
+            await notify_blend_members(updated)
+
+        for uids, cat, cand in picks:
+            if state.auth is None or state.downloader is None:
+                break
+            title = str(cand.get('name') or cand.get('title') or '').strip()
+            artists = cand.get('artists') or (
+                [cand['artist']] if cand.get('artist') else []
+            )
+            artist = str(artists[0] if artists else '').strip()
+            sid = str(cand.get('song_id') or cand.get('video_id') or '').strip()
+            url = str(cand.get('url') or '').strip() or (
+                f'https://music.youtube.com/watch?v={sid}' if sid else ''
+            )
+            if not url:
+                continue
+            cover = str(
+                cand.get('cover_url') or cand.get('thumbnail') or ''
+            ).strip()
+            album = str(
+                cand.get('album_name') or cand.get('album') or ''
+            ).strip()
+            hints: dict[str, Any] = {
+                'song_id': sid,
+                'name': title,
+                'title': title,
+                'artist': artist,
+                'artists': [str(a) for a in artists] if artists else [],
+                'album_name': album,
+                'cover_url': cover,
+                'thumbnail': cover,
+                'url': url,
+            }
+            owner = uids[0] if uids else 0
+            try:
+                song = await asyncio.to_thread(
+                    _song_from_download_request, url, hints
+                )
+                job_id = _register_job(
+                    song,
+                    status='downloading',
+                    user_id=owner,
+                    origin=f'Blend discovery: {blend_name}',
+                )
+                filename = await _run_download(song, job_id, user_id=owner)
+            except Exception:
+                logger.opt(exception=True).info(
+                    'Blend discovery download failed: {} - {}', artist, title
+                )
+                continue
+            if not filename:
+                continue
+
+            meta: dict[str, Any] = {}
+            try:
+                ctx = library_context()
+                full_path = await asyncio.to_thread(
+                    resolve_library_file, filename, ctx
+                )
+                if full_path is not None and full_path.is_file():
+                    meta = await asyncio.to_thread(
+                        read_audio_metadata, full_path
+                    )
+            except Exception:
+                meta = {}
+
+            pending_batch.append({
+                'filename': filename,
+                'title': str(meta.get('title') or title),
+                'artist': str(meta.get('artist') or artist),
+                'album': str(meta.get('album') or album),
+                'genre': str(meta.get('genre') or ''),
+                'duration': float(meta.get('duration') or 0.0),
+                'category': cat,
+                'user_ids': uids,
+            })
+            if len(pending_batch) >= 3:
+                await _flush_batch()
+
+        if pending_batch:
+            await _flush_batch()
+        if total_added:
+            logger.info(
+                'Blend {}: downloaded {} outside-library songs',
+                blend_id,
+                total_added,
+            )
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        logger.opt(exception=True).warning(
+            'Blend external discovery failed for {}', blend_id
+        )
+    finally:
+        _BLEND_DISCOVERY_RUNNING.discard(blend_id)
 
 
 async def notify_blend_members(
@@ -11268,6 +11844,7 @@ async def notify_blend_members(
 ) -> None:
     """Push ``blend_updated`` to all participants of a Blend."""
 
+    _remember_main_loop()
     if state.connections is None:
         return
     uids = {int(u) for u in extra_user_ids if int(u) > 0}
@@ -11380,6 +11957,7 @@ async def leave_blend_playlist(
 async def blend_daily_refresh_loop() -> None:
     """Background loop that refreshes active Blends once every UTC day."""
 
+    _remember_main_loop()
     await asyncio.sleep(15.0)
     while True:
         try:
